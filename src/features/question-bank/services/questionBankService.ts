@@ -49,6 +49,12 @@ import {
 /** Rows requested per page in v2 mode. */
 export const QUESTION_BANK_PAGE_SIZE = 20;
 
+/**
+ * The RPC clamps a page to 50 rows. Asking for more is silently truncated, so
+ * the whole-paper read uses the largest page it can actually receive.
+ */
+export const QUESTION_BANK_MAX_PAGE_SIZE = 50;
+
 /** Hard cap of the v1 RPC (`limit 100` inside the function). */
 export const LEGACY_ROW_CAP = 100;
 
@@ -180,9 +186,9 @@ const readTotalCount = (rows: QuestionBankRpcRow[]): number => {
  */
 export async function fetchQuestionPage(
   filters: QuestionBankFilterState,
-  offset = 0
+  offset = 0,
+  limit = QUESTION_BANK_PAGE_SIZE
 ): Promise<QuestionBankPage> {
-  const limit = QUESTION_BANK_PAGE_SIZE;
 
   const buildPage = async (data: unknown): Promise<QuestionBankPage> => {
     const rows = asArray(data).filter(isRpcRow);
@@ -260,6 +266,46 @@ export async function fetchQuestionPage(
     // may be incomplete, so the UI has to say so instead of implying "all".
     capped: rows.length >= LEGACY_ROW_CAP,
     stats: buildStats(questions),
+  };
+}
+
+/**
+ * Every page of one scope, for a paper read screen. The RPC caps a page at 50
+ * rows, so a paper needs at most two calls; the loop stops when the server says
+ * there is nothing more, and never runs on an empty page.
+ */
+export async function fetchAllQuestionPages(
+  filters: QuestionBankFilterState
+): Promise<QuestionBankPage> {
+  const questions: QuestionBankQuestion[] = [];
+  let total = 0;
+  let mode: QuestionBankPage['mode'] = 'paged';
+  let capped = false;
+  let offset = 0;
+
+  for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+    const page = await fetchQuestionPage(
+      filters,
+      offset,
+      QUESTION_BANK_MAX_PAGE_SIZE
+    );
+    questions.push(...page.questions);
+    total = page.total;
+    mode = page.mode;
+    capped = page.capped;
+
+    if (page.nextOffset === null || page.questions.length === 0) break;
+    offset = page.nextOffset;
+  }
+
+  const unique = dedupeQuestions(questions);
+  return {
+    questions: unique,
+    total: Math.max(total, unique.length),
+    nextOffset: null,
+    mode,
+    capped,
+    stats: buildStats(unique),
   };
 }
 
