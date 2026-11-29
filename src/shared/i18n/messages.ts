@@ -806,6 +806,7 @@ const bn = {
   'admission.timeLeft': 'বাকি সময়',
   'admission.submit': 'উত্তরপত্র জমা দিন',
   'admission.submitting': 'জমা দেওয়া হচ্ছে...',
+  'admission.examPreparing': 'পরীক্ষা প্রস্তুত হচ্ছে…',
   'admission.submitTitle': 'পরীক্ষা জমা দেবেন?',
   'admission.submitMessage':
     'আপনি {answered}টি প্রশ্নের উত্তর দিয়েছেন। জমা দিলে আর পরিবর্তন করা যাবে না।',
@@ -1057,6 +1058,7 @@ const bn = {
   'questionBank.readingMode': 'উত্তর দেখুন',
   'questionBank.readingModeActive': 'উত্তর লুকান',
   'questionBank.correctAnswer': 'সঠিক উত্তর',
+  'questionBank.correctAnswerYours': 'সঠিক উত্তর (আপনার উত্তর)',
   'questionBank.answerUnavailable': 'এই প্রশ্নের উত্তর দেখানো যাচ্ছে না।',
   'questionBank.answerLoadFailed': 'উত্তর লোড করা যায়নি। একটু পরে আবার চেষ্টা করুন।',
   'questionBank.bookmarkFailed': 'সেভ করা যায়নি। আবার চেষ্টা করুন।',
@@ -2875,6 +2877,7 @@ const en: Record<AppMessageKey, string> = {
   'admission.timeLeft': 'Time left',
   'admission.submit': 'Submit answers',
   'admission.submitting': 'Submitting...',
+  'admission.examPreparing': 'Preparing your exam…',
   'admission.submitTitle': 'Submit this exam?',
   'admission.submitMessage':
     'You answered {answered} questions. You cannot change answers after submitting.',
@@ -3127,6 +3130,7 @@ const en: Record<AppMessageKey, string> = {
   'questionBank.readingMode': 'Show answers',
   'questionBank.readingModeActive': 'Hide answers',
   'questionBank.correctAnswer': 'Correct answer',
+  'questionBank.correctAnswerYours': 'Correct answer (your answer)',
   'questionBank.answerUnavailable': 'The answer could not be shown for this question.',
   'questionBank.answerLoadFailed': 'The answer could not be loaded. Try again in a moment.',
   'questionBank.bookmarkFailed': 'Could not save. Try again.',

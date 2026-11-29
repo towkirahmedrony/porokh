@@ -20,10 +20,20 @@
     --secondary: #F1F5F9;
     --accent: #4F46E5;
     --success: #10B981;
+    --success-surface: #ECFDF5;
+    --success-border: #059669;
+    --success-ink: #047857;
+    --success-solid: #047857;
+    --success-on-solid: #FFFFFF;
     --warning: #F59E0B;
     --warning-tint: #FEF3C7;
     --warning-ink: #92400E;
     --danger: #EF4444;
+    --danger-surface: #FEF2F2;
+    --danger-border: #DC2626;
+    --danger-ink: #B91C1C;
+    --danger-solid: #B91C1C;
+    --danger-on-solid: #FFFFFF;
     --info: #0EA5E9;
     --nav-bg: #FFFFFF;
     --nav-text: #64748B;
@@ -59,10 +69,20 @@
     --secondary: #1E293B;
     --accent: #6366F1;
     --success: #10B981;
+    --success-surface: #0B2A22;
+    --success-border: #34D399;
+    --success-ink: #6EE7B7;
+    --success-solid: #34D399;
+    --success-on-solid: #052E16;
     --warning: #F59E0B;
     --warning-tint: #3A2E14;
     --warning-ink: #FCD34D;
     --danger: #EF4444;
+    --danger-surface: #2A0F12;
+    --danger-border: #F87171;
+    --danger-ink: #FCA5A5;
+    --danger-solid: #F87171;
+    --danger-on-solid: #2A0A0A;
     --info: #0EA5E9;
     --nav-bg: #1E293B;
     --nav-text: #94A3B8;
@@ -109,6 +129,29 @@
 @media (prefers-color-scheme: dark) {
   .pk-start {
     background-color: #0a0a0b;
+  }
+}
+
+/* Reveal motion for a graded option badge. */
+@keyframes pk-answer-pop {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.pk-answer-pop {
+  animation: pk-answer-pop 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-answer-pop {
+    animation: none;
   }
 }
 

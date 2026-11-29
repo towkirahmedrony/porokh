@@ -287,6 +287,11 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
                 const isAnswer = revealed && hasAnswerKey && correctIds.has(optionId);
                 const isChosen = chosenOptionId !== null && chosenOptionId === optionId;
                 const isWrongChoice = revealed && isChosen && hasAnswerKey && !isAnswer;
+                const isUserCorrect = isAnswer && isChosen;
+                // After the key is out, options that are neither the answer nor
+                // the student's pick step back instead of competing with them.
+                const isMuted =
+                  revealed && hasAnswerKey && !isAnswer && !isWrongChoice;
 
                 return (
                   <li key={optionId}>
@@ -295,30 +300,38 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
                       disabled={revealed}
                       aria-pressed={isChosen}
                       onClick={() => revealAnswer(optionId)}
-                      className={`flex min-h-[48px] w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] leading-6 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
+                      className={`flex min-h-[48px] w-full items-start gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 text-left text-[13px] leading-6 transition-[background-color,border-color,opacity] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
                         isAnswer
-                          ? 'border-success/50 bg-success/10 text-text-primary'
+                          ? 'border-success-border bg-success-surface text-text-primary'
                           : isWrongChoice
-                            ? 'border-danger/50 bg-danger/10 text-text-primary'
+                            ? 'border-danger-border bg-danger-surface text-text-primary'
                             : isChosen
                               ? 'border-primary/60 bg-primary/5 text-text-primary'
                               : 'border-border-color bg-surface text-text-primary'
-                      }`}
+                      } ${isMuted ? 'opacity-60' : ''}`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-colors duration-200 motion-reduce:transition-none ${
+                          isAnswer || isWrongChoice ? 'pk-answer-pop' : ''
+                        } ${
                           isAnswer
-                            ? 'bg-emerald-700 text-white dark:bg-emerald-400 dark:text-emerald-950'
+                            ? 'bg-success-solid text-success-on-solid'
                             : isWrongChoice
-                              ? 'bg-red-700 text-white dark:bg-red-400 dark:text-red-950'
+                              ? 'bg-danger-solid text-danger-on-solid'
                               : isChosen
                                 ? 'bg-primary text-primary-foreground'
                                 : 'bg-secondary text-text-secondary'
                         }`}
                       >
-                        {OPTION_LABELS[optionIndex] ??
-                          localizeDigits(optionIndex + 1, language)}
+                        {isAnswer ? (
+                          <Check size={13} strokeWidth={3} />
+                        ) : isWrongChoice ? (
+                          <X size={13} strokeWidth={3} />
+                        ) : (
+                          OPTION_LABELS[optionIndex] ??
+                          localizeDigits(optionIndex + 1, language)
+                        )}
                       </span>
 
                       <div className="min-w-0 flex-1 font-bengali">
@@ -336,14 +349,16 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
                           />
                         ) : null}
 
-                        {isChosen && !isAnswer ? (
-                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-red-700 dark:text-red-300">
+                        {isWrongChoice ? (
+                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-danger-ink">
                             {t('questionBank.yourAnswer')}
                           </span>
                         ) : null}
                         {isAnswer ? (
-                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-emerald-700 dark:text-emerald-300">
-                            {t('questionBank.correctAnswer')}
+                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-success-ink">
+                            {isUserCorrect
+                              ? t('questionBank.correctAnswerYours')
+                              : t('questionBank.correctAnswer')}
                           </span>
                         ) : null}
                       </div>
@@ -351,14 +366,14 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
                       {isAnswer ? (
                         <Check
                           size={16}
-                          className="mt-1 shrink-0 text-emerald-600 dark:text-emerald-400"
+                          className="mt-1 shrink-0 text-success"
                           aria-hidden="true"
                         />
                       ) : null}
                       {isWrongChoice ? (
                         <X
                           size={16}
-                          className="mt-1 shrink-0 text-red-600 dark:text-red-400"
+                          className="mt-1 shrink-0 text-danger"
                           aria-hidden="true"
                         />
                       ) : null}
