@@ -1,5 +1,6 @@
 import React from 'react';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
+import { useLanguage } from '@/shared/i18n/LanguageProvider';
 
 interface AdmissionSkeletonProps {
   cards?: number;
@@ -42,18 +43,25 @@ export const AdmissionSkeleton: React.FC<AdmissionSkeletonProps> = ({
   );
 };
 
-export const AdmissionExamSkeleton: React.FC = () => (
-  <div
-    className="mx-auto min-h-screen w-full max-w-4xl space-y-4 bg-app px-4 py-6"
-    role="status"
-    aria-live="polite"
-  >
-    <Skeleton className="h-14 w-full rounded-2xl" />
-    <Skeleton className="h-72 w-full rounded-2xl" />
-    <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
-      {Array.from({ length: 24 }).map((_, index) => (
-        <Skeleton key={`exam-nav-skeleton-${index}`} className="h-9 rounded-lg" />
-      ))}
+export const AdmissionExamSkeleton: React.FC = () => {
+  const { t } = useLanguage();
+
+  return (
+    <div
+      className="mx-auto min-h-screen w-full max-w-4xl space-y-4 bg-app px-4 py-6"
+      role="status"
+      aria-live="polite"
+    >
+      <p className="text-center font-bengali text-[12.5px] font-semibold text-text-secondary">
+        {t('admission.examPreparing')}
+      </p>
+      <Skeleton className="h-14 w-full rounded-2xl" />
+      <Skeleton className="h-72 w-full rounded-2xl" />
+      <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+        {Array.from({ length: 24 }).map((_, index) => (
+          <Skeleton key={`exam-nav-skeleton-${index}`} className="h-9 rounded-lg" />
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};

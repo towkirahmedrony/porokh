@@ -140,6 +140,12 @@ export interface AdmissionAttempt {
   answers_draft: Record<string, string>;
   current_question_index: number;
   question_ids: string[];
+  /**
+   * Sent by `POST /exams/user/attempts/start` so the first question can render
+   * without a second request. Absent on older responses; the client then falls
+   * back to the protected questions endpoint.
+   */
+  questions?: AdmissionAttemptQuestion[];
 }
 
 export interface AdmissionAttemptOption {

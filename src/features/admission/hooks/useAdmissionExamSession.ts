@@ -49,12 +49,18 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
   });
 
   const onlineAttempt = attemptQuery.data ?? null;
+  const bundledQuestions = Array.isArray(onlineAttempt?.questions)
+    ? onlineAttempt.questions
+    : null;
 
+  // The start response already carries the sanitised question set, so the
+  // second request is only needed for older responses or a resume whose
+  // payload could not include it.
   const questionsQuery = useQuery({
     queryKey: ['admission', 'attempt-questions', onlineAttempt?.id],
     queryFn: () =>
       admissionExamService.getAttemptQuestions(onlineAttempt?.id ?? ''),
-    enabled: Boolean(onlineAttempt?.id),
+    enabled: Boolean(onlineAttempt?.id) && !bundledQuestions?.length,
     retry: 1,
     staleTime: Infinity,
     gcTime: 0,
@@ -63,8 +69,11 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
   });
 
   const onlineQuestions = useMemo(
-    () => (questionsQuery.data?.questions ?? []).map(mapAttemptQuestion),
-    [questionsQuery.data]
+    () =>
+      (bundledQuestions?.length ? bundledQuestions : questionsQuery.data?.questions ?? []).map(
+        mapAttemptQuestion
+      ),
+    [bundledQuestions, questionsQuery.data]
   );
 
   // Fall back to the prepared offline dataset only when the online attempt is
@@ -192,12 +201,18 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
     isLoading:
       !isOfflineMode &&
       (attemptQuery.isPending ||
-        (Boolean(onlineAttempt?.id) && questionsQuery.isLoading)),
+        (Boolean(onlineAttempt?.id) &&
+          !bundledQuestions?.length &&
+          questionsQuery.isLoading)),
     error: isOfflineMode ? null : attemptQuery.error ?? questionsQuery.error,
     refetch: async () => {
       if (isOfflineMode) return;
       await attemptQuery.refetch();
-      if (onlineAttempt?.id) await questionsQuery.refetch();
+      // A disabled questions query still resolves its `queryFn` on refetch, so
+      // only retry it when the start response did not already carry the set.
+      if (onlineAttempt?.id && !bundledQuestions?.length) {
+        await questionsQuery.refetch();
+      }
     },
     saveDraft: saveDraftMutation.mutate,
     isSavingDraft: saveDraftMutation.isPending,
