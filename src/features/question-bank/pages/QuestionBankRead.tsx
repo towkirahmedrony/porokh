@@ -26,6 +26,7 @@ import {
   writeQuestionBankSession,
 } from '../utils/questionBankSession';
 import { useBankReader, type BankReadScope } from '../hooks/useBankReader';
+import { buildNumberedSections, orderByPaperSequence } from '../utils/questionSections';
 import { useBankTaxonomy } from '../hooks/useBankTaxonomy';
 import { usePastPaperCatalog } from '../hooks/usePastPaperCatalog';
 import { findPastPaper } from '../services/questionBankPastPaperService';
@@ -192,32 +193,22 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
 
   const questions = reader.questions;
 
-  // Numbering is global to the read view, so it stays stable across subject
-  // sections instead of restarting at one in every group.
-  const indexById = useMemo(() => {
-    const map = new Map<string, number>();
-    questions.forEach((question, index) => map.set(question.id, index));
-    return map;
-  }, [questions]);
+  /*
+   * What the student sees, in the order they see it: a paper's own sequence
+   * first, then subject sections in the order they are first met, then one
+   * running number down the screen. A subject, chapter or topic view has no paper
+   * sequence, so it keeps the order the reader returned and is numbered by
+   * position in the list, which is also what "load more" extends.
+   */
+  const sections = useMemo(() => {
+    const ordered = orderByPaperSequence(questions, reader.paperSequence);
 
-  // Grouping follows the server's order and only splits it by subject, so a
-  // section header always matches the questions directly under it.
-  const groups = useMemo(() => {
-    const map = new Map<string, { key: string; label: string; items: QuestionBankQuestion[] }>();
-
-    for (const question of questions) {
-      const key = question.subjectId ?? 'other';
-      const label =
-        language === 'en'
-          ? question.subjectNameEn || question.subjectNameBn || t('questionBank.read.otherSection')
-          : question.subjectNameBn || question.subjectNameEn || t('questionBank.read.otherSection');
-      const group = map.get(key) ?? { key, label, items: [] };
-      group.items.push(question);
-      map.set(key, group);
-    }
-
-    return [...map.values()];
-  }, [questions, language, t]);
+    return buildNumberedSections(ordered, (question) =>
+      language === 'en'
+        ? question.subjectNameEn || question.subjectNameBn || t('questionBank.read.otherSection')
+        : question.subjectNameBn || question.subjectNameEn || t('questionBank.read.otherSection')
+    );
+  }, [questions, reader.paperSequence, language, t]);
 
   // A read screen is opened from a list and returned to; keeping the position
   // means coming back to the question that was being read, not to the top.
@@ -459,18 +450,18 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
           </div>
         ) : (
           <div className="space-y-4 px-3 pt-2">
-            {groups.map((group) => (
-              <section key={group.key} className="space-y-2.5">
+            {sections.map((section) => (
+              <section key={section.key} className="space-y-2.5">
                 <h2 className="px-1 pt-1 text-center font-['Noto_Sans_Bengali'] text-[15px] font-extrabold text-text-primary">
-                  {group.label}({localizeDigits(group.items.length, language)})
+                  {section.label}({localizeDigits(section.items.length, language)})
                 </h2>
 
-                {group.items.map((question) => {
+                {section.items.map(({ question, number }) => {
                   return (
                     <QuestionCard
                       key={question.id}
                       question={question}
-                      index={indexById.get(question.id) ?? 0}
+                      index={number - 1}
                       language={language}
                       correctOptionIds={reader.answerKeys.get(question.id) ?? null}
                       answersRevealed={revealState.answersRevealed}

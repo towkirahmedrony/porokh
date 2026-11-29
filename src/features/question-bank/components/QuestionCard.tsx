@@ -15,7 +15,6 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import {
   localizeDigits,
   type AppLanguage,
-  type AppMessageKey,
 } from '@/shared/i18n/messages';
 import MathDisplay from '@/shared/components/content/MathDisplay';
 import QuestionText from '@/shared/components/content/QuestionText';
@@ -63,12 +62,6 @@ interface QuestionCardProps {
 }
 
 const OPTION_LABELS = ['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ'];
-
-const difficultyKeys: Record<string, AppMessageKey> = {
-  easy: 'questionBank.difficultyEasy',
-  medium: 'questionBank.difficultyMedium',
-  hard: 'questionBank.difficultyHard',
-};
 
 const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCard({
   question,
@@ -142,10 +135,6 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
     .filter(Boolean)
     .join(' › ');
 
-  const difficultyKey = question.difficultyLevel
-    ? difficultyKeys[question.difficultyLevel]
-    : null;
-
   const handleBookmarkToggle = useCallback(async () => {
     if (isSavingBookmark || isBookmarkUpdating) return;
 
@@ -176,19 +165,11 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
     <article className="overflow-hidden rounded-[20px] bg-card-bg [contain-intrinsic-size:auto_340px] [content-visibility:auto]">
       <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[12px] font-bold leading-5 text-text-secondary">
-              {t('questionBank.questionNumber', {
-                index: localizeDigits(index + 1, language),
-              })}
-            </span>
-
-            {difficultyKey ? (
-              <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
-                {t(difficultyKey)}
-              </span>
-            ) : null}
-          </div>
+          <span className="block text-[12px] font-bold leading-5 text-text-secondary">
+            {t('questionBank.questionNumber', {
+              index: localizeDigits(index + 1, language),
+            })}
+          </span>
 
           {breadcrumb ? (
             <p className="mt-0.5 line-clamp-1 text-[10.5px] font-medium leading-snug text-text-secondary">

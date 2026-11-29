@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import {
   fetchAllQuestionPages,
+  fetchPaperQuestionSequence,
   fetchQuestionAnswers,
   fetchQuestionPage,
   toggleBookmark as toggleBookmarkRequest,
@@ -47,6 +48,8 @@ interface BankReaderOptions {
    */
   fetchAll?: boolean;
 }
+
+const EMPTY_SEQUENCE = new Map<string, number>();
 
 /**
  * The question list behind a read screen.
@@ -114,6 +117,22 @@ export function useBankReader(
 
   const activeQuery = fetchAll ? wholeQuery : pagesQuery;
 
+  /*
+   * A paper is read in its printed order, which the read RPC cannot supply: it
+   * sorts by creation time and one paper's questions share a timestamp. The
+   * sequence read is small, runs beside the questions, and is part of the
+   * screen's loading state so the numbers never appear in one order and then
+   * move.
+   */
+  const examId = scope.examId ?? '';
+  const sequenceQuery = useQuery({
+    queryKey: ['question-bank', 'paper-sequence', examId],
+    queryFn: () => fetchPaperQuestionSequence(examId),
+    enabled: enabled && Boolean(examId),
+    staleTime: 1000 * 60 * 10,
+    retry: 1,
+  });
+
   const questions = useMemo<QuestionBankQuestion[]>(() => {
     if (fetchAll) return wholeQuery.data?.questions ?? [];
     return dedupeQuestions(
@@ -179,12 +198,20 @@ export function useBankReader(
     total: fetchAll
       ? wholeQuery.data?.total ?? questions.length
       : pagesQuery.data?.pages[0]?.total ?? 0,
-    isLoading: activeQuery.isPending,
+    isLoading:
+      activeQuery.isPending || (Boolean(examId) && sequenceQuery.isPending),
     isError: activeQuery.isError,
     isFetchingNextPage: pagesQuery.isFetchingNextPage,
     hasMore: fetchAll ? false : Boolean(pagesQuery.hasNextPage),
     loadMore,
-    refetch: activeQuery.refetch,
+    refetch: async () => {
+      await Promise.all([
+        activeQuery.refetch(),
+        ...(examId ? [sequenceQuery.refetch()] : []),
+      ]);
+    },
+    /** Empty when the paper did not load (a subject view, or a locked paper). */
+    paperSequence: sequenceQuery.data ?? EMPTY_SEQUENCE,
     answerKeys,
     // A later page keeps the previous answers as placeholder data, so a
     // fetch in flight must not read as "this question has no answer".
