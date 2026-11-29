@@ -1,18 +1,19 @@
 import { useMemo } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
-import { HubRow, HubRowList } from '../components/hub/HubRow';
+import UniversityLogo from '@/features/admission/components/UniversityLogo';
+import { HubLogoTile } from '../components/hub/HubLogoTile';
 import { HubSection } from '../components/hub/HubSection';
 import { useQuestionBankHub } from '../hooks/useQuestionBankHub';
+import { useUniversityLogoMap } from '../hooks/useUniversityLogoMap';
 import { fetchQuestionBankFacets } from '../services/questionBankLevelService';
 import {
   hubAllUniversitiesHref,
-  hubUniversityHref,
+  hubUnitQuestionsHref,
   hubUniversityUnitHref,
-  hubUniversityYearHref,
 } from '../utils/questionBankHub';
 import {
   DEFAULT_QUESTION_BANK_FILTERS,
@@ -20,21 +21,26 @@ import {
 } from '../types/questionBank';
 
 /**
- * One university's admission bank: its units, then its exam years, then the
- * question list preset to the three.
+ * One university's admission bank, first step: its units.
  *
- * The unit and year counts are the same facet RPC the filter sheet already
- * reads, called with the university fixed. Reusing it is why the numbers on this
- * page and the numbers in the sheet cannot drift apart.
+ * The screen holds one decision on purpose. A student picks an institution on
+ * the hub, picks a unit here, then picks a paper on the unit's page, and only
+ * then sees questions — the same four-step path the reference layout follows.
+ * The year list that used to share this page now lives one level deeper, so
+ * nothing on this screen competes with the units.
+ *
+ * The unit counts are the same facet RPC the filter sheet already reads, called
+ * with the university fixed, which is why the number on a tile and the list
+ * behind it cannot drift apart. When a university has no unit rows at all, the
+ * page still offers its questions as one row instead of showing an empty grid.
  */
 export default function QuestionBankUniversity() {
   const { institutionId = '' } = useParams<{ institutionId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
 
-  const unitId = searchParams.get('unit') ?? '';
   const hub = useQuestionBankHub('admission');
+  const logoById = useUniversityLogoMap(true);
 
   const university = useMemo(() => {
     const varsity = hub.payload.sections.find(
@@ -50,9 +56,8 @@ export default function QuestionBankUniversity() {
       level: 'admission',
       allTracks: true,
       universityId: institutionId,
-      admissionUnitId: unitId,
     }),
-    [institutionId, unitId]
+    [institutionId]
   );
 
   const facetsQuery = useQuery({
@@ -62,21 +67,17 @@ export default function QuestionBankUniversity() {
     staleTime: 1000 * 60 * 2,
   });
 
-  const facets = facetsQuery.data;
-  const units = facets?.admission_unit ?? [];
-  const years = facets?.exam_year ?? [];
-  const selectedUnit = units.find((unit) => unit.id === unitId) ?? null;
+  const units = facetsQuery.data?.admission_unit ?? [];
+  const logoUrl = logoById[institutionId] ?? null;
 
-  const selectUnit = (nextUnitId: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (nextUnitId) next.set('unit', nextUnitId);
-    else next.delete('unit');
-    setSearchParams(next, { replace: true });
-  };
+  const questionMeta = (count: number) =>
+    t('questionBank.hub.questionMeta', {
+      count: localizeDigits(count, language),
+    });
 
   return (
     <div className="min-h-full bg-app pb-24">
-      <div className="mx-auto max-w-2xl px-4 pt-2">
+      <div className="mx-auto w-full max-w-3xl pt-1">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -86,7 +87,16 @@ export default function QuestionBankUniversity() {
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
-          <h1 className="min-w-0 truncate text-[17px] font-extrabold text-text-primary">
+          {university && (
+            <UniversityLogo
+              logoUrl={logoUrl}
+              name={university.labelBn}
+              shortName={university.shortName}
+              className="h-9 w-9 rounded-xl"
+              imageClassName="h-6 w-6"
+            />
+          )}
+          <h1 className="min-w-0 flex-1 truncate text-[17px] font-extrabold text-text-primary">
             {university?.labelBn ?? t('questionBank.university')}
           </h1>
         </div>
@@ -109,73 +119,58 @@ export default function QuestionBankUniversity() {
             </button>
           </div>
         ) : (
-          <div className="mt-3 space-y-5">
-            {university && (
-              <HubRowList className="border-primary/25 bg-primary/[0.04]">
-                <HubRow
-                  label={t('questionBank.hub.allQuestions')}
-                  count={university.count}
-                  href={hubUniversityHref(institutionId)}
-                />
-              </HubRowList>
-            )}
-
+          <div className="mt-3 space-y-6">
             {(facetsQuery.isPending || units.length > 0) && (
               <HubSection
                 title={t('questionBank.hub.units')}
                 meta={
-                  selectedUnit
-                    ? selectedUnit.labelBn ?? undefined
-                    : t('questionBank.allUnits')
+                  facetsQuery.isPending
+                    ? undefined
+                    : localizeDigits(units.length, language)
                 }
               >
-                <HubRowList>
-                  {selectedUnit && (
-                    <>
-                      <HubRow
-                        label={t('questionBank.unitQuestions')}
-                        count={selectedUnit.count}
-                        href={hubUniversityUnitHref(institutionId, selectedUnit.id)}
-                      />
-                      <HubRow
-                        label={t('questionBank.allUnits')}
-                        onClick={() => selectUnit('')}
-                      />
-                    </>
-                  )}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {facetsQuery.isPending ? (
-                    <HubRow label={t('common.loading')} />
+                    [0, 1, 2, 3].map((index) => (
+                      <div
+                        key={index}
+                        className="h-[164px] animate-pulse rounded-[26px] border border-card-border bg-card-bg"
+                      />
+                    ))
                   ) : (
                     units.map((unit) => (
-                      <HubRow
+                      <HubLogoTile
                         key={unit.id}
+                        href={hubUniversityUnitHref(institutionId, unit.id)}
                         label={unit.labelBn ?? unit.id}
-                        count={unit.count}
-                        onClick={() => selectUnit(unit.id)}
+                        meta={questionMeta(unit.count)}
+                        logoUrl={logoUrl}
+                        tone="info"
                       />
                     ))
                   )}
-                </HubRowList>
+                </div>
               </HubSection>
             )}
 
-            {(facetsQuery.isPending || years.length > 0) && (
-              <HubSection title={t('questionBank.hub.years')}>
-                <HubRowList>
-                  {facetsQuery.isPending ? (
-                    <HubRow label={t('common.loading')} />
-                  ) : (
-                    years.map((year) => (
-                      <HubRow
-                        key={year.id}
-                        label={localizeDigits(year.labelBn ?? year.id, language)}
-                        count={year.count}
-                        href={hubUniversityYearHref(institutionId, unitId, year.id)}
-                      />
-                    ))
-                  )}
-                </HubRowList>
-              </HubSection>
+            {!facetsQuery.isPending && units.length === 0 && (
+              <Link
+                to={hubUnitQuestionsHref(institutionId, '')}
+                className="!no-underline [text-decoration-line:none!important] flex items-center gap-3 rounded-[22px] border border-primary/20 bg-primary/[0.08] px-3.5 py-3.5 transition-colors active:bg-primary/[0.12] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-[0_2px_10px_rgba(15,23,42,0.10)]">
+                  <FileText className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-extrabold text-text-primary">
+                    {t('questionBank.hub.allQuestions')}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] font-semibold text-text-secondary">
+                    {questionMeta(university?.count ?? 0)}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+              </Link>
             )}
 
             <button

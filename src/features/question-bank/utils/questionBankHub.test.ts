@@ -21,6 +21,7 @@ import {
   hubUniversityRows,
   hubUniversityUnitHref,
   hubUniversityYearHref,
+  hubUnitQuestionsHref,
   isThinTrack,
 } from './questionBankHub';
 import type { QuestionBankHubPayload, QuestionBankHubRow } from '../types/questionBankHub';
@@ -120,6 +121,14 @@ test('every href is a list deep link with the filter that produced the count', (
     '/question-bank/list?level=admission&allTracks=1&university=ru'
   );
   assert.equal(hubUniversityPageHref('ru'), '/question-bank/university/ru');
+  assert.equal(
+    hubUniversityUnitHref('ru', 'unit-a'),
+    '/question-bank/university/ru/unit/unit-a'
+  );
+  assert.equal(
+    hubUnitQuestionsHref('ru', 'unit-a'),
+    '/question-bank/list?level=admission&allTracks=1&university=ru&unit=unit-a'
+  );
   assert.equal(hubAllCollegesHref(), '/question-bank/colleges');
   assert.equal(hubSearchHref('hsc'), '/question-bank/list?level=hsc&view=list');
 });
@@ -135,9 +144,13 @@ test('a university year keeps the unit it was counted under', () => {
   );
 });
 
-test('a unit row opens the questions of exactly that unit', () => {
+test('a unit tile opens its papers, and the all-questions row opens the list', () => {
   assert.equal(
     hubUniversityUnitHref('du', 'unit-ka'),
+    '/question-bank/university/du/unit/unit-ka'
+  );
+  assert.equal(
+    hubUnitQuestionsHref('du', 'unit-ka'),
     '/question-bank/list?level=admission&allTracks=1&university=du&unit=unit-ka'
   );
 });

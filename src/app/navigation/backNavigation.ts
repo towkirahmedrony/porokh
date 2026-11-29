@@ -59,6 +59,10 @@ const DYNAMIC_PARENTS: ReadonlyArray<{
     pattern: /^\/question-bank\/subjects\/([^/]+)\/[^/]+$/,
     parent: (match) => `/question-bank/subjects/${match[1]}`,
   },
+  {
+    pattern: /^\/question-bank\/university\/([^/]+)\/unit\/[^/]+$/,
+    parent: (match) => `/question-bank/university/${match[1]}`,
+  },
 ];
 
 /** Where Back lands when the current route has no history entry of its own. */

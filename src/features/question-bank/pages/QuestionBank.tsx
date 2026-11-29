@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   Eye,
   EyeOff,
-  Filter,
   RefreshCw,
   Search,
 } from 'lucide-react';
@@ -17,11 +16,11 @@ import { Loader } from '@/shared/components/feedback/Loader';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import QuestionCard from '../components/QuestionCard';
 import { BankLevelBar } from '../components/BankLevelBar';
-import { BankFilterSheet } from '../components/BankFilterSheet';
 import { BankGoalEmptyState } from '../components/BankGoalEmptyState';
 import { useStage } from '@/features/stage/hooks/useStage';
 import { needsGoalEmptyState, resolveBankMode } from '../utils/bankMode';
 import { withAdmissionDefaults } from '../utils/questionBankUrlState';
+import { paperLabel, parsePaperKey } from '../utils/questionBankPaper';
 import { FloatingAnswerButton } from '@/shared/components/filters/FloatingAnswerButton';
 import { useQuestionBank } from '../hooks/useQuestionBank';
 import { describeQuestionBankError } from '../services/questionBankErrors';
@@ -96,7 +95,6 @@ export default function QuestionBank() {
     questions,
     total,
     capped,
-    facets,
     isLoading,
     isQuestionsLoaded,
     isFetching,
@@ -114,7 +112,6 @@ export default function QuestionBank() {
   const pageRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const restoredScrollKeyRef = useRef('');
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [showInvalidSubjectNotice, setShowInvalidSubjectNotice] = useState(false);
   const [revealState, dispatchReveal] = useReducer(
     revealReducer,
@@ -395,7 +392,7 @@ export default function QuestionBank() {
           </section>
         ) : (
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-border-color pb-2">
+            <div className="flex items-center gap-2 border-b border-border-color pb-2">
               <Button
                 variant="ghost"
                 onClick={handleBack}
@@ -405,52 +402,32 @@ export default function QuestionBank() {
                 {t('questionBank.back')}
               </Button>
 
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={toggleAnswersRevealed}
-                  aria-pressed={answersRevealed}
-                  aria-label={
-                    answersRevealed
-                      ? t('questionBank.hideAllAnswers')
-                      : t('questionBank.showAllAnswers')
-                  }
-                  title={
-                    answersRevealed
-                      ? t('questionBank.hideAllAnswers')
-                      : t('questionBank.showAllAnswers')
-                  }
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                    answersRevealed
-                      ? 'border-success/40 bg-success/10 text-emerald-700 dark:text-emerald-300'
-                      : 'border-border-color bg-surface text-text-secondary'
-                  }`}
-                >
-                  {answersRevealed ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-
-                <Button
-                  variant="outline"
-                  onClick={() => setIsFilterOpen((current) => !current)}
-                  className="inline-flex h-11 min-w-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold"
-                  aria-expanded={isFilterOpen}
-                  aria-controls="question-bank-filters"
-                >
-                  <Filter className="h-3.5 w-3.5" />
-                  {isFilterOpen
-                    ? t('questionBank.closeFilters')
-                    : t('questionBank.openFilters')}
-                  {activeFilterCount > 0 && (
-                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/10 px-1 text-[10px] font-bold text-primary">
-                      {localizeDigits(activeFilterCount, language)}
-                    </span>
-                  )}
-                </Button>
-              </div>
+              <button
+                type="button"
+                onClick={toggleAnswersRevealed}
+                aria-pressed={answersRevealed}
+                aria-label={
+                  answersRevealed
+                    ? t('questionBank.hideAllAnswers')
+                    : t('questionBank.showAllAnswers')
+                }
+                title={
+                  answersRevealed
+                    ? t('questionBank.hideAllAnswers')
+                    : t('questionBank.showAllAnswers')
+                }
+                className={`ml-auto inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                  answersRevealed
+                    ? 'border-success/40 bg-success/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-border-color bg-surface text-text-secondary'
+                }`}
+              >
+                {answersRevealed ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
 
             {/* The hub's search field lands here with the field focused, so the
@@ -493,11 +470,6 @@ export default function QuestionBank() {
                       shown: localizeDigits(questions.length, language),
                       total: localizeDigits(total, language),
                     })}
-                    {activeFilterCount > 0
-                      ? ` • ${t('questionBank.filters', {
-                          count: localizeDigits(activeFilterCount, language),
-                        })}`
-                      : ''}
                   </span>
 
                   {isFetching && !isFetchingNextPage && (
@@ -532,7 +504,7 @@ export default function QuestionBank() {
                   {filters.year && (
                     <InfoBadge>
                       {t('questionBank.year')}:{' '}
-                      {localizeDigits(filters.year, language)}
+                      {paperLabel(parsePaperKey(filters.year), language)}
                     </InfoBadge>
                   )}
                   {filters.bookmarkedOnly && (
@@ -645,16 +617,6 @@ export default function QuestionBank() {
           </section>
         )}
       </div>
-
-      <BankFilterSheet
-        open={isFilterOpen}
-        facets={facets}
-        filters={filters}
-        activeCount={activeFilterCount}
-        onClose={() => setIsFilterOpen(false)}
-        onFilterChange={handleFilterChange}
-        onReset={handleResetFilters}
-      />
 
       {!isSubjectSelectionMode && questions.length > 0 && (
         <FloatingAnswerButton

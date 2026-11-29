@@ -66,8 +66,15 @@ export const hubSubjectBrowseHref = (
   return `/question-bank/subjects/${encodeURIComponent(subjectId)}?${search.toString()}`;
 };
 
-/** Every question of one unit, which is what the unit row promises. */
+/** The page behind one unit of a university: that unit's own exam papers. */
 export const hubUniversityUnitHref = (
+  universityId: string,
+  unitId: string
+): string =>
+  `${hubUniversityPageHref(universityId)}/unit/${encodeURIComponent(unitId)}`;
+
+/** The list behind one unit, or behind the whole university when unitId is empty. */
+export const hubUnitQuestionsHref = (
   universityId: string,
   unitId: string
 ): string =>
@@ -75,7 +82,7 @@ export const hubUniversityUnitHref = (
     level: 'admission',
     allTracks: '1',
     university: universityId,
-    unit: unitId,
+    ...(unitId ? { unit: unitId } : {}),
   });
 
 /** The list behind one exam year of one unit of one university. */

@@ -14,6 +14,26 @@ const SORT_VALUES: QuestionBankFilterState['sortBy'][] = [
   'least_attempted',
 ];
 
+/**
+ * An exam year as the facets send it: a plain year ("2024") or the paper label
+ * the bank stores ("২০২২-২৩"). `\\d` is ASCII only, so both scripts are named;
+ * any other value is dropped rather than filtering the list by junk.
+ */
+const YEAR_PART = '[\\d\\u09E6-\\u09EF]{2,4}(?:[-\\u2013][\\d\\u09E6-\\u09EF]{2,4})?';
+
+/**
+ * A year, or one paper of that year: the shift/set ride along after the year as
+ * "2025-26|shift-1|" (see utils/questionBankPaper). Both halves are bounded so
+ * a hand-written URL cannot smuggle a long string into the query.
+ */
+const YEAR_PATTERN = new RegExp(`^${YEAR_PART}(?:\\|[^|]{0,40}\\|[^|]{0,40})?$`);
+
+/**
+ * An exam paper id (`ru-a-2025-26-shift-1`). Slug-shaped, so anything else is
+ * dropped instead of scoping the list to a paper that cannot exist.
+ */
+const PAPER_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+
 const readParam = (params: URLSearchParams, key: string): string =>
   params.get(key)?.trim() ?? '';
 
@@ -84,6 +104,7 @@ export function filtersFromSearchParams(
 ): QuestionBankFilterState {
   const institutionType = readParam(params, 'source');
   const year = readParam(params, 'year');
+  const examId = readParam(params, 'exam');
   const sortBy = readParam(params, 'sort');
 
   return {
@@ -98,7 +119,8 @@ export function filtersFromSearchParams(
       ? institutionType
       : '',
     institutionEiin: readParam(params, 'institution'),
-    year: /^\d{4}$/.test(year) ? year : '',
+    year: YEAR_PATTERN.test(year) ? year : '',
+    examId: PAPER_ID_PATTERN.test(examId) ? examId : '',
     bookmarkedOnly: isFlagOn(params, 'bookmarked'),
     mistakesOnly: isFlagOn(params, 'mistakes'),
     premiumOnly: isFlagOn(params, 'premium'),
@@ -134,6 +156,7 @@ export function buildQuestionBankSearchParams(
   setValue('source', filters.institutionType);
   setValue('institution', filters.institutionEiin);
   setValue('year', filters.year);
+  setValue('exam', filters.examId);
 
   setValue('university', filters.universityId);
   setValue('unit', filters.admissionUnitId);
@@ -211,6 +234,7 @@ export function applyQuestionBankFilterChange<K extends keyof QuestionBankFilter
       admissionUnitId: '',
       institutionId: '',
       year: '',
+      examId: '',
       track: '',
       allTracks: false,
     };

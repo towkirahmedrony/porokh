@@ -104,6 +104,7 @@ test('every supported filter round-trips through the URL', () => {
     universityId: 'university-1',
     admissionUnitId: 'unit-2',
     institutionId: 'institution-4',
+    examId: 'ru-a-2025-26-shift-1',
     listView: true,
   };
 
@@ -149,6 +150,14 @@ test('invalid URL values fall back to defaults instead of breaking the view', ()
   assert.equal(filters.year, '');
   assert.equal(filters.institutionType, '');
   assert.equal(filters.sortBy, 'newest');
+});
+
+test('a paper label survives the URL as the year filter', () => {
+  assert.equal(
+    filtersFromSearchParams(parse('?year=২০২২-২৩')).year,
+    '২০২২-২৩'
+  );
+  assert.equal(filtersFromSearchParams(parse('?year=2012-13')).year, '2012-13');
 });
 
 test('changing subject clears chapter and topic', () => {
