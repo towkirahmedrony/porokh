@@ -334,8 +334,7 @@ export async function fetchQuestionAnswers(
     .filter((value): value is QuestionAnswerKey => value !== null);
 }
 
-export async function getQuestionBankFilters(): Promise<QuestionBankFiltersData> {
-  const [
+export async function getQuestionBankFilters(): Promise<QuestionBankFiltersData> {  const [
     { data: subjects, error: subjectsError },
     { data: chapters, error: chaptersError },
     { data: topics, error: topicsError },
@@ -365,6 +364,39 @@ export async function getQuestionBankFilters(): Promise<QuestionBankFiltersData>
     ),
     institutions: allInstitutions,
   };
+}
+
+/**
+ * The paper's own question order, keyed by question id.
+ *
+ * The read RPC orders by creation time, and every question of one paper shares a
+ * timestamp, so the printed order cannot be recovered from that response.
+ * `exam_paper_questions` is readable for a published paper the student may read;
+ * a premium paper returns no rows here and the reader falls back to the order it
+ * already has.
+ */
+export async function fetchPaperQuestionSequence(
+  examId: string
+): Promise<Map<string, number>> {
+  const id = examId.trim();
+  if (!id) return new Map();
+
+  const { data, error } = await supabase
+    .from('exam_paper_questions')
+    .select('question_id, sequence')
+    .eq('exam_id', id);
+
+  if (error) throw error;
+
+  const sequence = new Map<string, number>();
+
+  for (const row of data ?? []) {
+    const questionId = String(row.question_id ?? '');
+    const value = Number(row.sequence);
+    if (questionId && Number.isFinite(value)) sequence.set(questionId, value);
+  }
+
+  return sequence;
 }
 
 export async function toggleBookmark(questionId: string, isBookmarked: boolean): Promise<void> {
