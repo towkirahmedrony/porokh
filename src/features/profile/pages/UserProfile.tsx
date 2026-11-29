@@ -89,7 +89,7 @@ const UserProfile: React.FC = () => {
   const navigate = useNavigate();
   const { language, t, setLanguage } = useLanguage();
   const { resolvedTheme, toggleTheme } = useTheme();
-  const { access, examFeature, isLoading: accessLoading } = useAccess();
+  const { access, examUsed, examLimit, unlimitedExam, isLoading: accessLoading } = useAccess();
   const stage = useStage();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [goalOpen, setGoalOpen] = useState(false);
@@ -121,7 +121,14 @@ const UserProfile: React.FC = () => {
     language
   );
   const streak = user?.current_streak ?? 0;
-  const examUsage = examFeature?.unlimited ? '∞' : examFeature ? `${localizeDigits(examFeature.used, language)} / ${localizeDigits(examFeature.limit, language)}` : '—';
+  // Both numbers come from the database (`feature_quotas.free_daily_limit` and
+  // today's `usage_events` count) via the shared access hook. `—` means the
+  // payload is missing or malformed; the app never substitutes a default limit.
+  const examUsage = unlimitedExam
+    ? '∞'
+    : examUsed !== null && examLimit !== null
+      ? `${localizeDigits(examUsed, language)} / ${localizeDigits(examLimit, language)}`
+      : '—';
   const expiry = access?.premium_expires_at ? new Date(access.premium_expires_at).toLocaleDateString(language === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
   const isDark = resolvedTheme === 'dark';
   const copy = language === 'bn'

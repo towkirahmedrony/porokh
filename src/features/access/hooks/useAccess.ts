@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { accessService, ACCESS_STALE_TIME_MS } from '../services/accessService';
+import { deriveFreeExamQuota, EXAM_START_FEATURE } from '../utils/freeExamQuota';
 import type { AccessPayload, FeatureUsage } from '../types';
 
 export const ACCESS_QUERY_KEY = ['me', 'access'] as const;
-
-const EXAM_FEATURE = 'exam_start';
 
 const findFeature = (
   features: FeatureUsage[],
@@ -37,19 +36,27 @@ export const useAccess = () => {
   const access = payload.access;
   const features = payload.features;
 
-  const examFeature = findFeature(features, EXAM_FEATURE);
+  const examFeature = findFeature(features, EXAM_START_FEATURE);
 
   const isPremium = !!access?.premium;
   const unlimitedAll = !!access?.unlimited_all;
   const unlimitedExam =
-    unlimitedAll || !!examFeature?.unlimited || !!access?.unlimited_features?.includes(EXAM_FEATURE);
+    unlimitedAll ||
+    !!examFeature?.unlimited ||
+    !!access?.unlimited_features?.includes(EXAM_START_FEATURE);
 
-  /** Remaining free exams today; `null` means unlimited / not metered. */
-  const examsLeft = useMemo<number | null>(() => {
-    if (unlimitedExam) return null;
-    if (!examFeature) return null;
-    return Math.max(0, examFeature.remaining ?? 0);
-  }, [examFeature, unlimitedExam]);
+  /**
+   * The one derivation every screen reads: the configured daily limit, today's
+   * counted usage and the remaining count all come from the server payload
+   * (`get_quota_status`, backed by `feature_quotas` + `usage_events`).
+   */
+  const quota = useMemo(
+    () => deriveFreeExamQuota(examFeature, { unlimited: unlimitedExam }),
+    [examFeature, unlimitedExam]
+  );
+
+  /** Remaining free exams today; `null` means unlimited / not metered / unknown. */
+  const examsLeft = quota.remaining;
 
   /** Milliseconds until the daily quota resets; `null` when unknown. */
   const resetsIn = useMemo<number | null>(() => {
@@ -62,6 +69,25 @@ export const useAccess = () => {
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });
+  }, [queryClient]);
+
+  // The quota changes whenever a metered attempt starts, so the API layer
+  // announces it (`access:changed`) and every consumer refetches together.
+  // A rejected start (`access:error`) also means our cached count is stale.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const onAccessMayHaveChanged = () => {
+      void queryClient.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });
+    };
+
+    window.addEventListener('access:changed', onAccessMayHaveChanged);
+    window.addEventListener('access:error', onAccessMayHaveChanged);
+
+    return () => {
+      window.removeEventListener('access:changed', onAccessMayHaveChanged);
+      window.removeEventListener('access:error', onAccessMayHaveChanged);
+    };
   }, [queryClient]);
 
   // Schedule a refresh for the moment the daily quota rolls over so the UI
@@ -98,7 +124,14 @@ export const useAccess = () => {
     examFeature,
     isPremium,
     unlimitedExam,
+    /** Configured daily free exam limit from the database; null when unlimited/unknown. */
+    examLimit: quota.limit,
+    /** Today's counted free exam usage from the database; null when unlimited/unknown. */
+    examUsed: quota.used,
+    /** max(0, examLimit - examUsed). */
     examsLeft,
+    /** Advisory only; the backend enforces the limit on every start. */
+    canStartFreeExam: quota.canStartFreeExam,
     resetsIn,
     resetAt: examFeature?.reset_at ?? null,
     isLoading: authLoading || query.isLoading,
