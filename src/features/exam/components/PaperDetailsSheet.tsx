@@ -36,6 +36,8 @@ const PaperDetailsSheet: React.FC<PaperDetailsSheetProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
+  // `examsLeft` is `max(0, daily limit - today's usage)` derived from the
+  // database-backed access payload (see useAccess), never a local constant.
   const { isPremium, unlimitedExam, examsLeft } = useAccess();
 
   // The sheet is only mounted while open, so Back dismisses it.

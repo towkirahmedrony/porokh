@@ -8,6 +8,28 @@ import { reportNetworkFailure, reportNetworkSuccess } from './networkStatus';
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
 
+/**
+ * Endpoints that consume a metered daily quota on success.
+ *
+ * The daily limit itself lives in the database (`feature_quotas`) and is
+ * enforced by `consume_quota`; this list only tells the client when its cached
+ * access payload became stale so every screen refetches the same numbers.
+ */
+const QUOTA_CONSUMING_PATHS = [
+  '/exams/user/attempts/start',
+  '/exams/user/practice/wrong',
+  '/exams/user/practice/mistakes',
+  '/exams/user/practice/retake',
+  '/history/explorer/practice',
+] as const;
+
+const consumesQuota = (config?: InternalAxiosRequestConfig): boolean => {
+  if (!config) return false;
+  if ((config.method ?? 'get').toLowerCase() !== 'post') return false;
+  const url = config.url ?? '';
+  return QUOTA_CONSUMING_PATHS.some((path) => url.startsWith(path));
+};
+
 const apiClient = axios.create({
   baseURL: resolveApiBaseUrl(),
   timeout: 15000, 
@@ -61,6 +83,14 @@ apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
     // Any answer proves the network works, even an error status.
     reportNetworkSuccess();
+
+    // A successful metered start changed today's usage, so the cached access
+    // payload is no longer authoritative. Announce it once, here, instead of
+    // letting each screen invalidate its own copy.
+    if (typeof window !== 'undefined' && consumesQuota(response.config)) {
+      window.dispatchEvent(new CustomEvent('access:changed'));
+    }
+
     return response;
   },
   (error: AxiosError) => {
