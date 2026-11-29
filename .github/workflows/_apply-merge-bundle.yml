@@ -15,6 +15,9 @@ on:
       total:
         description: Number of chunks
         required: true
+      chunk_sha256:
+        description: SHA-256 of this chunk's base64 text
+        required: true
       expected_sha256:
         description: SHA-256 of the decoded bundle
         required: true
@@ -29,6 +32,7 @@ jobs:
       PART: ${{ github.event.inputs.part }}
       INDEX: ${{ github.event.inputs.index }}
       TOTAL: ${{ github.event.inputs.total }}
+      CHUNK_SHA: ${{ github.event.inputs.chunk_sha256 }}
       EXPECTED: ${{ github.event.inputs.expected_sha256 }}
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +50,9 @@ jobs:
           fi
 
           mkdir -p .merge
-          printf '%s' "$PART" > ".merge/part${INDEX}.b64"
+          printf '%s\n' "$PART" > ".merge/part${INDEX}.b64"
+          echo "${CHUNK_SHA}  .merge/part${INDEX}.b64" | sha256sum --check --strict
+
           git add -A .merge
           git commit -m "chore: bundle chunk ${INDEX}/${TOTAL}" || true
           git push --force origin HEAD:refs/heads/freebuff/qb-payload
