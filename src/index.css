@@ -52,6 +52,25 @@
     --grp-muted: #52646A;
     --grp-gold-tint: #FEF3C7;
     --grp-gold-ink: #92400E;
+    /* Subject accents: the tinted square that holds a subject's icon on a tile.
+       Each hue keeps an ink that stays legible on its own surface in this
+       theme; the tile around it keeps the plain card surface. */
+    --subject-1-surface: #EEF2FF;
+    --subject-1-ink: #3730A3;
+    --subject-2-surface: #E7F6F4;
+    --subject-2-ink: #0F766E;
+    --subject-3-surface: #FDF4E3;
+    --subject-3-ink: #92400E;
+    --subject-4-surface: #FDEEF2;
+    --subject-4-ink: #9F1239;
+    --subject-5-surface: #F4F0FE;
+    --subject-5-ink: #5B21B6;
+    --subject-6-surface: #E9F4FE;
+    --subject-6-ink: #075985;
+    --subject-7-surface: #EAFBF0;
+    --subject-7-ink: #166534;
+    --subject-8-surface: #EEF2F7;
+    --subject-8-ink: #334155;
     color-scheme: light;
   }
 
@@ -101,6 +120,22 @@
     --grp-muted: #94A3B8;
     --grp-gold-tint: #3A2E14;
     --grp-gold-ink: #FCD34D;
+    --subject-1-surface: #202855;
+    --subject-1-ink: #A5B4FC;
+    --subject-2-surface: #0F3230;
+    --subject-2-ink: #5EEAD4;
+    --subject-3-surface: #352A12;
+    --subject-3-ink: #FCD34D;
+    --subject-4-surface: #3B1725;
+    --subject-4-ink: #FDA4AF;
+    --subject-5-surface: #2A1940;
+    --subject-5-ink: #C4B5FD;
+    --subject-6-surface: #0B2E4D;
+    --subject-6-ink: #7DD3FC;
+    --subject-7-surface: #103222;
+    --subject-7-ink: #86EFAC;
+    --subject-8-surface: #26313F;
+    --subject-8-ink: #CBD5E1;
     color-scheme: dark;
   }
 
