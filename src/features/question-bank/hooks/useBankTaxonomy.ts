@@ -19,6 +19,7 @@ export function useBankTaxonomy() {
     subjects: query.data?.subjects ?? [],
     chapters: query.data?.chapters ?? [],
     topics: query.data?.topics ?? [],
+    institutions: query.data?.institutions ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
   };

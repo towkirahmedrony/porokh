@@ -97,8 +97,20 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
   const paperEntry = mode === 'paper' ? findPastPaper(catalog, paperId) : null;
   const paper = paperEntry?.paper ?? null;
 
-  const { subjects, chapters, topics, isLoading: taxonomyLoading } =
+  const { subjects, chapters, topics, institutions, isLoading: taxonomyLoading } =
     useBankTaxonomy();
+
+  // One cached read of the taxonomy supplies every card's compact label, so no
+  // card performs its own institution lookup.
+  const institutionShortNames = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const institution of institutions) {
+      if (institution.short_name_bn) {
+        map[institution.id] = institution.short_name_bn;
+      }
+    }
+    return map;
+  }, [institutions]);
 
   const subject = subjects.find((item) => item.id === subjectId) ?? null;
   // The path names the chapter the student drilled into; the filter sheet can
@@ -467,6 +479,7 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
                       isBookmarkUpdating={reader.bookmarkUpdatingId === question.id}
                       onBookmarkToggle={reader.toggleBookmark}
                       showSource={mode === 'subject'}
+                      institutionShortNames={institutionShortNames}
                       onReport={handleReport}
                     />
                   );

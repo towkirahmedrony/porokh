@@ -56,6 +56,8 @@ interface QuestionCardProps {
    * paper read does not: every card there has the same source as the header.
    */
   showSource?: boolean;
+  /** Compact Bangla institution labels, keyed by institution id. */
+  institutionShortNames?: Record<string, string>;
   /** Opens the existing question-report flow. */
   onReport?: (questionId: string) => void;
 }
@@ -79,6 +81,7 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
   isBookmarkUpdating,
   onBookmarkToggle,
   showSource = false,
+  institutionShortNames,
   onReport,
 }) {
   const navigate = useNavigate();
@@ -112,10 +115,10 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
   const sourceChip = useMemo(() => {
     if (!showSource) return null;
 
-    const institution =
-      language === 'en'
-        ? question.institutionNameEn || question.institutionNameBn
-        : question.institutionNameBn || question.institutionNameEn;
+    const compactName = question.institutionId
+      ? institutionShortNames?.[question.institutionId] ?? null
+      : null;
+    const institution = compactName || question.institutionNameBn;
     // The unit's own name carries its syllabus in brackets; the chip keeps the
     // part a student uses to recognise the unit.
     const unit = question.admissionUnitNameBn?.split('(')[0]?.trim() || null;
@@ -123,7 +126,7 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
       ? localizeDigits(question.examYear, language)
       : null;
 
-    if (institution) {
+    if (institution || unit) {
       return [institution, unit, year].filter(Boolean).join(' · ');
     }
 
@@ -133,7 +136,7 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
     return [badge.label, badge.year ? localizeDigits(badge.year, language) : null]
       .filter(Boolean)
       .join(' · ');
-  }, [showSource, question, language]);
+  }, [showSource, question, language, institutionShortNames]);
 
   const breadcrumb = [subjectName, chapterName, topicName]
     .filter(Boolean)
@@ -271,7 +274,7 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
           {sourceChip ? (
             <div className="mt-2.5">
               <span className="inline-flex max-w-full items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
-                <span className="min-w-0 truncate">{sourceChip}</span>
+                <span className="min-w-0 truncate whitespace-nowrap">{sourceChip}</span>
               </span>
             </div>
           ) : null}

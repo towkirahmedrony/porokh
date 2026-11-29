@@ -77,6 +77,7 @@ export interface QuestionBankQuestion {
   tracks: string[];
   /** The reference the current filter is about, when the server could resolve one. */
   examYear: string | null;
+  institutionId: string | null;
   institutionShortName: string | null;
   institutionNameBn: string | null;
   institutionNameEn: string | null;
@@ -118,6 +119,8 @@ export interface QuestionBankInstitution {
   id: string;
   name_bn: string;
   name_en: string | null;
+  /** Compact Bangla label (ঢাবি, রাবি); null for non-university rows. */
+  short_name_bn: string | null;
   type: string;
   eiin: string | null;
   code: string | null;
@@ -130,6 +133,7 @@ export interface QuestionBankFiltersData {
   boards: QuestionBankInstitution[];
   colleges: QuestionBankInstitution[];
   admissions: QuestionBankInstitution[];
+  institutions: QuestionBankInstitution[];
 }
 
 /** HSC revision or admission preparation. Which one a student may pick is not their choice. */
