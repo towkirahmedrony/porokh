@@ -1,18 +1,17 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
 import { subjectIconFor } from '@/components/subject-icons';
 import { subjectAccentFor, subjectAccentKey } from './subjectAccent';
 
 /**
  * One subject on the bank home.
  *
- * The tile is a plain card: the subject's icon in a tinted square, its name, and
- * how many questions are behind it. The colour comes from the subject's own key,
- * so a subject keeps its hue wherever it appears, and the icon comes from the
- * subject icon set rather than one repeated book glyph.
+ * The tile is a centred stack: the subject's icon in a tinted square, its name,
+ * and how many questions are behind it. The colour comes from the subject's own
+ * key, so a subject keeps its hue wherever it appears, and the icon comes from
+ * the subject icon set rather than one repeated book glyph.
  *
- * The name reserves two lines even when it needs one, so a grid row never ends
- * with tiles of different heights.
+ * The name reserves two lines even when it needs one, so the icon and the count
+ * sit at the same height in every tile of a row.
  */
 export function HubSubjectTile({
   href,
@@ -44,7 +43,7 @@ export function HubSubjectTile({
     <div style={delayMs ? { animationDelay: `${delayMs}ms` } : undefined} className="pk-rise">
       <Link
         to={href}
-        className="group relative flex h-full min-h-[132px] touch-manipulation select-none flex-col overflow-hidden rounded-[20px] border border-card-border bg-card-bg p-3.5 !no-underline transition-[transform,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
+        className="group relative flex h-full min-h-[132px] touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-[20px] border border-card-border bg-card-bg p-3.5 text-center !no-underline transition-[transform,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
       >
         <span
           aria-hidden="true"
@@ -53,24 +52,18 @@ export function HubSubjectTile({
 
         <span
           aria-hidden="true"
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${accent.surface}`}
+          className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] ${accent.surface}`}
         >
-          <Icon size={26} className={accent.ink} />
+          <Icon size={28} className={accent.ink} />
         </span>
 
-        <span className="relative mt-3 min-h-[2.7em] font-bengali text-[15px] font-semibold leading-[1.35] text-text-primary line-clamp-2">
+        <span className="relative mt-3 min-h-[2.7em] w-full font-bengali text-[15px] font-semibold leading-[1.35] text-text-primary line-clamp-2 [text-wrap:balance]">
           {label}
         </span>
 
-        <span className="relative mt-1.5 pr-5 text-[12px] font-semibold leading-4 tabular-nums text-text-secondary">
+        <span className="relative mt-1.5 block text-[12px] font-semibold leading-4 tabular-nums text-text-secondary">
           {meta}
         </span>
-
-        <ChevronRight
-          size={14}
-          aria-hidden="true"
-          className="absolute bottom-3.5 right-3 text-text-secondary"
-        />
       </Link>
     </div>
   );

@@ -420,11 +420,11 @@ function SubjectShelf({
           {[0, 1, 2, 3].map((index) => (
             <div
               key={index}
-              className="rounded-[20px] border border-card-border bg-card-bg p-3.5"
+              className="flex min-h-[132px] flex-col items-center justify-center rounded-[20px] border border-card-border bg-card-bg p-3.5"
             >
-              <div className="h-11 w-11 animate-pulse rounded-[14px] bg-surface motion-reduce:animate-none" />
-              <div className="mt-3 h-[2.7em] animate-pulse rounded-md bg-surface motion-reduce:animate-none" />
-              <div className="mt-1.5 h-4 w-3/5 animate-pulse rounded bg-surface motion-reduce:animate-none" />
+              <div className="h-12 w-12 animate-pulse rounded-[16px] bg-surface motion-reduce:animate-none" />
+              <div className="mt-3 h-[40.5px] w-11/12 animate-pulse rounded-md bg-surface motion-reduce:animate-none" />
+              <div className="mt-1.5 h-4 w-2/5 animate-pulse rounded bg-surface motion-reduce:animate-none" />
             </div>
           ))}
         </div>
