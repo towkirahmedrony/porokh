@@ -16,10 +16,9 @@ import {
   bankSubjectHref,
   bankUnitHref,
 } from '../utils/bankRoutes';
-import { subjectIcon } from '../utils/subjectGlyph';
 import { HubLogoTile } from '../components/hub/HubLogoTile';
 import { hubToneFromKey } from '../components/hub/hubTones';
-import { HubGlyphTile } from '../components/hub/HubGlyphTile';
+import { HubSubjectTile } from '../components/hub/HubSubjectTile';
 import {
   questionBankSessionKey,
   readQuestionBankSession,
@@ -417,27 +416,34 @@ function SubjectShelf({
       />
 
       {loading ? (
-        <div className="mt-3 grid grid-cols-2 gap-3" role="status">
+        <div className="mt-3 grid grid-cols-2 gap-2.5" role="status">
           {[0, 1, 2, 3].map((index) => (
-            <div key={index} className="h-[136px] animate-pulse rounded-[24px] bg-surface" />
+            <div
+              key={index}
+              className="rounded-[20px] border border-card-border bg-card-bg p-3.5"
+            >
+              <div className="h-11 w-11 animate-pulse rounded-[14px] bg-surface motion-reduce:animate-none" />
+              <div className="mt-3 h-[2.7em] animate-pulse rounded-md bg-surface motion-reduce:animate-none" />
+              <div className="mt-1.5 h-4 w-3/5 animate-pulse rounded bg-surface motion-reduce:animate-none" />
+            </div>
           ))}
         </div>
       ) : subjects.length === 0 ? (
         <EmptyShelf />
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {subjects.map((subject, index) => {
-            const Icon = subjectIcon(subject.labelBn, subject.labelEn);
+            const count = localizeDigits(subject.count, language);
+
             return (
-              <HubGlyphTile
+              <HubSubjectTile
                 key={subject.id}
                 href={bankSubjectHref(subject.id)}
+                subjectId={subject.id}
                 label={language === 'en' ? subject.labelEn || subject.labelBn : subject.labelBn}
-                meta={t('questionBank.hub.questionMeta', {
-                  count: localizeDigits(subject.count, language),
-                })}
-                glyph={Array.from(subject.labelBn.trim())[0]}
-                icon={<Icon className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />}
+                nameBn={subject.labelBn}
+                nameEn={subject.labelEn}
+                meta={t('questionBank.hub.questionMeta', { count })}
                 delayMs={Math.min(index, 8) * 28}
               />
             );

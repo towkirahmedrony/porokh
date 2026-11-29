@@ -8,6 +8,7 @@ import { useStage } from '@/features/stage/hooks/useStage';
 import { resolveBankMode } from '../utils/bankMode';
 import { useBankTaxonomy } from '../hooks/useBankTaxonomy';
 import { fetchQuestionBankFacets } from '../services/questionBankLevelService';
+import { openedListCount } from '../utils/subjectCounts';
 import {
   bankHomeHref,
   bankSubjectChapterHref,
@@ -81,6 +82,13 @@ export default function QuestionBankSubject() {
   const chapterRows = chapterId
     ? topicOptions
     : chapterOptions;
+
+  const openedTotal = openedListCount(
+    facetsQuery.data,
+    subjectId,
+    chapterId,
+    chapterRows.reduce((sum, option) => sum + option.count, 0)
+  );
 
   const isLoadingView = isLoading || (facetsQuery.isLoading && bankMode.mode !== 'neutral');
 
@@ -167,9 +175,7 @@ export default function QuestionBankSubject() {
                   : t('questionBank.browse.subjectQuestions')
               }
               meta={t('questionBank.hub.questionMeta', {
-                count: localize(
-                  chapterRows.reduce((sum, option) => sum + option.count, 0)
-                ),
+                count: localize(openedTotal),
               })}
               emphasis
             />

@@ -1,0 +1,77 @@
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { subjectIconFor } from '@/components/subject-icons';
+import { subjectAccentFor, subjectAccentKey } from './subjectAccent';
+
+/**
+ * One subject on the bank home.
+ *
+ * The tile is a plain card: the subject's icon in a tinted square, its name, and
+ * how many questions are behind it. The colour comes from the subject's own key,
+ * so a subject keeps its hue wherever it appears, and the icon comes from the
+ * subject icon set rather than one repeated book glyph.
+ *
+ * The name reserves two lines even when it needs one, so a grid row never ends
+ * with tiles of different heights.
+ */
+export function HubSubjectTile({
+  href,
+  subjectId,
+  label,
+  nameBn,
+  nameEn,
+  meta,
+  delayMs = 0,
+}: {
+  href: string;
+  /** The subject's own id; the tile's colour and icon are both derived from it. */
+  subjectId: string;
+  /** The name in the reader's language. */
+  label: string;
+  nameBn: string;
+  nameEn: string | null;
+  /** The count line, already localised. An empty subject prints "০টি প্রশ্ন". */
+  meta: string;
+  /** Staggers the entrance so a grid resolves top-left to bottom-right. */
+  delayMs?: number;
+}) {
+  const Icon = subjectIconFor({ name_bn: nameBn, name_en: nameEn });
+  const accent = subjectAccentFor(subjectAccentKey({ id: subjectId, labelEn: nameEn }));
+
+  return (
+    // The entrance animation sits on a wrapper on purpose: `pk-rise` fills its
+    // final keyframe, and a filled transform outranks the press scale below.
+    <div style={delayMs ? { animationDelay: `${delayMs}ms` } : undefined} className="pk-rise">
+      <Link
+        to={href}
+        className="group relative flex h-full min-h-[132px] touch-manipulation select-none flex-col overflow-hidden rounded-[20px] border border-card-border bg-card-bg p-3.5 !no-underline transition-[transform,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 rounded-[20px] opacity-0 transition-opacity duration-150 group-active:opacity-100 motion-reduce:transition-none ${accent.surface}`}
+        />
+
+        <span
+          aria-hidden="true"
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] ${accent.surface}`}
+        >
+          <Icon size={26} className={accent.ink} />
+        </span>
+
+        <span className="relative mt-3 min-h-[2.7em] font-bengali text-[15px] font-semibold leading-[1.35] text-text-primary line-clamp-2">
+          {label}
+        </span>
+
+        <span className="relative mt-1.5 pr-5 text-[12px] font-semibold leading-4 tabular-nums text-text-secondary">
+          {meta}
+        </span>
+
+        <ChevronRight
+          size={14}
+          aria-hidden="true"
+          className="absolute bottom-3.5 right-3 text-text-secondary"
+        />
+      </Link>
+    </div>
+  );
+}

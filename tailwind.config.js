@@ -53,6 +53,18 @@ export default {
         'grp-muted': 'var(--grp-muted)',
         'grp-gold-tint': 'var(--grp-gold-tint)',
         'grp-gold-ink': 'var(--grp-gold-ink)',
+        // Subject tile accents. Generated so a hue only has to exist once, in
+        // the theme variables; the class names themselves are written literally
+        // in subjectAccent.ts so the content scan can see them.
+        ...Object.fromEntries(
+          Array.from({ length: 8 }, (_, index) => {
+            const hue = index + 1;
+            return [
+              [`subject-${hue}-surface`, `var(--subject-${hue}-surface)`],
+              [`subject-${hue}-ink`, `var(--subject-${hue}-ink)`],
+            ];
+          }).flat()
+        ),
       },
       fontFamily: {
         sans: ['Inter', 'Hind Siliguri', 'sans-serif'],

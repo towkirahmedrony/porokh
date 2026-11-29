@@ -3,13 +3,13 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import {
-  BookOpen,
   ChevronLeft,
   Eye,
   EyeOff,
   RefreshCw,
   Search,
 } from 'lucide-react';
+import { subjectIconFor } from '@/components/subject-icons';
 import { Card } from '@/shared/components/ui/Card';
 import { Button } from '@/shared/components/ui/Button';
 import { Loader } from '@/shared/components/feedback/Loader';
@@ -369,14 +369,21 @@ export default function QuestionBank() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {subjects.map((subject) => (
+              {subjects.map((subject) => {
+                const Icon = subjectIconFor({
+                  name_bn: subject.name_bn,
+                  name_en: subject.name_en,
+                  slug: subject.slug,
+                });
+
+                return (
                 <Card
                   key={subject.id}
                   onClick={() => handleOpenSubject(subject.id)}
                   className="group cursor-pointer rounded-[20px] border border-card-border bg-card-bg p-4 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary hover:shadow-md"
                 >
                   <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                    <BookOpen className="h-6 w-6" />
+                    <Icon size={24} />
                   </div>
                   <h3 className="line-clamp-1 text-[13px] font-bold text-text-primary">
                     {localizedText(subject.name_bn, subject.name_en, language)}
@@ -387,7 +394,8 @@ export default function QuestionBank() {
                     </p>
                   )}
                 </Card>
-              ))}
+                );
+              })}
             </div>
           </section>
         ) : (
