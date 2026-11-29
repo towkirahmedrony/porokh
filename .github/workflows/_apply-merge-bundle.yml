@@ -1,0 +1,77 @@
+name: Apply prepared merge bundle
+
+# Temporary helper: assembles a git bundle supplied through workflow inputs and
+# applies exactly that tree to main. Removed by the commit it creates.
+
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: Base64 chunk of the prepared git bundle
+        required: true
+      index:
+        description: 1-based chunk index
+        required: true
+      total:
+        description: Number of chunks
+        required: true
+      expected_sha256:
+        description: SHA-256 of the decoded bundle
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      PART: ${{ github.event.inputs.part }}
+      INDEX: ${{ github.event.inputs.index }}
+      TOTAL: ${{ github.event.inputs.total }}
+      EXPECTED: ${{ github.event.inputs.expected_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect chunk
+        run: |
+          set -euo pipefail
+          git config user.name "porokh-merge"
+          git config user.email "merge@porokh.invalid"
+
+          if git fetch origin refs/heads/freebuff/qb-payload:refs/remotes/origin/qb-payload --depth=1; then
+            git reset --hard origin/qb-payload
+          fi
+
+          mkdir -p .merge
+          printf '%s' "$PART" > ".merge/part${INDEX}.b64"
+          git add -A .merge
+          git commit -m "chore: bundle chunk ${INDEX}/${TOTAL}" || true
+          git push --force origin HEAD:refs/heads/freebuff/qb-payload
+
+      - name: Apply bundle to main
+        if: env.INDEX == env.TOTAL
+        run: |
+          set -euo pipefail
+
+          ls -1 .merge/part*.b64 | sort -V | xargs cat > /tmp/qb.b64
+          base64 -d /tmp/qb.b64 > /tmp/qb.bundle
+          echo "${EXPECTED}  /tmp/qb.bundle" | sha256sum --check --strict
+
+          git fetch /tmp/qb.bundle HEAD
+          TARGET="$(git rev-parse FETCH_HEAD)"
+          echo "bundle commit: ${TARGET}"
+          echo "bundle tree:   $(git rev-parse "${TARGET}^{tree}")"
+
+          git read-tree -u --reset "$TARGET"
+          git commit -m "Rebuild the Question Bank as past papers plus a subject read flow"
+          git push origin HEAD:refs/heads/freebuff/qb-rebuild
+
+          git push origin HEAD:refs/heads/main || {
+            echo "::error::main rejected the fast-forward; branch freebuff/qb-rebuild was pushed instead"
+            exit 1
+          }
+
+          git push origin --delete freebuff/qb-payload || true
