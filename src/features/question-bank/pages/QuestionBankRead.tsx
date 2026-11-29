@@ -45,8 +45,10 @@ import {
  * from the subject drill-down, where the header's filter icon narrows the list
  * by year, university, unit, chapter or topic instead of a row of chips.
  *
- * The list is paged rather than fully mounted: a paper holds 60–80 questions and
- * their math, and the previous screen already taught us what that costs.
+ * A paper is a closed set, so it is fetched whole and rendered in one list,
+ * with off-screen cards skipped by the browser. A subject can hold thousands of
+ * questions, so it keeps paging and appends the next page as the reader nears
+ * the end.
  */
 
 type ReadMode = 'paper' | 'subject';
@@ -131,7 +133,9 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
     [mode, paperId, level, subjectId, effectiveChapterId, topicId, searchParams]
   );
 
-  const reader = useBankReader(scope, readEnabled);
+  const reader = useBankReader(scope, readEnabled, {
+    fetchAll: mode === 'paper',
+  });
 
   const filters = useMemo<QuestionBankFilterState>(
     () => ({
@@ -161,6 +165,7 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
   const [reportQuestion, setReportQuestion] = useState<QuestionMetaData | null>(null);
 
   const pageRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const restoredKeyRef = useRef('');
   const sessionKey = questionBankSessionKey(location.pathname, location.search);
 
@@ -216,6 +221,24 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [reader.isLoading, reader.isError, sessionKey]);
+
+  // Subject scopes are paginated. The sentinel replaces the button: the next
+  // page is requested only when the reader approaches the end of the list.
+  useEffect(() => {
+    if (mode !== 'subject' || !reader.hasMore) return;
+    const node = sentinelRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) reader.loadMore();
+      },
+      { root: getScrollParent(node), rootMargin: '600px 0px' }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [mode, reader.hasMore, reader.loadMore]);
 
   useEffect(() => {
     const container = getScrollParent(pageRef.current);
@@ -276,6 +299,21 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  const handleReport = useCallback(
+    (questionId: string) => {
+      const target = questions.find((item) => item.id === questionId);
+      if (!target) return;
+      setReportQuestion(
+        buildQuestionReportData(
+          toReportQuestion(target),
+          language,
+          mode === 'paper' ? paperId : null
+        )
+      );
+    },
+    [questions, language, mode, paperId]
+  );
+
   const heading =
     mode === 'paper'
       ? paper?.title ?? ''
@@ -334,7 +372,7 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
   }
 
   return (
-    <div ref={pageRef} className="min-h-full bg-app pb-32">
+    <div ref={pageRef} className="min-h-full bg-app pb-40 md:pb-32">
       <div className="mx-auto w-full max-w-3xl">
         <header className="flex items-start gap-1 px-3 pt-1">
           <button
@@ -425,37 +463,28 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
                       correctOptionIds={reader.answerKeys.get(question.id) ?? null}
                       answersRevealed={revealState.answersRevealed}
                       isAnswerKeyLoading={reader.isAnswersLoading}
+                      isAnswerKeyError={reader.isAnswersError}
                       isBookmarkUpdating={reader.bookmarkUpdatingId === question.id}
                       onBookmarkToggle={reader.toggleBookmark}
-                      paperLabel={mode === 'paper' ? paper?.title ?? null : null}
-                      onReport={(questionId) => {
-                        const target = questions.find((item) => item.id === questionId);
-                        if (!target) return;
-                        setReportQuestion(
-                          buildQuestionReportData(
-                            toReportQuestion(target),
-                            language,
-                            mode === 'paper' ? paperId : null
-                          )
-                        );
-                      }}
+                      showSource={mode === 'subject'}
+                      onReport={handleReport}
                     />
                   );
                 })}
               </section>
             ))}
 
-            {reader.hasMore ? (
-              <button
-                type="button"
-                onClick={reader.loadMore}
-                disabled={reader.isFetchingNextPage}
-                className="flex min-h-11 w-full items-center justify-center rounded-xl border border-border-color bg-surface text-[12.5px] font-bold text-primary disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-              >
-                {reader.isFetchingNextPage
-                  ? t('questionBank.loadingMore')
-                  : t('questionBank.loadMore')}
-              </button>
+            {mode === 'subject' && reader.hasMore ? (
+              <div ref={sentinelRef} aria-hidden="true" className="pt-1">
+                {reader.isFetchingNextPage ? (
+                  <div className="space-y-2.5" role="status">
+                    <Skeleton className="h-36 rounded-[20px]" />
+                    <Skeleton className="h-36 rounded-[20px]" />
+                  </div>
+                ) : (
+                  <div className="h-6" />
+                )}
+              </div>
             ) : null}
           </div>
         )}

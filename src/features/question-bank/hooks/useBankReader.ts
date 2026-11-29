@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  fetchAllQuestionPages,
   fetchQuestionAnswers,
   fetchQuestionPage,
   toggleBookmark as toggleBookmarkRequest,
@@ -16,6 +17,7 @@ import {
   DEFAULT_QUESTION_BANK_FILTERS,
   type QuestionBankFilterState,
   type QuestionBankLevel,
+  type QuestionBankQuestion,
   type QuestionBankTrack,
 } from '../types/questionBank';
 
@@ -38,16 +40,29 @@ export interface BankReadScope {
   year?: string;
 }
 
+interface BankReaderOptions {
+  /**
+   * A paper is a closed set, so its screen fetches every page before rendering
+   * and never shows a pager. Subject scopes stay paged and load on demand.
+   */
+  fetchAll?: boolean;
+}
+
 /**
  * The question list behind a read screen.
  *
- * It reuses the bank's own paged read, answer-key read and bookmark write, so a
+ * It reuses the bank's own read, answer-key read and bookmark write, so a
  * question shown here is fetched, revealed and saved exactly as on the full
- * list. Paging is kept: a paper holds 60–80 questions and mounting them all at
- * once is what the read screen must avoid.
+ * list. Answer keys are requested once for the whole rendered set, never per
+ * question.
  */
-export function useBankReader(scope: BankReadScope, enabled = true) {
+export function useBankReader(
+  scope: BankReadScope,
+  enabled = true,
+  options: BankReaderOptions = {}
+) {
   const queryClient = useQueryClient();
+  const fetchAll = options.fetchAll ?? false;
 
   const filters = useMemo<QuestionBankFilterState>(
     () => ({
@@ -79,20 +94,32 @@ export function useBankReader(scope: BankReadScope, enabled = true) {
     ]
   );
 
-  const questionsQuery = useInfiniteQuery({
+  const pagesQuery = useInfiniteQuery({
     queryKey: ['question-bank', 'read', filters],
     queryFn: ({ pageParam }) => fetchQuestionPage(filters, pageParam),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextOffset,
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 2,
-    enabled,
+    enabled: enabled && !fetchAll,
   });
 
-  const questions = useMemo(
-    () => dedupeQuestions((questionsQuery.data?.pages ?? []).flatMap((page) => page.questions)),
-    [questionsQuery.data]
-  );
+  const wholeQuery = useQuery({
+    queryKey: ['question-bank', 'read', 'all', filters],
+    queryFn: () => fetchAllQuestionPages(filters),
+    placeholderData: keepPreviousData,
+    staleTime: 1000 * 60 * 2,
+    enabled: enabled && fetchAll,
+  });
+
+  const activeQuery = fetchAll ? wholeQuery : pagesQuery;
+
+  const questions = useMemo<QuestionBankQuestion[]>(() => {
+    if (fetchAll) return wholeQuery.data?.questions ?? [];
+    return dedupeQuestions(
+      (pagesQuery.data?.pages ?? []).flatMap((page) => page.questions)
+    );
+  }, [fetchAll, wholeQuery.data, pagesQuery.data]);
 
   const answerQuestionIds = useMemo(
     () => questions.filter((question) => !question.isLocked).map((question) => question.id),
@@ -136,28 +163,33 @@ export function useBankReader(scope: BankReadScope, enabled = true) {
   });
 
   const loadMore = useCallback(() => {
-    if (!questionsQuery.hasNextPage || questionsQuery.isFetchingNextPage) return;
-    void questionsQuery.fetchNextPage();
-  }, [questionsQuery]);
+    if (!pagesQuery.hasNextPage || pagesQuery.isFetchingNextPage) return;
+    void pagesQuery.fetchNextPage();
+  }, [pagesQuery.hasNextPage, pagesQuery.isFetchingNextPage, pagesQuery.fetchNextPage]);
 
-  const toggleBookmark = async (
-    questionId: string,
-    isBookmarked: boolean
-  ): Promise<void> => {
-    await bookmarkMutation.mutateAsync({ questionId, isBookmarked });
-  };
+  const toggleBookmark = useCallback(
+    async (questionId: string, isBookmarked: boolean): Promise<void> => {
+      await bookmarkMutation.mutateAsync({ questionId, isBookmarked });
+    },
+    [bookmarkMutation.mutateAsync]
+  );
 
   return {
     questions,
-    total: questionsQuery.data?.pages[0]?.total ?? 0,
-    isLoading: questionsQuery.isPending,
-    isError: questionsQuery.isError,
-    isFetchingNextPage: questionsQuery.isFetchingNextPage,
-    hasMore: Boolean(questionsQuery.hasNextPage),
+    total: fetchAll
+      ? wholeQuery.data?.total ?? questions.length
+      : pagesQuery.data?.pages[0]?.total ?? 0,
+    isLoading: activeQuery.isPending,
+    isError: activeQuery.isError,
+    isFetchingNextPage: pagesQuery.isFetchingNextPage,
+    hasMore: fetchAll ? false : Boolean(pagesQuery.hasNextPage),
     loadMore,
-    refetch: questionsQuery.refetch,
+    refetch: activeQuery.refetch,
     answerKeys,
-    isAnswersLoading: answersQuery.isLoading,
+    // A later page keeps the previous answers as placeholder data, so a
+    // fetch in flight must not read as "this question has no answer".
+    isAnswersLoading: answersQuery.isFetching && answerQuestionIds.length > 0,
+    isAnswersError: answersQuery.isError,
     toggleBookmark,
     bookmarkUpdatingId: bookmarkMutation.isPending
       ? bookmarkMutation.variables?.questionId ?? null

@@ -78,6 +78,9 @@ export interface QuestionBankQuestion {
   /** The reference the current filter is about, when the server could resolve one. */
   examYear: string | null;
   institutionShortName: string | null;
+  institutionNameBn: string | null;
+  institutionNameEn: string | null;
+  admissionUnitNameBn: string | null;
   admissionUnitCode: string | null;
 }
 

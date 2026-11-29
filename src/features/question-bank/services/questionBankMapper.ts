@@ -355,6 +355,9 @@ export function mapQuestion(
     tracks: asArray(row.tracks).filter((track): track is string => typeof track === 'string'),
     examYear: asStringOrNull(row.exam_year),
     institutionShortName: asStringOrNull(asRecord(row.institution)?.short_name),
+    institutionNameBn: asStringOrNull(asRecord(row.institution)?.name_bn),
+    institutionNameEn: asStringOrNull(asRecord(row.institution)?.name_en),
+    admissionUnitNameBn: asStringOrNull(asRecord(row.admission_unit)?.name_bn),
     admissionUnitCode: asStringOrNull(asRecord(row.admission_unit)?.code),
   };
 }

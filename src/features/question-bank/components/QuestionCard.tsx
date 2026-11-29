@@ -48,10 +48,14 @@ interface QuestionCardProps {
   correctOptionIds: string[] | null;
   answersRevealed: boolean;
   isAnswerKeyLoading?: boolean;
+  isAnswerKeyError?: boolean;
   isBookmarkUpdating: boolean;
   onBookmarkToggle: (questionId: string, isBookmarked: boolean) => Promise<void>;
-  /** The paper this question was read from, printed as a chip. */
-  paperLabel?: string | null;
+  /**
+   * A subject read mixes exams, so it prints where a question came from. A
+   * paper read does not: every card there has the same source as the header.
+   */
+  showSource?: boolean;
   /** Opens the existing question-report flow. */
   onReport?: (questionId: string) => void;
 }
@@ -64,18 +68,19 @@ const difficultyKeys: Record<string, AppMessageKey> = {
   hard: 'questionBank.difficultyHard',
 };
 
-const QuestionCard: React.FC<QuestionCardProps> = ({
+const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCard({
   question,
   index,
   language,
   correctOptionIds,
   answersRevealed,
   isAnswerKeyLoading = false,
+  isAnswerKeyError = false,
   isBookmarkUpdating,
   onBookmarkToggle,
-  paperLabel,
+  showSource = false,
   onReport,
-}) => {
+}) {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const [isSavingBookmark, setIsSavingBookmark] = useState(false);
@@ -104,19 +109,31 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   const hasAnswerKey = correctIds.size > 0;
   const revealed = answersRevealed || revealedHere;
 
-  const metaChips = useMemo(() => {
-    const chips: string[] = [];
-    if (question.institutionShortName) chips.push(question.institutionShortName);
-    if (question.admissionUnitCode) chips.push(question.admissionUnitCode);
-    if (question.examYear) chips.push(localizeDigits(question.examYear, language));
-    if (chips.length > 0) return chips;
+  const sourceChip = useMemo(() => {
+    if (!showSource) return null;
 
+    const institution =
+      language === 'en'
+        ? question.institutionNameEn || question.institutionNameBn
+        : question.institutionNameBn || question.institutionNameEn;
+    // The unit's own name carries its syllabus in brackets; the chip keeps the
+    // part a student uses to recognise the unit.
+    const unit = question.admissionUnitNameBn?.split('(')[0]?.trim() || null;
+    const year = question.examYear
+      ? localizeDigits(question.examYear, language)
+      : null;
+
+    if (institution) {
+      return [institution, unit, year].filter(Boolean).join(' · ');
+    }
+
+    // HSC rows carry a board reference rather than a university one.
     const badge = getExamBadge(question, language);
-    if (!badge) return chips;
-    if (badge.label) chips.push(badge.label);
-    if (badge.year) chips.push(localizeDigits(badge.year, language));
-    return chips;
-  }, [question, language]);
+    if (!badge) return null;
+    return [badge.label, badge.year ? localizeDigits(badge.year, language) : null]
+      .filter(Boolean)
+      .join(' · ');
+  }, [showSource, question, language]);
 
   const breadcrumb = [subjectName, chapterName, topicName]
     .filter(Boolean)
@@ -153,7 +170,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   return (
-    <article className="overflow-hidden rounded-[20px] bg-card-bg">
+    <article className="overflow-hidden rounded-[20px] bg-card-bg [contain-intrinsic-size:auto_340px] [content-visibility:auto]">
       <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -251,25 +268,13 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             />
           ) : null}
 
-          {(paperLabel || metaChips.length > 0) && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              {paperLabel ? (
-                <span className="inline-flex max-w-full items-center rounded-md bg-badge-bg px-2 py-0.5 text-[10px] font-bold leading-4 text-badge-text">
-                  <span className="truncate">
-                    {localizeDigits(paperLabel, language)}
-                  </span>
-                </span>
-              ) : null}
-              {metaChips.map((chip) => (
-                <span
-                  key={chip}
-                  className="inline-flex max-w-full items-center rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary"
-                >
-                  <span className="truncate">{chip}</span>
-                </span>
-              ))}
+          {sourceChip ? (
+            <div className="mt-2.5">
+              <span className="inline-flex max-w-full items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
+                <span className="min-w-0 truncate">{sourceChip}</span>
+              </span>
             </div>
-          )}
+          ) : null}
 
           {question.options.length > 0 && (
             <ul className="mt-3 space-y-2">
@@ -374,7 +379,9 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             <>
               {!hasAnswerKey && !isAnswerKeyLoading ? (
                 <p className="mt-3 text-[11px] font-medium leading-relaxed text-text-secondary">
-                  {t('questionBank.answerUnavailable')}
+                  {isAnswerKeyError
+                    ? t('questionBank.answerLoadFailed')
+                    : t('questionBank.answerUnavailable')}
                 </p>
               ) : null}
 
@@ -409,6 +416,6 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
       )}
     </article>
   );
-};
+});
 
 export default QuestionCard;
