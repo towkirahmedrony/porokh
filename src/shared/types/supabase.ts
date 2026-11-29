@@ -2079,6 +2079,7 @@ export type Database = {
           name_en: string | null
           ownership: string | null
           short_name: string | null
+          short_name_bn: string | null
           slug: string | null
           type: string
           upazila: string | null
@@ -2101,6 +2102,7 @@ export type Database = {
           name_en?: string | null
           ownership?: string | null
           short_name?: string | null
+          short_name_bn?: string | null
           slug?: string | null
           type: string
           upazila?: string | null
@@ -2123,6 +2125,7 @@ export type Database = {
           name_en?: string | null
           ownership?: string | null
           short_name?: string | null
+          short_name_bn?: string | null
           slug?: string | null
           type?: string
           upazila?: string | null
