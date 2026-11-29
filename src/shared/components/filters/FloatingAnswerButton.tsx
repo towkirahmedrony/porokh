@@ -1,11 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, BookOpenCheck } from 'lucide-react';
+import { BookOpen, BookOpenCheck, Eye } from 'lucide-react';
 
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 
 interface Props {
   revealed: boolean;
   onToggle: () => void;
+  /**
+   * `pill` names the action; `circle` is the round eye a read page uses, where
+   * the label would cover the question it sits next to. Both share the same
+   * scroll behaviour and the same above-the-navigation position.
+   */
+  appearance?: 'pill' | 'circle';
 }
 
 const SCROLL_DELTA = 8;
@@ -26,7 +32,11 @@ const findScrollParent = (element: HTMLElement | null): HTMLElement | null => {
  * returning to the top) brings it back. The 8px threshold means a one-finger
  * wobble never makes it flicker.
  */
-export const FloatingAnswerButton: React.FC<Props> = ({ revealed, onToggle }) => {
+export const FloatingAnswerButton: React.FC<Props> = ({
+  revealed,
+  onToggle,
+  appearance = 'pill',
+}) => {
   const { t } = useLanguage();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [visible, setVisible] = useState(true);
@@ -75,20 +85,35 @@ export const FloatingAnswerButton: React.FC<Props> = ({ revealed, onToggle }) =>
       type="button"
       aria-pressed={revealed}
       onClick={onToggle}
-      className={`fixed bottom-24 right-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-xs font-bold shadow-lg transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring active:scale-95 motion-reduce:transition-none md:bottom-6 md:right-6 ${
+      aria-label={revealed ? t('common.hideAllAnswers') : t('common.showAllAnswers')}
+      className={`fixed bottom-24 right-4 z-40 inline-flex items-center justify-center shadow-lg transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring active:scale-95 motion-reduce:transition-none md:bottom-6 md:right-6 ${
+        appearance === 'circle'
+          ? 'h-14 w-14 rounded-full'
+          : 'min-h-11 gap-2 rounded-full border px-3.5 text-xs font-bold'
+      } ${
         visible ? 'visible translate-y-0 opacity-100' : 'invisible translate-y-3 opacity-0'
       } ${
         revealed
-          ? 'border-emerald-600 bg-emerald-600 text-white shadow-emerald-600/25 hover:bg-emerald-700'
-          : 'border-card-border bg-card-bg text-text-primary hover:bg-surface'
+          ? 'bg-emerald-600 text-white shadow-emerald-600/25 hover:bg-emerald-700'
+          : `bg-card-bg text-text-primary hover:bg-surface ${
+              appearance === 'circle' ? '' : 'border-card-border'
+            }`
       }`}
     >
       {revealed ? (
-        <BookOpenCheck className="h-4 w-4" aria-hidden="true" />
+        <BookOpenCheck className={appearance === 'circle' ? 'h-6 w-6' : 'h-4 w-4'} aria-hidden="true" />
       ) : (
-        <BookOpen className="h-4 w-4" aria-hidden="true" />
+        appearance === 'circle' ? (
+          <Eye className="h-6 w-6" aria-hidden="true" />
+        ) : (
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+        )
       )}
-      {revealed ? t('common.hideAllAnswers') : t('common.showAllAnswers')}
+      {appearance === 'pill'
+        ? revealed
+          ? t('common.hideAllAnswers')
+          : t('common.showAllAnswers')
+        : null}
     </button>
   );
 };

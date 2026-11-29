@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChevronRight } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { AdmissionBreadcrumb } from '../components/AdmissionBreadcrumb';
@@ -13,9 +13,9 @@ import { formatAdmissionCount } from '../lib/admissionLabels';
 /**
  * Admission → University → Unit.
  *
- * This surface is for taking exams: the unit's model tests only. Studying the
- * unit's past questions is the question bank's job, so the bank is one link
- * away and its count is printed on that link, not in the header.
+ * This surface is for taking exams: the unit's model tests only. Past papers
+ * and the question bank live on the Question Bank screen, which is reached from
+ * the dashboard; this page does not repeat that navigation.
  */
 const AdmissionUnitPage: React.FC = () => {
   const { institutionSlug, unitCode } = useParams<{
@@ -100,10 +100,6 @@ const AdmissionUnitPage: React.FC = () => {
     navigate(`/admission/exam/${encodeURIComponent(examId)}`);
   };
 
-  const bankHref = `/question-bank/university/${encodeURIComponent(
-    content.university.id
-  )}?unit=${encodeURIComponent(content.unit.id)}`;
-
   return (
     <div className="mx-auto w-full max-w-5xl">
       <AdmissionBreadcrumb items={breadcrumbItems} />
@@ -149,29 +145,6 @@ const AdmissionUnitPage: React.FC = () => {
       </header>
 
       <div className="mt-3 space-y-3">
-        <Link
-          to={bankHref}
-          className="!no-underline [text-decoration-line:none!important] flex min-h-[60px] items-center gap-3 rounded-2xl border border-primary/25 bg-primary/[0.04] px-3.5 py-3 transition-colors active:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-['Noto_Sans_Bengali'] text-[13.5px] font-bold leading-snug text-text-primary">
-              {t('questionBank.hub.universityPast')}
-            </span>
-            <span className="mt-0.5 block text-[11px] font-medium text-text-secondary">
-              {t('admission.hub.openQuestionBank', {
-                count: formatAdmissionCount(content.bank.total, language),
-              })}
-            </span>
-          </span>
-          <ChevronRight
-            className="h-4 w-4 shrink-0 text-text-secondary"
-            aria-hidden="true"
-          />
-        </Link>
-
         <section className="space-y-2">
           <h2 className="px-1 text-[13px] font-extrabold text-text-primary">
             {t('admission.hub.tab.models')}

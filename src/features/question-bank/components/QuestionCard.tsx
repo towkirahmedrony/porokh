@@ -5,7 +5,9 @@ import {
   Bookmark,
   BookmarkCheck,
   Check,
+  ChevronDown,
   Eye,
+  Flag,
   Lock,
   X,
 } from 'lucide-react';
@@ -29,6 +31,16 @@ import {
 } from '../services/questionBankMapper';
 import type { QuestionBankQuestion } from '../types/questionBank';
 
+/**
+ * One question in a read view.
+ *
+ * The frame is the attempt card's frame — same radius, same option rows, same
+ * ক/খ/গ/ঘ badge — so revising a past paper and reviewing an attempt feel like
+ * one screen. What differs is what the reader may do: answers start hidden, one
+ * tap on an option (or on "উত্তর দেখুন") reveals only this question, and the
+ * explanation stays collapsed until it is asked for.
+ */
+
 interface QuestionCardProps {
   question: QuestionBankQuestion;
   index: number;
@@ -38,6 +50,10 @@ interface QuestionCardProps {
   isAnswerKeyLoading?: boolean;
   isBookmarkUpdating: boolean;
   onBookmarkToggle: (questionId: string, isBookmarked: boolean) => Promise<void>;
+  /** The paper this question was read from, printed as a chip. */
+  paperLabel?: string | null;
+  /** Opens the existing question-report flow. */
+  onReport?: (questionId: string) => void;
 }
 
 const OPTION_LABELS = ['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ'];
@@ -57,18 +73,22 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   isAnswerKeyLoading = false,
   isBookmarkUpdating,
   onBookmarkToggle,
+  paperLabel,
+  onReport,
 }) => {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const [isSavingBookmark, setIsSavingBookmark] = useState(false);
   const [chosenOptionId, setChosenOptionId] = useState<string | null>(null);
   const [revealedHere, setRevealedHere] = useState(false);
+  const [explanationOpen, setExplanationOpen] = useState(false);
 
   // "সব উত্তর দেখান" starts every card clean; turning it off also clears the
   // per-card choice so a hidden answer cannot leak back through old state.
   useEffect(() => {
     setChosenOptionId(null);
     setRevealedHere(false);
+    if (!answersRevealed) setExplanationOpen(false);
   }, [answersRevealed]);
 
   const questionText = getQuestionText(question, language);
@@ -88,10 +108,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     const chips: string[] = [];
     if (question.institutionShortName) chips.push(question.institutionShortName);
     if (question.admissionUnitCode) chips.push(question.admissionUnitCode);
-    if (question.examYear) {
-      chips.push(localizeDigits(question.examYear, language));
-    }
-
+    if (question.examYear) chips.push(localizeDigits(question.examYear, language));
     if (chips.length > 0) return chips;
 
     const badge = getExamBadge(question, language);
@@ -101,9 +118,9 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     return chips;
   }, [question, language]);
 
-  const breadcrumb = metaChips.length === 0
-    ? [subjectName, chapterName, topicName].filter(Boolean).join(' › ')
-    : [subjectName, chapterName].filter(Boolean).join(' › ');
+  const breadcrumb = [subjectName, chapterName, topicName]
+    .filter(Boolean)
+    .join(' › ');
 
   const difficultyKey = question.difficultyLevel
     ? difficultyKeys[question.difficultyLevel]
@@ -136,65 +153,65 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   return (
-    <article className="overflow-hidden rounded-[22px] border border-card-border bg-card-bg text-text-primary shadow-sm">
-      <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-3.5">
+    <article className="overflow-hidden rounded-[20px] bg-card-bg">
+      <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[11.5px] font-bold leading-5 text-text-secondary">
+            <span className="text-[12px] font-bold leading-5 text-text-secondary">
               {t('questionBank.questionNumber', {
                 index: localizeDigits(index + 1, language),
               })}
             </span>
 
-            {difficultyKey && (
+            {difficultyKey ? (
               <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
                 {t(difficultyKey)}
               </span>
-            )}
+            ) : null}
           </div>
 
-          {metaChips.length > 0 && (
-            <div className="mt-1 flex flex-wrap items-center gap-1">
-              {metaChips.map((chip) => (
-                <span
-                  key={chip}
-                  className="inline-flex max-w-full items-center rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary"
-                >
-                  <span className="truncate">{chip}</span>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {breadcrumb && (
-            <p className="mt-1 line-clamp-1 text-[10.5px] font-medium leading-snug text-text-secondary">
+          {breadcrumb ? (
+            <p className="mt-0.5 line-clamp-1 text-[10.5px] font-medium leading-snug text-text-secondary">
               {breadcrumb}
             </p>
-          )}
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          className={`-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-            question.isBookmarked
-              ? 'text-primary'
-              : 'text-text-secondary active:bg-surface'
-          }`}
-          disabled={isBookmarkUpdating || isSavingBookmark}
-          aria-label={
-            question.isBookmarked
-              ? t('questionBank.removeBookmark')
-              : t('questionBank.addBookmark')
-          }
-          aria-pressed={question.isBookmarked}
-          onClick={() => void handleBookmarkToggle()}
-        >
-          {question.isBookmarked ? (
-            <BookmarkCheck className="h-5 w-5 fill-current" aria-hidden="true" />
-          ) : (
-            <Bookmark className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex shrink-0 items-center">
+          {onReport ? (
+            <button
+              type="button"
+              onClick={() => onReport(question.id)}
+              aria-label={t('questionBank.reportAria')}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-text-secondary transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              <Flag className="h-[17px] w-[17px]" aria-hidden="true" />
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            className={`-mr-1 inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+              question.isBookmarked
+                ? 'text-primary'
+                : 'text-text-secondary active:bg-surface'
+            }`}
+            disabled={isBookmarkUpdating || isSavingBookmark}
+            aria-label={
+              question.isBookmarked
+                ? t('questionBank.removeBookmark')
+                : t('questionBank.addBookmark')
+            }
+            aria-pressed={question.isBookmarked}
+            onClick={() => void handleBookmarkToggle()}
+          >
+            {question.isBookmarked ? (
+              <BookmarkCheck className="h-[18px] w-[18px] fill-current" aria-hidden="true" />
+            ) : (
+              <Bookmark className="h-[18px] w-[18px]" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </header>
 
       {question.isLocked ? (
@@ -217,7 +234,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
         </div>
       ) : (
         <div className="px-4 pb-4">
-          <div className="mt-1.5 min-w-0 font-bengali text-[15px] font-semibold leading-7 text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
+          <div className="min-w-0 font-bengali text-[14px] font-medium leading-6 text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
             {questionText ? (
               <QuestionText text={questionText} />
             ) : (
@@ -225,17 +242,37 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             )}
           </div>
 
-          {question.body.image_url && (
+          {question.body.image_url ? (
             <img
               src={question.body.image_url}
               alt={t('questionBank.questionImageAlt')}
               loading="lazy"
-              className="mt-2.5 max-h-56 w-auto max-w-full rounded-xl border border-border-color"
+              className="mt-3 max-h-56 w-auto max-w-full rounded-xl border border-border-color object-contain"
             />
+          ) : null}
+
+          {(paperLabel || metaChips.length > 0) && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {paperLabel ? (
+                <span className="inline-flex max-w-full items-center rounded-md bg-badge-bg px-2 py-0.5 text-[10px] font-bold leading-4 text-badge-text">
+                  <span className="truncate">
+                    {localizeDigits(paperLabel, language)}
+                  </span>
+                </span>
+              ) : null}
+              {metaChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="inline-flex max-w-full items-center rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary"
+                >
+                  <span className="truncate">{chip}</span>
+                </span>
+              ))}
+            </div>
           )}
 
           {question.options.length > 0 && (
-            <ul className="mt-3.5 space-y-2">
+            <ul className="mt-3 space-y-2">
               {question.options.map((option, optionIndex) => {
                 const optionId = String(option.id);
                 const optionText = getOptionText(option, language);
@@ -250,19 +287,19 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                       disabled={revealed}
                       aria-pressed={isChosen}
                       onClick={() => revealAnswer(optionId)}
-                      className={`flex min-h-[52px] w-full items-start gap-2.5 rounded-2xl border px-3 py-3 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
+                      className={`flex min-h-[48px] w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] leading-6 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
                         isAnswer
-                          ? 'border-success/60 bg-success/10'
+                          ? 'border-success/50 bg-success/10 text-text-primary'
                           : isWrongChoice
-                            ? 'border-danger/60 bg-danger/10'
+                            ? 'border-danger/50 bg-danger/10 text-text-primary'
                             : isChosen
-                              ? 'border-primary/60 bg-primary/5'
-                              : 'border-border-color bg-surface active:scale-[0.995]'
+                              ? 'border-primary/60 bg-primary/5 text-text-primary'
+                              : 'border-border-color bg-surface text-text-primary'
                       }`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[12px] font-bold ${
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
                           isAnswer
                             ? 'bg-emerald-700 text-white dark:bg-emerald-400 dark:text-emerald-950'
                             : isWrongChoice
@@ -276,47 +313,47 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                           localizeDigits(optionIndex + 1, language)}
                       </span>
 
-                      <div className="min-w-0 flex-1 font-bengali text-[14px] leading-6 text-text-primary">
+                      <div className="min-w-0 flex-1 font-bengali">
                         {optionText ? (
                           <MathDisplay content={optionText} />
                         ) : (
                           <span className="text-text-secondary">—</span>
                         )}
-                        {option.image_url && (
+                        {option.image_url ? (
                           <img
                             src={option.image_url}
                             alt=""
                             loading="lazy"
                             className="mt-1.5 max-h-32 w-auto max-w-full rounded-lg border border-border-color"
                           />
-                        )}
+                        ) : null}
 
-                        {isChosen && !isAnswer && (
-                          <span className="mt-1 block text-[10px] font-semibold leading-4 text-red-700 dark:text-red-300">
+                        {isChosen && !isAnswer ? (
+                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-red-700 dark:text-red-300">
                             {t('questionBank.yourAnswer')}
                           </span>
-                        )}
-                        {isAnswer && (
-                          <span className="mt-1 block text-[10px] font-semibold leading-4 text-emerald-700 dark:text-emerald-300">
+                        ) : null}
+                        {isAnswer ? (
+                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-emerald-700 dark:text-emerald-300">
                             {t('questionBank.correctAnswer')}
                           </span>
-                        )}
+                        ) : null}
                       </div>
 
-                      {isAnswer && (
+                      {isAnswer ? (
                         <Check
-                          size={18}
+                          size={16}
                           className="mt-1 shrink-0 text-emerald-600 dark:text-emerald-400"
                           aria-hidden="true"
                         />
-                      )}
-                      {isWrongChoice && (
+                      ) : null}
+                      {isWrongChoice ? (
                         <X
-                          size={18}
+                          size={16}
                           className="mt-1 shrink-0 text-red-600 dark:text-red-400"
                           aria-hidden="true"
                         />
-                      )}
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -335,25 +372,37 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             </button>
           ) : (
             <>
-              {!hasAnswerKey && !isAnswerKeyLoading && (
+              {!hasAnswerKey && !isAnswerKeyLoading ? (
                 <p className="mt-3 text-[11px] font-medium leading-relaxed text-text-secondary">
                   {t('questionBank.answerUnavailable')}
                 </p>
-              )}
+              ) : null}
 
-              {explanation && (
-                <div className="mt-3 rounded-2xl border border-accent/20 border-l-[3px] border-l-accent bg-accent/10 px-3.5 py-3 dark:border-accent/30 dark:border-l-accent dark:bg-accent/15">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-accent">
+              {explanation ? (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setExplanationOpen((open) => !open)}
+                    aria-expanded={explanationOpen}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-app px-3 text-left text-[12px] font-semibold text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
                     {t('questionBank.explanation')}
-                  </p>
-                  <div className="mt-1 font-bengali text-[13.5px] leading-6 text-text-primary">
-                    <MathDisplay
-                      content={explanation}
-                      className="whitespace-pre-line"
+                    <ChevronDown
+                      size={16}
+                      aria-hidden="true"
+                      className={`shrink-0 transition-transform motion-reduce:transition-none ${
+                        explanationOpen ? 'rotate-180' : ''
+                      }`}
                     />
-                  </div>
+                  </button>
+
+                  {explanationOpen ? (
+                    <div className="mt-2 rounded-xl bg-surface px-3 py-2.5 font-bengali text-[13px] leading-6 text-text-primary">
+                      <MathDisplay content={explanation} className="whitespace-pre-line" />
+                    </div>
+                  ) : null}
                 </div>
-              )}
+              ) : null}
             </>
           )}
         </div>

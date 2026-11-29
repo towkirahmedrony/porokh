@@ -49,20 +49,23 @@ const ChangePassword = lazy(() => import('@/features/auth/pages/ChangePassword')
 const Arena = lazy(() => import('@/features/exam/pages/Arena'));
 const Analysis = lazy(() => import('@/features/exam/pages/Analysis'));
 const QuestionBank = lazy(() => import('@/features/question-bank/pages/QuestionBank'));
-const QuestionBankHub = lazy(
-  () => import('@/features/question-bank/pages/QuestionBankHub')
+const QuestionBankHome = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankHome')
 );
-const QuestionBankInstitutions = lazy(
-  () => import('@/features/question-bank/pages/QuestionBankInstitutions')
+const QuestionBankInstitution = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankInstitution')
 );
-const QuestionBankUniversity = lazy(
-  () => import('@/features/question-bank/pages/QuestionBankUniversity')
+const QuestionBankUnitPapers = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankUnitPapers')
 );
-const QuestionBankSubjects = lazy(
-  () => import('@/features/question-bank/pages/QuestionBankSubjects')
+const QuestionBankPaper = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankPaper')
 );
-const QuestionBankUnit = lazy(
-  () => import('@/features/question-bank/pages/QuestionBankUnit')
+const QuestionBankRead = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankRead')
+);
+const QuestionBankSubject = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankSubject')
 );
 
 // Admission (lazy loaded)
@@ -273,7 +276,20 @@ const QuestionBankEntry = () => {
     );
   }
 
-  return <QuestionBankHub />;
+  return <QuestionBankHome />;
+};
+
+/**
+ * Old question-bank deep links keep working: each one is sent to the equivalent
+ * step of the new drill-down with its own params, instead of a broken page.
+ */
+const QuestionBankParamRedirect = ({
+  build,
+}: {
+  build: (params: Record<string, string | undefined>) => string;
+}) => {
+  const params = useParams();
+  return <Navigate to={build(params)} replace />;
 };
 
 const AppRoutes: React.FC = () => {
@@ -683,32 +699,74 @@ const AppRoutes: React.FC = () => {
           <Route path="/question-bank" element={<QuestionBankEntry />} />
           <Route path="/question-bank/list" element={<QuestionBank />} />
           <Route
-            path="/question-bank/colleges"
-            element={<QuestionBankInstitutions kind="colleges" />}
+            path="/question-bank/institution/:institutionId"
+            element={<QuestionBankInstitution />}
+          />
+          <Route path="/question-bank/unit/:unitId" element={<QuestionBankUnitPapers />} />
+          <Route path="/question-bank/paper/:paperId" element={<QuestionBankPaper />} />
+          <Route
+            path="/question-bank/read/:paperId"
+            element={<QuestionBankRead mode="paper" />}
+          />
+          <Route path="/question-bank/subject/:subjectId" element={<QuestionBankSubject />} />
+          <Route
+            path="/question-bank/subject/:subjectId/chapter/:chapterId"
+            element={<QuestionBankSubject />}
           />
           <Route
-            path="/question-bank/universities"
-            element={<QuestionBankInstitutions kind="universities" />}
+            path="/question-bank/subject/:subjectId/read"
+            element={<QuestionBankRead mode="subject" />}
           />
+          <Route
+            path="/question-bank/subject/:subjectId/chapter/:chapterId/read"
+            element={<QuestionBankRead mode="subject" />}
+          />
+
+          {/* Old bank URLs: same content, new steps. */}
+          <Route path="/question-bank/colleges" element={<Navigate to="/question-bank" replace />} />
+          <Route path="/question-bank/universities" element={<Navigate to="/question-bank" replace />} />
           <Route
             path="/question-bank/university/:institutionId"
-            element={<QuestionBankUniversity />}
-          />
-          <Route
-            path="/question-bank/subjects"
-            element={<QuestionBankSubjects />}
-          />
-          <Route
-            path="/question-bank/subjects/:subjectId"
-            element={<QuestionBankSubjects />}
-          />
-          <Route
-            path="/question-bank/subjects/:subjectId/:chapterId"
-            element={<QuestionBankSubjects />}
+            element={
+              <QuestionBankParamRedirect
+                build={(params) =>
+                  `/question-bank/institution/${encodeURIComponent(params.institutionId ?? '')}`
+                }
+              />
+            }
           />
           <Route
             path="/question-bank/university/:institutionId/unit/:unitId"
-            element={<QuestionBankUnit />}
+            element={
+              <QuestionBankParamRedirect
+                build={(params) =>
+                  `/question-bank/unit/${encodeURIComponent(params.unitId ?? '')}`
+                }
+              />
+            }
+          />
+          <Route path="/question-bank/subjects" element={<Navigate to="/question-bank" replace />} />
+          <Route
+            path="/question-bank/subjects/:subjectId"
+            element={
+              <QuestionBankParamRedirect
+                build={(params) =>
+                  `/question-bank/subject/${encodeURIComponent(params.subjectId ?? '')}`
+                }
+              />
+            }
+          />
+          <Route
+            path="/question-bank/subjects/:subjectId/:chapterId"
+            element={
+              <QuestionBankParamRedirect
+                build={(params) =>
+                  `/question-bank/subject/${encodeURIComponent(
+                    params.subjectId ?? ''
+                  )}/chapter/${encodeURIComponent(params.chapterId ?? '')}`
+                }
+              />
+            }
           />
           <Route path="/materials" element={<Placeholder title={t('placeholder.materials')} />} />
 

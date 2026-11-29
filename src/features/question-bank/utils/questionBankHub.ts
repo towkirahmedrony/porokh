@@ -143,6 +143,34 @@ export const hubUniversityRows = (rows: QuestionBankHubRow[]): QuestionBankHubRo
   [...rows].sort(byCountThenName).slice(0, HUB_UNIVERSITY_LIMIT);
 
 /**
+ * The subject tiles of the bank home, for either level.
+ *
+ * An admission student's subjects arrive attached to their goal track, and a
+ * student reachable through two tracks holds the same subject twice; merging by
+ * id and keeping the larger count prints one tile per subject without
+ * inventing a number.
+ */
+export function hubSubjectRows(
+  payload: QuestionBankHubPayload | undefined,
+  level: 'hsc' | 'admission'
+): QuestionBankHubRow[] {
+  if (level === 'hsc') {
+    return [...(findSection(payload, 'hsc_subjects')?.rows ?? [])].sort(byCountThenName);
+  }
+
+  const merged = new Map<string, QuestionBankHubRow>();
+  for (const section of payload?.sections ?? []) {
+    if (section.kind !== 'track') continue;
+    for (const row of section.subjects) {
+      const existing = merged.get(row.id);
+      if (!existing || row.count > existing.count) merged.set(row.id, row);
+    }
+  }
+
+  return [...merged.values()].sort(byCountThenName);
+}
+
+/**
  * Whether a track needs the "more questions soon" line. A hand-tagged track
  * with a handful of questions is honest about it instead of looking empty.
  */
