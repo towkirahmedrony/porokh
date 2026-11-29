@@ -229,7 +229,22 @@ export function parseExplanation(value: unknown): QuestionExplanation | null {
   }
 
   const text = asTrimmedString(value);
-  return text ? { bn: text, en: text } : null;
+  if (!text) return null;
+
+  // Legacy rows stored the localized pair as a JSON string. Read it rather than
+  // printing the braces, and keep genuine plain-text explanations as they are.
+  if (text.startsWith('{') && text.endsWith('}')) {
+    try {
+      const parsed = asRecord(JSON.parse(text));
+      const bn = asTrimmedString(parsed?.bn) ?? asTrimmedString(parsed?.text_bn);
+      const en = asTrimmedString(parsed?.en) ?? asTrimmedString(parsed?.text_en);
+      if (bn || en) return { bn, en };
+    } catch {
+      // Not a JSON payload: fall through to the plain-text case.
+    }
+  }
+
+  return { bn: text, en: text };
 }
 
 export const getExplanationText = (

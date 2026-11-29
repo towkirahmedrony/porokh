@@ -5,6 +5,8 @@ import { localizeDigits } from '@/shared/i18n/messages';
 import {
   BookOpen,
   ChevronLeft,
+  Eye,
+  EyeOff,
   Filter,
   RefreshCw,
   Search,
@@ -25,11 +27,7 @@ import { useQuestionBank } from '../hooks/useQuestionBank';
 import { describeQuestionBankError } from '../services/questionBankErrors';
 import { localizedText } from '../services/questionBankMapper';
 import { LEGACY_ROW_CAP } from '../services/questionBankService';
-import {
-  INITIAL_REVEAL_STATE,
-  isExplanationExpanded,
-  revealReducer,
-} from '../utils/answerVisibility';
+import { INITIAL_REVEAL_STATE, revealReducer } from '../utils/answerVisibility';
 import type { QuestionBankFilterState } from '../types/questionBank';
 import {
   readQuestionBankSession,
@@ -329,10 +327,6 @@ export default function QuestionBank() {
     dispatchReveal({ type: 'toggle-answers' });
   };
 
-  const toggleQuestionExplanation = (questionId: string) => {
-    dispatchReveal({ type: 'toggle-explanation', questionId });
-  };
-
   // A half-known stage shows neither bank. Guessing would paint content the
   // student may not be allowed to see, and a spinner that resolves to the wrong
   // tab is worse than a second of skeletons.
@@ -405,29 +399,58 @@ export default function QuestionBank() {
               <Button
                 variant="ghost"
                 onClick={handleBack}
-                className="h-8 rounded-full px-2 text-xs font-bold text-text-secondary hover:text-text-primary"
+                className="h-11 rounded-full px-2 text-xs font-bold text-text-secondary hover:text-text-primary"
               >
                 <ChevronLeft className="mr-1 h-4 w-4" />
                 {t('questionBank.back')}
               </Button>
 
-              <Button
-                variant="outline"
-                onClick={() => setIsFilterOpen((current) => !current)}
-                className="inline-flex h-9 min-w-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold"
-                aria-expanded={isFilterOpen}
-                aria-controls="question-bank-filters"
-              >
-                <Filter className="h-3.5 w-3.5" />
-                {isFilterOpen
-                  ? t('questionBank.closeFilters')
-                  : t('questionBank.openFilters')}
-                {activeFilterCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/10 px-1 text-[10px] font-bold text-primary">
-                    {localizeDigits(activeFilterCount, language)}
-                  </span>
-                )}
-              </Button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={toggleAnswersRevealed}
+                  aria-pressed={answersRevealed}
+                  aria-label={
+                    answersRevealed
+                      ? t('questionBank.hideAllAnswers')
+                      : t('questionBank.showAllAnswers')
+                  }
+                  title={
+                    answersRevealed
+                      ? t('questionBank.hideAllAnswers')
+                      : t('questionBank.showAllAnswers')
+                  }
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                    answersRevealed
+                      ? 'border-success/40 bg-success/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-border-color bg-surface text-text-secondary'
+                  }`}
+                >
+                  {answersRevealed ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => setIsFilterOpen((current) => !current)}
+                  className="inline-flex h-11 min-w-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold"
+                  aria-expanded={isFilterOpen}
+                  aria-controls="question-bank-filters"
+                >
+                  <Filter className="h-3.5 w-3.5" />
+                  {isFilterOpen
+                    ? t('questionBank.closeFilters')
+                    : t('questionBank.openFilters')}
+                  {activeFilterCount > 0 && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/10 px-1 text-[10px] font-bold text-primary">
+                      {localizeDigits(activeFilterCount, language)}
+                    </span>
+                  )}
+                </Button>
+              </div>
             </div>
 
             {/* The hub's search field lands here with the field focused, so the
@@ -576,22 +599,18 @@ export default function QuestionBank() {
                   )
                 ) : (
                   <div className="space-y-2.5">
-                    {questions.map((question) => (
+                    {questions.map((question, index) => (
                       <QuestionCard
                         key={question.id}
                         question={question}
+                        index={index}
                         language={language}
                         correctOptionIds={answerKeys.get(question.id) ?? null}
                         answersRevealed={answersRevealed}
-                        isExplanationVisible={isExplanationExpanded(
-                          question.id,
-                          revealState
-                        )}
                         isAnswerKeyLoading={isAnswersFetching}
                         isBookmarkUpdating={
                           bookmarkUpdatingId === question.id
                         }
-                        onToggleExplanation={toggleQuestionExplanation}
                         onBookmarkToggle={(questionId, isBookmarked) =>
                           toggleBookmark({ questionId, isBookmarked })
                         }

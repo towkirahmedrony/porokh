@@ -1,17 +1,5 @@
 import { supabase } from '@/shared/lib/supabase';
-import {
-  isRpcRow,
-  mapAnswerKey,
-  mapQuestion,
-  resolvePagination,
-} from '@/features/question-bank/services/questionBankMapper';
 import type {
-  QuestionAnswerKey,
-  QuestionBankQuestion,
-  QuestionBankRpcRow,
-} from '@/features/question-bank/types/questionBank';
-import type {
-  AdmissionBankFilters,
   AdmissionBankSubjectFacet,
   AdmissionBankTopicFacet,
   AdmissionBankYearFacet,
@@ -28,11 +16,9 @@ import type {
  * not readable by students. Both the catalog and a unit hub come back in one
  * request each, so a grid render never fans out into a query per card.
  *
- * The unit bank reuses the student question-bank row contract, which is why
- * the existing mapper and question card can be shared unchanged.
+ * Questions themselves are read by the question bank; this module only carries
+ * the counts the admission screens print.
  */
-
-export const ADMISSION_BANK_PAGE_SIZE = 20;
 
 type RpcError = {
   code?: string;
@@ -50,21 +36,6 @@ type AdmissionHubRpcClient = {
   rpc(
     fn: 'get_admission_unit_hub',
     args: { p_institution_slug: string; p_unit_code: string }
-  ): Promise<RpcResult>;
-  rpc(
-    fn: 'get_admission_unit_question_bank_v2',
-    args: {
-      p_admission_unit_id: string;
-      p_exam_year_label: string | null;
-      p_subject_id: string | null;
-      p_topic_id: string | null;
-      p_limit: number;
-      p_offset: number;
-    }
-  ): Promise<RpcResult>;
-  rpc(
-    fn: 'get_admission_unit_question_answers',
-    args: { p_admission_unit_id: string; p_question_ids: string[] }
   ): Promise<RpcResult>;
 };
 
@@ -95,9 +66,6 @@ const asOptionalNumber = (value: unknown): number | null =>
       : null;
 
 const asBoolean = (value: unknown): boolean => value === true;
-
-const nullIfEmpty = (value: string): string | null =>
-  value.trim() ? value : null;
 
 const mapUnit = (raw: unknown): AdmissionHubUnit | null => {
   const row = asRecord(raw);
@@ -299,113 +267,3 @@ export async function fetchAdmissionUnitHub(
   };
 }
 
-async function getCurrentUserId(): Promise<string | null> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  return data.user?.id ?? null;
-}
-
-async function getUserMeta(questionIds: string[]) {
-  const userId = await getCurrentUserId();
-  if (!userId || questionIds.length === 0) {
-    return { bookmarkedIds: new Set<string>(), wrongIds: new Set<string>() };
-  }
-
-  const [
-    { data: bookmarks, error: bookmarksError },
-    { data: wrongAnswers, error: wrongAnswersError },
-  ] = await Promise.all([
-    supabase
-      .from('bookmarks')
-      .select('question_id')
-      .eq('user_id', userId)
-      .in('question_id', questionIds),
-    supabase
-      .from('wrong_answers')
-      .select('question_id')
-      .eq('user_id', userId)
-      .in('question_id', questionIds),
-  ]);
-
-  if (bookmarksError) throw bookmarksError;
-  if (wrongAnswersError) throw wrongAnswersError;
-
-  return {
-    bookmarkedIds: new Set(
-      (bookmarks ?? [])
-        .map((item) => item.question_id)
-        .filter((value): value is string => Boolean(value))
-    ),
-    wrongIds: new Set(
-      (wrongAnswers ?? [])
-        .map((item) => item.question_id)
-        .filter((value): value is string => Boolean(value))
-    ),
-  };
-}
-
-const readTotalCount = (rows: QuestionBankRpcRow[]): number => {
-  for (const row of rows) {
-    if (typeof row.total_count === 'number' && Number.isFinite(row.total_count)) {
-      return row.total_count;
-    }
-  }
-  return 0;
-};
-
-export interface AdmissionBankPage {
-  questions: QuestionBankQuestion[];
-  total: number;
-  nextOffset: number | null;
-}
-
-export async function fetchAdmissionBankPage(
-  unitId: string,
-  filters: AdmissionBankFilters,
-  offset = 0
-): Promise<AdmissionBankPage> {
-  const { data, error } = await hubRpc.rpc(
-    'get_admission_unit_question_bank_v2',
-    {
-      p_admission_unit_id: unitId,
-      p_exam_year_label: nullIfEmpty(filters.year),
-      p_subject_id: nullIfEmpty(filters.subjectId),
-      p_topic_id: nullIfEmpty(filters.topicId),
-      p_limit: ADMISSION_BANK_PAGE_SIZE,
-      p_offset: offset,
-    }
-  );
-  if (error) throw error;
-
-  const rows = asArray(data).filter(isRpcRow);
-  const meta = await getUserMeta(rows.map((row) => row.id));
-  const questions = rows.map((row) => mapQuestion(row, meta));
-  const { total, nextOffset } = resolvePagination({
-    offset,
-    limit: ADMISSION_BANK_PAGE_SIZE,
-    received: questions.length,
-    total: readTotalCount(rows),
-  });
-
-  return { questions, total, nextOffset };
-}
-
-export async function fetchAdmissionBankAnswers(
-  unitId: string,
-  questionIds: string[]
-): Promise<QuestionAnswerKey[]> {
-  const ids = Array.from(
-    new Set(questionIds.map((id) => id.trim()).filter(Boolean))
-  );
-  if (ids.length === 0) return [];
-
-  const { data, error } = await hubRpc.rpc(
-    'get_admission_unit_question_answers',
-    { p_admission_unit_id: unitId, p_question_ids: ids }
-  );
-  if (error) throw error;
-
-  return asArray(data)
-    .map(mapAnswerKey)
-    .filter((value): value is QuestionAnswerKey => value !== null);
-}

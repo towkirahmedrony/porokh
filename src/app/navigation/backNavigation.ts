@@ -55,6 +55,10 @@ const DYNAMIC_PARENTS: ReadonlyArray<{
     pattern: /^\/admission\/university\/([^/]+)\/unit\/[^/]+$/,
     parent: (match) => `/admission/university/${match[1]}`,
   },
+  {
+    pattern: /^\/question-bank\/subjects\/([^/]+)\/[^/]+$/,
+    parent: (match) => `/question-bank/subjects/${match[1]}`,
+  },
 ];
 
 /** Where Back lands when the current route has no history entry of its own. */
@@ -90,6 +94,8 @@ const DEEP_LINK_FALLBACKS: ReadonlyArray<readonly [RegExp, string]> = [
   // Question bank drill-down: every screen below the list returns to the hub,
   // which is where the student chose their way in.
   [/^\/question-bank\/(?:list|colleges|universities|university\/[^/]+)$/, '/question-bank'],
+  [/^\/question-bank\/subjects\/[^/]+$/, '/question-bank/subjects'],
+  [/^\/question-bank\/subjects$/, '/question-bank'],
 
   // Checkout -> plans.
   [/^\/premium\/checkout\/[^/]+$/, '/premium'],

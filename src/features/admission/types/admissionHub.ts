@@ -101,16 +101,3 @@ export interface AdmissionUnitHubData {
   };
 }
 
-export type AdmissionHubTab = 'papers' | 'models' | 'bank';
-
-export interface AdmissionBankFilters {
-  year: string;
-  subjectId: string;
-  topicId: string;
-}
-
-export const EMPTY_ADMISSION_BANK_FILTERS: AdmissionBankFilters = {
-  year: '',
-  subjectId: '',
-  topicId: '',
-};

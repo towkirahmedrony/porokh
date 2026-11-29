@@ -52,6 +52,32 @@ export const hubUniversityHref = (universityId: string): string =>
 export const hubUniversityPageHref = (universityId: string): string =>
   `/question-bank/university/${encodeURIComponent(universityId)}`;
 
+/** The subject browse root, and one subject's chapter list. */
+export const hubSubjectsHref = (level: 'hsc' | 'admission'): string =>
+  `/question-bank/subjects?level=${level}`;
+
+export const hubSubjectBrowseHref = (
+  subjectId: string,
+  level: 'hsc' | 'admission',
+  track?: string | null
+): string => {
+  const search = new URLSearchParams({ level });
+  if (track) search.set('track', track);
+  return `/question-bank/subjects/${encodeURIComponent(subjectId)}?${search.toString()}`;
+};
+
+/** Every question of one unit, which is what the unit row promises. */
+export const hubUniversityUnitHref = (
+  universityId: string,
+  unitId: string
+): string =>
+  listHref({
+    level: 'admission',
+    allTracks: '1',
+    university: universityId,
+    unit: unitId,
+  });
+
 /** The list behind one exam year of one unit of one university. */
 export const hubUniversityYearHref = (
   universityId: string,

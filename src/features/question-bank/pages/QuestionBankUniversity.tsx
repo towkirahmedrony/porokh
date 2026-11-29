@@ -11,6 +11,7 @@ import { fetchQuestionBankFacets } from '../services/questionBankLevelService';
 import {
   hubAllUniversitiesHref,
   hubUniversityHref,
+  hubUniversityUnitHref,
   hubUniversityYearHref,
 } from '../utils/questionBankHub';
 import {
@@ -130,10 +131,17 @@ export default function QuestionBankUniversity() {
               >
                 <HubRowList>
                   {selectedUnit && (
-                    <HubRow
-                      label={t('questionBank.allUnits')}
-                      onClick={() => selectUnit('')}
-                    />
+                    <>
+                      <HubRow
+                        label={t('questionBank.unitQuestions')}
+                        count={selectedUnit.count}
+                        href={hubUniversityUnitHref(institutionId, selectedUnit.id)}
+                      />
+                      <HubRow
+                        label={t('questionBank.allUnits')}
+                        onClick={() => selectUnit('')}
+                      />
+                    </>
                   )}
                   {facetsQuery.isPending ? (
                     <HubRow label={t('common.loading')} />

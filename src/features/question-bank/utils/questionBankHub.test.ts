@@ -12,11 +12,14 @@ import {
   hubCollegeRows,
   hubInstitutionHref,
   hubSearchHref,
+  hubSubjectBrowseHref,
   hubSubjectHref,
+  hubSubjectsHref,
   hubTrackHref,
   hubUniversityHref,
   hubUniversityPageHref,
   hubUniversityRows,
+  hubUniversityUnitHref,
   hubUniversityYearHref,
   isThinTrack,
 } from './questionBankHub';
@@ -129,5 +132,24 @@ test('a university year keeps the unit it was counted under', () => {
   assert.equal(
     hubUniversityYearHref('ru', '', '2022-23'),
     '/question-bank/list?level=admission&allTracks=1&university=ru&year=2022-23'
+  );
+});
+
+test('a unit row opens the questions of exactly that unit', () => {
+  assert.equal(
+    hubUniversityUnitHref('du', 'unit-ka'),
+    '/question-bank/list?level=admission&allTracks=1&university=du&unit=unit-ka'
+  );
+});
+
+test('subject browsing carries the level and the goal track', () => {
+  assert.equal(hubSubjectsHref('hsc'), '/question-bank/subjects?level=hsc');
+  assert.equal(
+    hubSubjectBrowseHref('physics', 'admission', 'varsity'),
+    '/question-bank/subjects/physics?level=admission&track=varsity'
+  );
+  assert.equal(
+    hubSubjectBrowseHref('physics', 'hsc'),
+    '/question-bank/subjects/physics?level=hsc'
   );
 });

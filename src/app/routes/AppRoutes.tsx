@@ -58,6 +58,9 @@ const QuestionBankInstitutions = lazy(
 const QuestionBankUniversity = lazy(
   () => import('@/features/question-bank/pages/QuestionBankUniversity')
 );
+const QuestionBankSubjects = lazy(
+  () => import('@/features/question-bank/pages/QuestionBankSubjects')
+);
 
 // Admission (lazy loaded)
 const AdmissionLandingPage = lazy(() =>
@@ -687,6 +690,18 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/question-bank/university/:institutionId"
             element={<QuestionBankUniversity />}
+          />
+          <Route
+            path="/question-bank/subjects"
+            element={<QuestionBankSubjects />}
+          />
+          <Route
+            path="/question-bank/subjects/:subjectId"
+            element={<QuestionBankSubjects />}
+          />
+          <Route
+            path="/question-bank/subjects/:subjectId/:chapterId"
+            element={<QuestionBankSubjects />}
           />
           <Route path="/materials" element={<Placeholder title={t('placeholder.materials')} />} />
 

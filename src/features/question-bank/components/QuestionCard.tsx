@@ -1,13 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Bookmark,
   BookmarkCheck,
   Check,
-  ChevronDown,
-  FileText,
+  Eye,
   Lock,
+  X,
 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import {
@@ -31,22 +31,16 @@ import type { QuestionBankQuestion } from '../types/questionBank';
 
 interface QuestionCardProps {
   question: QuestionBankQuestion;
+  index: number;
   language: AppLanguage;
   correctOptionIds: string[] | null;
   answersRevealed: boolean;
-  isExplanationVisible: boolean;
   isAnswerKeyLoading?: boolean;
   isBookmarkUpdating: boolean;
-  onToggleExplanation: (questionId: string) => void;
   onBookmarkToggle: (questionId: string, isBookmarked: boolean) => Promise<void>;
 }
 
-const difficultyClasses: Record<string, string> = {
-  easy: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
-  medium:
-    'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300',
-  hard: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300',
-};
+const OPTION_LABELS = ['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ'];
 
 const difficultyKeys: Record<string, AppMessageKey> = {
   easy: 'questionBank.difficultyEasy',
@@ -56,53 +50,66 @@ const difficultyKeys: Record<string, AppMessageKey> = {
 
 const QuestionCard: React.FC<QuestionCardProps> = ({
   question,
+  index,
   language,
   correctOptionIds,
   answersRevealed,
-  isExplanationVisible,
   isAnswerKeyLoading = false,
   isBookmarkUpdating,
-  onToggleExplanation,
   onBookmarkToggle,
 }) => {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const [isSavingBookmark, setIsSavingBookmark] = useState(false);
+  const [chosenOptionId, setChosenOptionId] = useState<string | null>(null);
+  const [revealedHere, setRevealedHere] = useState(false);
+
+  // "সব উত্তর দেখান" starts every card clean; turning it off also clears the
+  // per-card choice so a hidden answer cannot leak back through old state.
+  useEffect(() => {
+    setChosenOptionId(null);
+    setRevealedHere(false);
+  }, [answersRevealed]);
 
   const questionText = getQuestionText(question, language);
   const explanation = getExplanationText(question, language);
   const subjectName = getSubjectName(question, language);
   const chapterName = getChapterName(question, language);
   const topicName = getTopicName(question, language);
-  const examBadge = getExamBadge(question, language);
 
   const correctIds = useMemo(
     () => new Set((correctOptionIds ?? []).map(String)),
     [correctOptionIds]
   );
   const hasAnswerKey = correctIds.size > 0;
-  const hasExplanation = Boolean(explanation);
-  const explanationId = `question-explanation-${question.id}`;
-  const answerUnavailableId = `question-answer-${question.id}`;
-  const showAnswerUnavailable =
-    answersRevealed && !hasAnswerKey && !isAnswerKeyLoading;
+  const revealed = answersRevealed || revealedHere;
 
-  const breadcrumb = [
-    subjectName || t('questionBank.unknownSubject'),
-    chapterName,
-    topicName,
-  ]
-    .filter(Boolean)
-    .join(' • ');
+  const metaChips = useMemo(() => {
+    const chips: string[] = [];
+    if (question.institutionShortName) chips.push(question.institutionShortName);
+    if (question.admissionUnitCode) chips.push(question.admissionUnitCode);
+    if (question.examYear) {
+      chips.push(localizeDigits(question.examYear, language));
+    }
 
-  const difficultyClass = question.difficultyLevel
-    ? difficultyClasses[question.difficultyLevel]
-    : null;
+    if (chips.length > 0) return chips;
+
+    const badge = getExamBadge(question, language);
+    if (!badge) return chips;
+    if (badge.label) chips.push(badge.label);
+    if (badge.year) chips.push(localizeDigits(badge.year, language));
+    return chips;
+  }, [question, language]);
+
+  const breadcrumb = metaChips.length === 0
+    ? [subjectName, chapterName, topicName].filter(Boolean).join(' › ')
+    : [subjectName, chapterName].filter(Boolean).join(' › ');
+
   const difficultyKey = question.difficultyLevel
     ? difficultyKeys[question.difficultyLevel]
     : null;
 
-  const handleBookmarkToggle = async () => {
+  const handleBookmarkToggle = useCallback(async () => {
     if (isSavingBookmark || isBookmarkUpdating) return;
 
     setIsSavingBookmark(true);
@@ -113,44 +120,65 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     } finally {
       setIsSavingBookmark(false);
     }
+  }, [
+    isSavingBookmark,
+    isBookmarkUpdating,
+    onBookmarkToggle,
+    question.id,
+    question.isBookmarked,
+    t,
+  ]);
+
+  const revealAnswer = (optionId: string | null) => {
+    if (revealed) return;
+    setChosenOptionId(optionId);
+    setRevealedHere(true);
   };
 
   return (
-    <article className="rounded-2xl border border-card-border bg-card-bg p-3.5 text-text-primary shadow-sm transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none sm:p-4">
-      <div className="flex items-start justify-between gap-2">
+    <article className="overflow-hidden rounded-[22px] border border-card-border bg-card-bg text-text-primary shadow-sm">
+      <header className="flex items-start justify-between gap-2 px-4 pb-1 pt-3.5">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {examBadge && (
-              <span className="inline-flex max-w-full items-center rounded-md border border-border-color bg-secondary/70 px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
-                <span className="truncate">
-                  {examBadge.label}
-                  {examBadge.year
-                    ? ` • ${localizeDigits(examBadge.year, language)}`
-                    : ''}
-                </span>
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-[11.5px] font-bold leading-5 text-text-secondary">
+              {t('questionBank.questionNumber', {
+                index: localizeDigits(index + 1, language),
+              })}
+            </span>
 
-            {difficultyClass && difficultyKey && (
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-4 ${difficultyClass}`}
-              >
+            {difficultyKey && (
+              <span className="inline-flex items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
                 {t(difficultyKey)}
               </span>
             )}
           </div>
 
-          <p className="mt-1 line-clamp-2 text-[11px] font-medium leading-snug text-text-secondary">
-            {breadcrumb}
-          </p>
+          {metaChips.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {metaChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="inline-flex max-w-full items-center rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary"
+                >
+                  <span className="truncate">{chip}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {breadcrumb && (
+            <p className="mt-1 line-clamp-1 text-[10.5px] font-medium leading-snug text-text-secondary">
+              {breadcrumb}
+            </p>
+          )}
         </div>
 
         <button
           type="button"
-          className={`-mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+          className={`-mr-1 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
             question.isBookmarked
-              ? 'border-primary/30 bg-primary/10 text-primary'
-              : 'border-transparent text-text-secondary hover:bg-surface hover:text-text-primary'
+              ? 'text-primary'
+              : 'text-text-secondary active:bg-surface'
           }`}
           disabled={isBookmarkUpdating || isSavingBookmark}
           aria-label={
@@ -162,32 +190,34 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
           onClick={() => void handleBookmarkToggle()}
         >
           {question.isBookmarked ? (
-            <BookmarkCheck className="h-4 w-4 fill-current" aria-hidden="true" />
+            <BookmarkCheck className="h-5 w-5 fill-current" aria-hidden="true" />
           ) : (
-            <Bookmark className="h-4 w-4" aria-hidden="true" />
+            <Bookmark className="h-5 w-5" aria-hidden="true" />
           )}
         </button>
-      </div>
+      </header>
 
       {question.isLocked ? (
-        <div className="mt-3 rounded-xl border border-dashed border-border-color bg-surface p-3.5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-            <Lock className="h-4 w-4 text-accent" aria-hidden="true" />
-            {t('questionBank.lockedPreview')}
-          </p>
-          <p className="mt-1 text-[11px] font-medium leading-relaxed text-text-secondary">
-            {t('questionBank.lockedHint')}
-          </p>
-          <Button
-            className="mt-3 h-9 rounded-xl px-3 text-xs font-bold"
-            onClick={() => navigate('/premium')}
-          >
-            {t('questionBank.viewPremium')}
-          </Button>
+        <div className="px-4 pb-4">
+          <div className="rounded-2xl border border-dashed border-border-color bg-surface p-3.5">
+            <p className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+              <Lock className="h-4 w-4 text-accent" aria-hidden="true" />
+              {t('questionBank.lockedPreview')}
+            </p>
+            <p className="mt-1 text-[11px] font-medium leading-relaxed text-text-secondary">
+              {t('questionBank.lockedHint')}
+            </p>
+            <Button
+              className="mt-3 h-10 rounded-xl px-3 text-xs font-bold"
+              onClick={() => navigate('/premium')}
+            >
+              {t('questionBank.viewPremium')}
+            </Button>
+          </div>
         </div>
       ) : (
-        <>
-          <div className="mt-2.5 min-w-0 text-[15px] font-semibold leading-relaxed text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
+        <div className="px-4 pb-4">
+          <div className="mt-1.5 min-w-0 font-bengali text-[15px] font-semibold leading-7 text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
             {questionText ? (
               <QuestionText text={questionText} />
             ) : (
@@ -200,131 +230,133 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
               src={question.body.image_url}
               alt={t('questionBank.questionImageAlt')}
               loading="lazy"
-              className="mt-2 max-h-56 w-auto max-w-full rounded-lg border border-border-color"
+              className="mt-2.5 max-h-56 w-auto max-w-full rounded-xl border border-border-color"
             />
           )}
 
           {question.options.length > 0 && (
-            <ol className="mt-3 grid gap-2 lg:grid-cols-2">
-              {question.options.map((option, index) => {
-                const isCorrect =
-                  answersRevealed && correctIds.has(String(option.id));
+            <ul className="mt-3.5 space-y-2">
+              {question.options.map((option, optionIndex) => {
+                const optionId = String(option.id);
                 const optionText = getOptionText(option, language);
+                const isAnswer = revealed && hasAnswerKey && correctIds.has(optionId);
+                const isChosen = chosenOptionId !== null && chosenOptionId === optionId;
+                const isWrongChoice = revealed && isChosen && hasAnswerKey && !isAnswer;
 
                 return (
-                  <li
-                    key={String(option.id ?? index)}
-                    className={`flex min-h-9 min-w-0 items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors duration-200 motion-reduce:transition-none ${
-                      isCorrect
-                        ? 'border-emerald-500 bg-emerald-50 text-emerald-950 dark:border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-100'
-                        : 'border-border-color bg-surface/60 text-text-primary'
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1 text-[10px] font-bold ${
-                        isCorrect
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-secondary text-text-secondary'
+                  <li key={optionId}>
+                    <button
+                      type="button"
+                      disabled={revealed}
+                      aria-pressed={isChosen}
+                      onClick={() => revealAnswer(optionId)}
+                      className={`flex min-h-[52px] w-full items-start gap-2.5 rounded-2xl border px-3 py-3 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
+                        isAnswer
+                          ? 'border-success/60 bg-success/10'
+                          : isWrongChoice
+                            ? 'border-danger/60 bg-danger/10'
+                            : isChosen
+                              ? 'border-primary/60 bg-primary/5'
+                              : 'border-border-color bg-surface active:scale-[0.995]'
                       }`}
-                      aria-hidden="true"
                     >
-                      {localizeDigits(index + 1, language)}
-                    </span>
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[12px] font-bold ${
+                          isAnswer
+                            ? 'bg-emerald-700 text-white dark:bg-emerald-400 dark:text-emerald-950'
+                            : isWrongChoice
+                              ? 'bg-red-700 text-white dark:bg-red-400 dark:text-red-950'
+                              : isChosen
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-secondary text-text-secondary'
+                        }`}
+                      >
+                        {OPTION_LABELS[optionIndex] ??
+                          localizeDigits(optionIndex + 1, language)}
+                      </span>
 
-                    <div className="min-w-0 flex-1">
-                      {optionText ? (
-                        <MathDisplay content={optionText} />
-                      ) : (
-                        <span className="text-sm text-text-secondary">—</span>
-                      )}
-                      {option.image_url && (
-                        <img
-                          src={option.image_url}
-                          alt=""
-                          loading="lazy"
-                          className="mt-1 max-h-32 w-auto max-w-full rounded-md border border-border-color"
+                      <div className="min-w-0 flex-1 font-bengali text-[14px] leading-6 text-text-primary">
+                        {optionText ? (
+                          <MathDisplay content={optionText} />
+                        ) : (
+                          <span className="text-text-secondary">—</span>
+                        )}
+                        {option.image_url && (
+                          <img
+                            src={option.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="mt-1.5 max-h-32 w-auto max-w-full rounded-lg border border-border-color"
+                          />
+                        )}
+
+                        {isChosen && !isAnswer && (
+                          <span className="mt-1 block text-[10px] font-semibold leading-4 text-red-700 dark:text-red-300">
+                            {t('questionBank.yourAnswer')}
+                          </span>
+                        )}
+                        {isAnswer && (
+                          <span className="mt-1 block text-[10px] font-semibold leading-4 text-emerald-700 dark:text-emerald-300">
+                            {t('questionBank.correctAnswer')}
+                          </span>
+                        )}
+                      </div>
+
+                      {isAnswer && (
+                        <Check
+                          size={18}
+                          className="mt-1 shrink-0 text-emerald-600 dark:text-emerald-400"
+                          aria-hidden="true"
                         />
                       )}
-                    </div>
-
-                    {isCorrect && (
-                      <span className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-300">
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                        <span className="sr-only">
-                          {t('questionBank.correctAnswer')}
-                        </span>
-                      </span>
-                    )}
+                      {isWrongChoice && (
+                        <X
+                          size={18}
+                          className="mt-1 shrink-0 text-red-600 dark:text-red-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
                   </li>
                 );
               })}
-            </ol>
+            </ul>
           )}
 
-          {showAnswerUnavailable && (
-            <p
-              id={answerUnavailableId}
-              className="mt-3 text-[11px] font-medium text-text-secondary"
+          {!revealed ? (
+            <button
+              type="button"
+              onClick={() => revealAnswer(null)}
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-surface px-3 text-[12.5px] font-bold text-primary transition-colors active:bg-surface-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
-              {t('questionBank.answerUnavailable')}
-            </p>
-          )}
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              {t('questionBank.showAnswer')}
+            </button>
+          ) : (
+            <>
+              {!hasAnswerKey && !isAnswerKeyLoading && (
+                <p className="mt-3 text-[11px] font-medium leading-relaxed text-text-secondary">
+                  {t('questionBank.answerUnavailable')}
+                </p>
+              )}
 
-          {answersRevealed && hasExplanation && (
-            <div
-              id={explanationId}
-              aria-hidden={!isExplanationVisible}
-              className={`grid transition-all duration-200 ease-out motion-reduce:transition-none ${
-                isExplanationVisible
-                  ? 'grid-rows-[1fr] opacity-100'
-                  : 'grid-rows-[0fr] opacity-0'
-              }`}
-            >
-              <div className="overflow-hidden">
-                <div className="mt-3 rounded-xl border border-accent/20 border-l-[3px] border-l-accent bg-accent/10 px-3.5 py-3 dark:border-accent/30 dark:border-l-accent dark:bg-accent/15">
+              {explanation && (
+                <div className="mt-3 rounded-2xl border border-accent/20 border-l-[3px] border-l-accent bg-accent/10 px-3.5 py-3 dark:border-accent/30 dark:border-l-accent dark:bg-accent/15">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-accent">
                     {t('questionBank.explanation')}
                   </p>
-                  <div className="mt-1 text-text-primary">
+                  <div className="mt-1 font-bengali text-[13.5px] leading-6 text-text-primary">
                     <MathDisplay
                       content={explanation}
                       className="whitespace-pre-line"
                     />
                   </div>
                 </div>
-              </div>
-            </div>
+              )}
+            </>
           )}
-
-          {answersRevealed && hasExplanation && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-color pt-2.5">
-              <button
-                type="button"
-                className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold transition-all duration-200 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none ${
-                  isExplanationVisible
-                    ? 'border-accent/40 bg-accent/[0.18] text-accent hover:bg-accent/20 active:bg-accent/25 dark:bg-accent/25 dark:hover:bg-accent/30'
-                    : 'border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 active:bg-accent/20 dark:bg-accent/15 dark:hover:bg-accent/20'
-                }`}
-                aria-expanded={isExplanationVisible}
-                aria-controls={explanationId}
-                onClick={() => onToggleExplanation(question.id)}
-              >
-                <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {isExplanationVisible
-                    ? t('questionBank.hideAnswerExplanation')
-                    : t('questionBank.showAnswerExplanation')}
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${
-                    isExplanationVisible ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-          )}
-        </>
+        </div>
       )}
     </article>
   );

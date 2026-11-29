@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, RefreshCw, Search } from 'lucide-react';
+import { BookOpen, Building2, ChevronLeft, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import { PullToRefresh } from '@/features/groups/components/PullToRefresh';
@@ -10,14 +10,14 @@ import { useQuestionBankHub } from '../hooks/useQuestionBankHub';
 import {
   findSection,
   hasMoreColleges,
-  hubAdmissionSubjectHref,
   hubAllAdmissionHref,
   hubAllCollegesHref,
   hubAllUniversitiesHref,
   hubCollegeRows,
   hubInstitutionHref,
   hubSearchHref,
-  hubSubjectHref,
+  hubSubjectBrowseHref,
+  hubSubjectsHref,
   hubTrackHref,
   hubUniversityPageHref,
   hubUniversityRows,
@@ -37,21 +37,25 @@ import type { QuestionBankTrack } from '../types/questionBank';
 import { HubRow, HubRowList } from '../components/hub/HubRow';
 import { HubSection } from '../components/hub/HubSection';
 import { HubSkeleton } from '../components/hub/HubSkeleton';
-import { HubSubjectSheet } from '../components/hub/HubSubjectSheet';
 
 /**
  * The entrance to the question bank.
  *
- * The list is unchanged and still lives at /question-bank/list; this screen is
- * what a student sees first, ordered by their own stage and goal. Every number
- * on it comes from the server's hub payload, and every row opens the list with
- * the filters that produced that number.
+ * Two tabs, one job each: প্রতিষ্ঠান browses past questions by university, board
+ * or college, and বিষয় browses them by subject, chapter and topic. Both open
+ * the same list with the filters their numbers were counted with, so a count
+ * and the rows behind it cannot drift apart.
  *
  * Stage handling mirrors the list on purpose: a stage that has not arrived is a
  * skeleton, never a guess. The one difference is a failed stage refresh with a
  * previously cached answer: the last server answer is used rather than hiding
  * the bank behind a spinner forever.
  */
+
+type BankTab = 'institutions' | 'subjects';
+
+const isBankTab = (value: string | null): value is BankTab =>
+  value === 'subjects' || value === 'institutions';
 
 const getScrollParent = (element: HTMLElement | null): HTMLElement | null => {
   let node = element?.parentElement ?? null;
@@ -83,10 +87,12 @@ export default function QuestionBankHub() {
     status: stage !== null ? 'ready' : stageStatus,
   });
 
+  const params = new URLSearchParams(location.search);
   const urlMode: QuestionBankHubMode =
-    new URLSearchParams(location.search).get('mode') === 'admission'
-      ? 'admission'
-      : 'hsc';
+    params.get('mode') === 'admission' ? 'admission' : 'hsc';
+  const requestedTab: BankTab = isBankTab(params.get('tab'))
+    ? (params.get('tab') as BankTab)
+    : 'institutions';
 
   const requestedMode: QuestionBankHubMode | null =
     bankMode.mode === 'neutral' ? null : bankMode.mode === 'admission' ? 'admission' : urlMode;
@@ -94,11 +100,11 @@ export default function QuestionBankHub() {
   const { payload, isPending, isError, error, refetch, isFetching } =
     useQuestionBankHub(requestedMode);
 
-  const [subjectsOpen, setSubjectsOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const restoredKeyRef = useRef('');
 
   const activeMode = payload.mode ?? requestedMode;
+  const activeLevel = activeMode === 'admission' ? 'admission' : 'hsc';
   const sessionKey = questionBankSessionKey(location.pathname, location.search);
 
   // The hub is a page students return to after every drill-down, so its scroll
@@ -145,11 +151,23 @@ export default function QuestionBankHub() {
   }, [error, requestedMode]);
 
   const switchMode = (next: QuestionBankHubMode) => {
+    const search = new URLSearchParams();
+    if (next === 'admission') search.set('mode', 'admission');
+    if (requestedTab === 'subjects') search.set('tab', 'subjects');
+    const query = search.toString();
     navigate(
-      {
-        pathname: '/question-bank',
-        search: next === 'admission' ? '?mode=admission' : '',
-      },
+      { pathname: '/question-bank', search: query ? `?${query}` : '' },
+      { replace: true }
+    );
+  };
+
+  const switchTab = (next: BankTab) => {
+    const search = new URLSearchParams();
+    if (requestedMode === 'admission') search.set('mode', 'admission');
+    if (next === 'subjects') search.set('tab', 'subjects');
+    const query = search.toString();
+    navigate(
+      { pathname: '/question-bank', search: query ? `?${query}` : '' },
       { replace: true }
     );
   };
@@ -213,11 +231,43 @@ export default function QuestionBankHub() {
             </span>
           </button>
 
+          <div
+            role="tablist"
+            aria-label={t('questionBank.hub.title')}
+            className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1"
+          >
+            {(
+              [
+                ['institutions', 'questionBank.tab.institutions', Building2],
+                ['subjects', 'questionBank.tab.subjects', BookOpen],
+              ] as const
+            ).map(([value, labelKey, Icon]) => {
+              const active = requestedTab === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => switchTab(value)}
+                  className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                    active
+                      ? 'bg-card-bg text-primary shadow-sm'
+                      : 'text-text-secondary'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {t(labelKey)}
+                </button>
+              );
+            })}
+          </div>
+
           {bankMode.canSwitchLevel && (
             <div
               role="tablist"
               aria-label={t('questionBank.level')}
-              className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1"
+              className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1"
             >
               {(['hsc', 'admission'] as const).map((value) => {
                 const active = (activeMode ?? 'hsc') === value;
@@ -228,7 +278,7 @@ export default function QuestionBankHub() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => switchMode(value)}
-                    className={`h-11 rounded-xl text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                    className={`h-10 rounded-xl text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                       active
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-text-secondary'
@@ -250,35 +300,17 @@ export default function QuestionBankHub() {
                 onRetry={() => void refetch()}
               />
             </div>
+          ) : requestedTab === 'subjects' ? (
+            <SubjectHub payload={payload} level={activeLevel} />
           ) : activeMode === 'hsc' ? (
-            <HscHub payload={payload} />
+            <HscInstitutionHub payload={payload} />
           ) : (
-            <AdmissionHub
-              payload={payload}
-              onOpenSubjects={() => setSubjectsOpen(true)}
-            />
+            <AdmissionHub payload={payload} />
           )}
         </div>
       </div>
-
-      <HubSubjectSheet
-        open={subjectsOpen}
-        rows={subjectsOf(payload)}
-        onClose={() => setSubjectsOpen(false)}
-        onSelect={(subjectId) => {
-          setSubjectsOpen(false);
-          navigate(hubAdmissionSubjectHref(subjectId));
-        }}
-      />
     </PullToRefresh>
   );
-}
-
-function subjectsOf(payload: QuestionBankHubPayload): QuestionBankHubRow[] {
-  const track = payload.sections.find(
-    (section) => section.kind === 'track' && section.primary
-  );
-  return track && track.kind === 'track' ? track.subjects : [];
 }
 
 function HubError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -317,42 +349,98 @@ function EmptyHub() {
   );
 }
 
-function HscHub({ payload }: { payload: QuestionBankHubPayload }) {
+/**
+ * Admission subjects arrive attached to their goal track. A student without a
+ * goal may still hold rows in more than one track, so they are merged by id and
+ * the larger count wins instead of printing a subject twice.
+ */
+function admissionSubjectRows(
+  payload: QuestionBankHubPayload
+): Array<QuestionBankHubRow & { track: QuestionBankTrack }> {
+  const merged = new Map<string, QuestionBankHubRow & { track: QuestionBankTrack }>();
+
+  for (const section of payload.sections) {
+    if (section.kind !== 'track') continue;
+    for (const row of section.subjects) {
+      const existing = merged.get(row.id);
+      if (!existing || row.count > existing.count) {
+        merged.set(row.id, { ...row, track: section.track });
+      }
+    }
+  }
+
+  return [...merged.values()].sort((a, b) => b.count - a.count);
+}
+
+function SubjectHub({
+  payload,
+  level,
+}: {
+  payload: QuestionBankHubPayload;
+  level: 'hsc' | 'admission';
+}) {
   const { t, language } = useLanguage();
 
-  const subjects = findSection(payload, 'hsc_subjects');
-  const boards = findSection(payload, 'hsc_boards');
-  const colleges = findSection(payload, 'hsc_colleges');
+  const rows: Array<QuestionBankHubRow & { track?: QuestionBankTrack }> =
+    level === 'hsc'
+      ? findSection(payload, 'hsc_subjects')?.rows ?? []
+      : admissionSubjectRows(payload);
 
-  const collegeRows = colleges ? hubCollegeRows(colleges.rows) : [];
-  const hasAny =
-    (subjects?.rows.length ?? 0) > 0 ||
-    (boards?.rows.length ?? 0) > 0 ||
-    collegeRows.length > 0;
-
-  if (!hasAny) return <EmptyHub />;
+  if (rows.length === 0) return <EmptyHub />;
 
   return (
     <div className="mt-4 space-y-5">
-      {subjects && subjects.rows.length > 0 && (
-        <HubSection
-          title={t('questionBank.hub.sectionSubjects')}
-          meta={t('questionBank.hub.subjectMeta', {
-            count: localizeDigits(subjects.rows.length, language),
-          })}
-        >
-          <HubRowList>
-            {subjects.rows.map((row) => (
-              <HubRow
-                key={row.id}
-                label={row.labelBn}
-                count={row.count}
-                href={hubSubjectHref(row.id)}
-              />
-            ))}
-          </HubRowList>
-        </HubSection>
+      <HubSection
+        title={t('questionBank.tab.subjects')}
+        meta={t('questionBank.hub.subjectMeta', {
+          count: localizeDigits(rows.length, language),
+        })}
+      >
+        <HubRowList>
+          {rows.map((row) => (
+            <HubRow
+              key={row.id}
+              label={row.labelBn}
+              count={row.count}
+              href={hubSubjectBrowseHref(row.id, level, row.track ?? null)}
+            />
+          ))}
+        </HubRowList>
+      </HubSection>
+
+      <HubRowList>
+        <HubRow
+          label={t('questionBank.hub.sectionSubjects')}
+          hint={t('questionBank.hub.bySubjectHint')}
+          href={hubSubjectsHref(level)}
+        />
+      </HubRowList>
+    </div>
+  );
+}
+
+function HscInstitutionHub({ payload }: { payload: QuestionBankHubPayload }) {
+  const { t, language } = useLanguage();
+
+  const boards = findSection(payload, 'hsc_boards');
+  const colleges = findSection(payload, 'hsc_colleges');
+  const collegeRows = colleges ? hubCollegeRows(colleges.rows) : [];
+
+  const hasAny = (boards?.rows.length ?? 0) > 0 || collegeRows.length > 0;
+
+  return (
+    <div className="mt-4 space-y-5">
+      {(boards || colleges) && (
+        <HubRowList className="border-primary/25 bg-primary/[0.04]">
+          <HubRow
+            label={t('questionBank.hub.universityPast')}
+            hint={t('questionBank.hub.universityPastHint')}
+            href={hubAllUniversitiesHref()}
+          />
+        </HubRowList>
       )}
+
+      {!hasAny && !boards && !colleges && <EmptyHub />}
 
       {boards && boards.rows.length > 0 && (
         <HubSection
@@ -405,13 +493,7 @@ function HscHub({ payload }: { payload: QuestionBankHubPayload }) {
   );
 }
 
-function AdmissionHub({
-  payload,
-  onOpenSubjects,
-}: {
-  payload: QuestionBankHubPayload;
-  onOpenSubjects: () => void;
-}) {
+function AdmissionHub({ payload }: { payload: QuestionBankHubPayload }) {
   const { t, language } = useLanguage();
 
   const allAdmission = findSection(payload, 'all_admission');
@@ -436,11 +518,7 @@ function AdmissionHub({
 
       {tracks.map((section) =>
         section.primary ? (
-          <GoalTrackCard
-            key={section.track}
-            section={section}
-            onOpenSubjects={onOpenSubjects}
-          />
+          <GoalTrackCard key={section.track} section={section} />
         ) : section.track === 'varsity' ? (
           <HubSection
             key={section.track}
@@ -484,10 +562,8 @@ function AdmissionHub({
 
 function GoalTrackCard({
   section,
-  onOpenSubjects,
 }: {
   section: Extract<QuestionBankHubPayload['sections'][number], { kind: 'track' }>;
-  onOpenSubjects: () => void;
 }) {
   const { t, language } = useLanguage();
   const title = t(trackLabelKey(section.track));
@@ -527,26 +603,24 @@ function GoalTrackCard({
       ) : (
         <div className="mt-3 space-y-2">
           {section.track === 'varsity' ? (
-            <>
-              <HubRowList>
-                {hubUniversityRows(section.universities).map((row) => (
-                  <HubRow
-                    key={row.id}
-                    label={row.labelBn}
-                    count={row.count}
-                    href={hubUniversityPageHref(row.id)}
-                  />
-                ))}
-                {section.universityTotal > hubUniversityRows(section.universities).length && (
-                  <HubRow
-                    label={t('questionBank.hub.allUniversities', {
-                      count: localizeDigits(section.universityTotal, language),
-                    })}
-                    href={hubAllUniversitiesHref()}
-                  />
-                )}
-              </HubRowList>
-            </>
+            <HubRowList>
+              {hubUniversityRows(section.universities).map((row) => (
+                <HubRow
+                  key={row.id}
+                  label={row.labelBn}
+                  count={row.count}
+                  href={hubUniversityPageHref(row.id)}
+                />
+              ))}
+              {section.universityTotal > hubUniversityRows(section.universities).length && (
+                <HubRow
+                  label={t('questionBank.hub.allUniversities', {
+                    count: localizeDigits(section.universityTotal, language),
+                  })}
+                  href={hubAllUniversitiesHref()}
+                />
+              )}
+            </HubRowList>
           ) : (
             <HubRowList>
               <HubRow
@@ -557,14 +631,12 @@ function GoalTrackCard({
             </HubRowList>
           )}
 
-          {/* The RPC attaches the level-wide subject counts to the goal section
-              only; the compact sections stay one row each. */}
           {section.subjects.length > 0 && (
             <HubRowList>
               <HubRow
                 label={t('questionBank.hub.bySubject')}
                 hint={t('questionBank.hub.bySubjectHint')}
-                onClick={onOpenSubjects}
+                href={hubSubjectsHref('admission')}
               />
             </HubRowList>
           )}

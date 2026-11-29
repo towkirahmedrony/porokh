@@ -27,20 +27,13 @@ const AdmissionUnitCard: React.FC<AdmissionUnitCardProps> = ({
       ? unit.nameEn || unit.nameBn
       : unit.nameBn || unit.nameEn || unit.code;
 
-  const countLine = [
-    unit.pastPaperCount > 0
-      ? t('admission.hub.paperCount', {
-          count: formatAdmissionCount(unit.pastPaperCount, language),
+  // Admission lists exams only, so the unit card counts the exams it opens.
+  const countLine =
+    unit.modelTestCount > 0
+      ? t('admission.hub.modelTestCount', {
+          count: formatAdmissionCount(unit.modelTestCount, language),
         })
-      : null,
-    unit.questionCount > 0
-      ? t('admission.hub.questionsCount', {
-          count: formatAdmissionCount(unit.questionCount, language),
-        })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+      : '';
 
   const content = (
     <>

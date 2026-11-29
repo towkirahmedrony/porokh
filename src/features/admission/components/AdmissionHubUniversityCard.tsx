@@ -20,13 +20,15 @@ const AdmissionHubUniversityCard: React.FC<AdmissionHubUniversityCardProps> = ({
       : university.nameBn || university.nameEn || '';
   const secondaryName = university.shortName || university.nameEn || '';
 
+  // Admission is the exam surface now, so the card counts units and the model
+  // tests inside them rather than questions that live in the question bank.
   const countLine = [
     t('admission.unitsCount', {
       count: formatAdmissionCount(university.unitCount, language),
     }),
-    university.questionCount > 0
-      ? t('admission.hub.questionsCount', {
-          count: formatAdmissionCount(university.questionCount, language),
+    university.modelTestCount > 0
+      ? t('admission.hub.modelTestCount', {
+          count: formatAdmissionCount(university.modelTestCount, language),
         })
       : null,
   ]

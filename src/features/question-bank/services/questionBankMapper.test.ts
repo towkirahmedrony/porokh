@@ -97,6 +97,14 @@ test('object explanations are localized and legacy strings still render', () => 
   const legacyString = mapQuestion(row({ explanation: 'পুরনো ব্যাখ্যা' }), emptyMeta);
   assert.equal(getExplanationText(legacyString, 'en'), 'পুরনো ব্যাখ্যা');
 
+  // A JSON string of the localized pair is read, never printed with braces.
+  const jsonString = mapQuestion(
+    row({ explanation: '{"bn":"জেসন ব্যাখ্যা","en":"JSON explanation"}' }),
+    emptyMeta
+  );
+  assert.equal(getExplanationText(jsonString, 'bn'), 'জেসন ব্যাখ্যা');
+  assert.equal(getExplanationText(jsonString, 'en'), 'JSON explanation');
+
   assert.equal(mapQuestion(row({ explanation: {} }), emptyMeta).explanation, null);
   assert.equal(mapQuestion(row({ explanation: null }), emptyMeta).explanation, null);
 });
