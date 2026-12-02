@@ -177,8 +177,11 @@ export default function QuestionBankSubject() {
               meta={t('questionBank.hub.questionMeta', {
                 count: localize(openedTotal),
               })}
-              emphasis
             />
+
+            <p className="px-1 pb-0.5 pt-3 font-bengali text-[11px] font-bold text-text-secondary">
+              {chapterId ? t('questionBank.browse.allTopics') : t('questionBank.browse.allChapters')}
+            </p>
 
             {chapterRows.map((option: QuestionBankFacetOption) => (
               <ReadRow
@@ -208,34 +211,24 @@ function ReadRow({
   href,
   title,
   meta,
-  emphasis = false,
 }: {
   href: string;
   title: string;
   meta: string;
-  emphasis?: boolean;
 }) {
   return (
     <Link
       to={href}
-      className={`!no-underline [text-decoration-line:none!important] flex min-h-[58px] items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-        emphasis
-          ? 'border-primary/25 bg-primary/[0.06] active:bg-primary/[0.1]'
-          : 'border-card-border bg-card-bg active:bg-surface'
-      }`}
+      className="!no-underline [text-decoration-line:none!important] flex min-h-[58px] items-center gap-3 rounded-2xl border border-card-border bg-card-bg px-3.5 py-3 transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
     >
-      <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-          emphasis ? 'bg-primary/15 text-primary' : 'bg-surface text-text-secondary'
-        }`}
-      >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-text-secondary">
         <Layers className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bengali text-[13.5px] font-bold text-text-primary">
           {title}
         </span>
-        <span className="mt-0.5 block text-[11px] font-medium text-text-secondary">
+        <span className="mt-0.5 block font-bengali text-[11.5px] font-medium text-text-secondary">
           {meta}
         </span>
       </span>
