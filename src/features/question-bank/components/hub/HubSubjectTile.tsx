@@ -61,7 +61,10 @@ export function HubSubjectTile({
           {label}
         </span>
 
-        <span className="relative mt-1.5 block text-[12px] font-semibold leading-4 tabular-nums text-text-secondary">
+        {/* Bengali numerals and the ti-kar need the Bengali face and a line box
+            tall enough for their matras; a Latin stack with tabular figures and
+            a 1rem line height squashed them into unreadable strokes. */}
+        <span className="relative mt-1.5 block font-bengali text-[12.5px] font-semibold text-text-secondary">
           {meta}
         </span>
       </Link>

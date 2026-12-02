@@ -71,7 +71,7 @@ export function HubGridTile({
 
       {typeof count === 'number' && (
         <span
-          className={`relative mt-1.5 max-w-full truncate rounded-md px-2 py-0.5 text-[10px] font-bold tabular-nums text-text-primary/75 ${style.chip}`}
+          className={`relative mt-1.5 max-w-full truncate rounded-md px-2 py-0.5 font-bengali text-[11px] font-bold text-text-primary/75 ${style.chip}`}
         >
           {t('questionBank.hub.questionMeta', {
             count: localizeDigits(count, language),

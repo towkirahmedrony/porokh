@@ -77,7 +77,7 @@ export function HubLogoTile({
         </span>
       )}
 
-      <span className="relative mt-1 max-w-full truncate text-[10.5px] font-semibold tabular-nums text-text-secondary">
+      <span className="relative mt-1 max-w-full truncate font-bengali text-[11.5px] font-semibold text-text-secondary">
         {meta}
       </span>
     </>
