@@ -24,6 +24,12 @@ import {
 } from '@/features/practice/utils/practice';
 import type { PracticeAnswerReveal, PracticeMode } from '@/features/practice/types/practice';
 import { AlertCircle, CheckCircle, ChevronRight, SkipForward, XCircle } from 'lucide-react';
+import ExamSectionHeading from '../components/ExamSectionHeading';
+import {
+  buildExamSections,
+  showExamSectionHeadings,
+  type ExamSection,
+} from '../utils/examSections';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import {
   buildSubmissionStorageKey,
@@ -68,7 +74,7 @@ type ExtendedExamConfig = ExamConfig & {
 };
 
 type ExamQuestionListProps = {
-  questions: ArenaQuestion[];
+  sections: ExamSection<ArenaQuestion>[];
   userAnswers: Record<string, string>;
   onSelectOption: (questionId: string, optionId: string) => void;
   onReport: (questionId: string) => void;
@@ -79,26 +85,43 @@ type ExamQuestionListProps = {
  * `content-visibility` skips layout/paint work for cards outside the viewport.
  */
 const ExamQuestionList = memo(function ExamQuestionList({
-  questions,
+  sections,
   userAnswers,
   onSelectOption,
   onReport,
 }: ExamQuestionListProps) {
+  const { language, t } = useLanguage();
+  const withSectionHeadings = showExamSectionHeadings(sections);
+
   return (
     <>
-      {questions.map((question, index) => (
-        <div
-          key={question.id}
-          style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 600px' }}
-        >
-          <LiveQuestionCard
-            question={question}
-            index={index}
-            selectedOptionId={userAnswers[question.id]}
-            onSelectOption={onSelectOption}
-            onReport={onReport}
-          />
-        </div>
+      {sections.map((section) => (
+        <section key={section.key} className="space-y-4">
+          {withSectionHeadings && (
+            <ExamSectionHeading
+              title={
+                pickLang(language, section.nameBn, section.nameEn) ||
+                t('exam.sectionOther')
+              }
+              count={section.items.length}
+            />
+          )}
+
+          {section.items.map(({ question, displayNo }) => (
+            <div
+              key={question.id}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: '1px 600px' }}
+            >
+              <LiveQuestionCard
+                question={question}
+                number={displayNo}
+                selectedOptionId={userAnswers[question.id]}
+                onSelectOption={onSelectOption}
+                onReport={onReport}
+              />
+            </div>
+          ))}
+        </section>
       ))}
     </>
   );
@@ -222,6 +245,10 @@ const Arena: React.FC = () => {
         : (arenaQuestionsQuery.data ?? []),
     [isAttemptMode, attemptQuestionsQuery.data, arenaQuestionsQuery.data]
   );
+
+  // Display order and numbering (grouped by subject) never feed back into the
+  // served order: answers stay keyed by question id.
+  const examSections = useMemo(() => buildExamSections(questions), [questions]);
 
   // Keep OTA activation paused for the whole attempt, including submission.
   const examActivityId = `practice:${attemptId ?? sessionId ?? 'arena'}`;
@@ -680,7 +707,7 @@ const Arena: React.FC = () => {
             <div className="lg:col-span-8 space-y-5">
               <LiveQuestionCard
                 question={quizQuestion}
-                index={quizIndex}
+                number={quizIndex + 1}
                 selectedOptionId={userAnswers[quizQuestion.id]}
                 onSelectOption={handleOptionSelect}
                 onReport={handleReportClick}
@@ -873,7 +900,7 @@ const Arena: React.FC = () => {
         <div className="lg:grid lg:grid-cols-12 lg:gap-8 xl:gap-12">
           <div className="lg:col-span-8 space-y-6 lg:space-y-8">
             <ExamQuestionList
-              questions={questions}
+              sections={examSections}
               userAnswers={userAnswers}
               onSelectOption={handleOptionSelect}
               onReport={handleReportClick}

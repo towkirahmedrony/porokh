@@ -5,7 +5,13 @@ import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import AnalysisQuestionCard from '../components/AnalysisQuestionCard';
+import ExamSectionHeading from '../components/ExamSectionHeading';
 import { ResultSummary } from '../components/ResultSummary';
+import {
+  buildExamSections,
+  showExamSectionHeadings,
+  type ExamSection,
+} from '../utils/examSections';
 import ReportModal, {
   QuestionMetaData,
   ReportPayload as ModalReportPayload,
@@ -13,6 +19,7 @@ import ReportModal, {
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { apiClient } from '@/shared/lib/apiClient';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
+import { pickLang } from '@/shared/i18n/localize';
 import {
   formatAttemptDate,
   formatCount,
@@ -311,6 +318,11 @@ const Analysis: React.FC = () => {
     [resultDetails]
   );
 
+  // Same sections and numbers as the attempt screen: the review is read in the
+  // order the questions were shown, and a filtered list keeps those numbers.
+  const examSections = useMemo(() => buildExamSections(examQuestions), [examQuestions]);
+  const withSectionHeadings = showExamSectionHeadings(examSections);
+
   const showCorrectAnswers = detailsJson.correct_answers_revealed !== false;
 
   const getSelectedAnswerId = useCallback(
@@ -339,21 +351,30 @@ const Analysis: React.FC = () => {
     [detailsByQuestionId, getSelectedAnswerId]
   );
 
-  const filteredQuestions = useMemo(() => {
-    if (filter === 'all') return examQuestions;
-    if (filter === 'bookmarked') {
-      return examQuestions.filter((question) => bookmarkedIds.has(question.id));
-    }
-    return examQuestions.filter((question) => {
-      const status = statusFor(question.id);
+  const matchesFilter = useCallback(
+    (questionId: string): boolean => {
+      if (filter === 'all') return true;
+      if (filter === 'bookmarked') return bookmarkedIds.has(questionId);
+
+      const status = statusFor(questionId);
       if (filter === 'correct') return status === 'correct';
       if (filter === 'wrong') return status === 'wrong';
       return (
         status === 'skipped' ||
-        (status === undefined && !getSelectedAnswerId(question.id))
+        (status === undefined && !getSelectedAnswerId(questionId))
       );
-    });
-  }, [examQuestions, filter, bookmarkedIds, statusFor, getSelectedAnswerId]);
+    },
+    [filter, bookmarkedIds, statusFor, getSelectedAnswerId]
+  );
+
+  const filteredSections = useMemo<ExamSection[]>(() => {
+    return examSections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => matchesFilter(item.question.id)),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [examSections, matchesFilter]);
 
   const handleBookmark = useCallback(
     async (questionId: string, bookmarked: boolean) => {
@@ -573,24 +594,36 @@ const Analysis: React.FC = () => {
               })}
             </div>
 
-            {filteredQuestions.length > 0 ? (
-              <div className="space-y-3">
-                {filteredQuestions.map((question) => {
-                  const index = examQuestions.findIndex((item) => item.id === question.id);
-                  return (
-                    <AnalysisQuestionCard
-                      key={question.id}
-                      index={index >= 0 ? index : 0}
-                      question={question}
-                      userAnswerId={getSelectedAnswerId(question.id)}
-                      status={statusFor(question.id)}
-                      showCorrectAnswers={showCorrectAnswers}
-                      initialBookmarked={bookmarkedIds.has(question.id)}
-                      onReport={handleReport}
-                      onBookmark={handleBookmark}
-                    />
-                  );
-                })}
+            {filteredSections.length > 0 ? (
+              <div className="space-y-5">
+                {filteredSections.map((section) => (
+                  <section key={section.key} className="space-y-3">
+                    {withSectionHeadings && (
+                      <ExamSectionHeading
+                        title={
+                          pickLang(language, section.nameBn, section.nameEn) ||
+                          t('exam.sectionOther')
+                        }
+                        count={section.items.length}
+                      />
+                    )}
+
+                    {section.items.map(({ question, index, displayNo }) => (
+                      <AnalysisQuestionCard
+                        key={question.id}
+                        index={index}
+                        displayNo={displayNo}
+                        question={question}
+                        userAnswerId={getSelectedAnswerId(question.id)}
+                        status={statusFor(question.id)}
+                        showCorrectAnswers={showCorrectAnswers}
+                        initialBookmarked={bookmarkedIds.has(question.id)}
+                        onReport={handleReport}
+                        onBookmark={handleBookmark}
+                      />
+                    ))}
+                  </section>
+                ))}
               </div>
             ) : (
               <div className="rounded-[20px] bg-card-bg px-5 py-10 text-center">

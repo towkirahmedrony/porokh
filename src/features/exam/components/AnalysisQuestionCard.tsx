@@ -18,7 +18,10 @@ import { resolveDisplayText } from '@/shared/utils/localizedText';
 
 export interface AnalysisQuestionCardProps {
   question: Question;
+  /** Position in the result snapshot; drives lazy body rendering. */
   index: number;
+  /** 1-based number shown to the student, continuous across sections. */
+  displayNo?: number;
   userAnswerId?: string;
   status?: 'correct' | 'wrong' | 'skipped' | 'question_not_found' | string | null;
   showCorrectAnswers?: boolean;
@@ -42,6 +45,7 @@ const AnalysisQuestionCard: React.FC<AnalysisQuestionCardProps> = memo(
   ({
     question,
     index,
+    displayNo,
     userAnswerId,
     status,
     showCorrectAnswers = true,
@@ -176,7 +180,7 @@ const AnalysisQuestionCard: React.FC<AnalysisQuestionCardProps> = memo(
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 text-[12px] font-bold leading-5 text-text-secondary">
               {t('analysis.questionNumber', {
-                index: localizeDigits(index + 1, language),
+                index: localizeDigits(displayNo ?? index + 1, language),
               })}
             </span>
             <span

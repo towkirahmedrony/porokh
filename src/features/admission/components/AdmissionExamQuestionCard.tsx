@@ -5,11 +5,11 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import { pickLang } from '@/shared/i18n/localize';
 import type { Question } from '@/features/exam/types/exam';
-import { admissionQuestionAnchorId } from '../lib/admissionExamSections';
+import { examQuestionAnchorId } from '@/features/exam/utils/examSections';
 
 interface AdmissionExamQuestionCardProps {
   question: Question;
-  /** 1-based position in the server-frozen attempt order. */
+  /** 1-based number shown to the student, continuous across sections. */
   number: number;
   selectedOptionId?: string | null;
   onOptionSelect: (questionId: string, optionId: string) => void;
@@ -51,7 +51,7 @@ const AdmissionExamQuestionCard: React.FC<AdmissionExamQuestionCardProps> = memo
 
     return (
       <article
-        id={admissionQuestionAnchorId(question.id)}
+        id={examQuestionAnchorId(question.id)}
         aria-label={questionLabel}
         className="scroll-mt-[7.5rem] rounded-xl border border-card-border bg-card-bg"
       >

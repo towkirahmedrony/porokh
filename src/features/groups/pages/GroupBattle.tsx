@@ -262,7 +262,7 @@ const GroupBattle: React.FC = () => {
             <LiveQuestionCard
               key={question.id}
               question={question}
-              index={index}
+              number={index + 1}
               selectedOptionId={answers[question.id]}
               onSelectOption={handleOptionSelect}
               onReport={() => undefined}

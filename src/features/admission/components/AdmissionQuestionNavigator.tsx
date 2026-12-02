@@ -3,10 +3,10 @@ import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import { pickLang } from '@/shared/i18n/localize';
-import type { AdmissionQuestionSection } from '../lib/admissionExamSections';
+import type { ExamSection } from '@/features/exam/utils/examSections';
 
 interface AdmissionQuestionNavigatorProps {
-  sections: AdmissionQuestionSection[];
+  sections: ExamSection[];
   /** Attempt-order index of the question currently in view. */
   activeIndex: number;
   answers: Record<string, string>;
@@ -16,6 +16,7 @@ interface AdmissionQuestionNavigatorProps {
 /**
  * Compact, collapsible jump list. It stays a navigation aid, not a competing
  * panel: one summary row by default, grouped question numbers when expanded.
+ * The numbers match the question cards, so a section label is enough context.
  */
 export const AdmissionQuestionNavigator: React.FC<
   AdmissionQuestionNavigatorProps
@@ -23,12 +24,13 @@ export const AdmissionQuestionNavigator: React.FC<
   const { t, language } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
 
-  const total = sections.reduce((count, section) => count + section.entries.length, 0);
+  const total = sections.reduce((count, section) => count + section.items.length, 0);
   const answered = sections.reduce(
     (count, section) =>
-      count + section.entries.filter((entry) => Boolean(answers[entry.question.id])).length,
+      count + section.items.filter((item) => Boolean(answers[item.question.id])).length,
     0
   );
+  const withSectionLabels = sections.length > 1;
 
   return (
     <section
@@ -59,23 +61,21 @@ export const AdmissionQuestionNavigator: React.FC<
 
       {isOpen && (
         <div className="max-h-[19rem] space-y-3 overflow-y-auto border-t border-border-color px-4 py-3">
-          {sections.map((section, sectionIndex) => {
+          {sections.map((section) => {
             const subjectName =
               pickLang(language, section.nameBn, section.nameEn) ||
-              (section.subjectId
-                ? t('admission.subjectFallback', {
-                    number: localizeDigits(sectionIndex + 1, language),
-                  })
-                : t('admission.otherSubject'));
+              t('exam.sectionOther');
 
             return (
               <div key={section.key}>
-                <p className="mb-1.5 font-bengali text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
-                  {subjectName}
-                </p>
+                {withSectionLabels && (
+                  <p className="mb-1.5 font-bengali text-[11px] font-semibold text-text-secondary">
+                    {subjectName}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
-                  {section.entries.map(({ question, index }) => {
+                  {section.items.map(({ question, index, displayNo }) => {
                     const isActive = index === activeIndex;
                     const isAnswered = Boolean(answers[question.id]);
 
@@ -85,7 +85,7 @@ export const AdmissionQuestionNavigator: React.FC<
                         type="button"
                         aria-current={isActive ? 'true' : undefined}
                         aria-label={`${t('admission.questionNumber', {
-                          number: localizeDigits(index + 1, language),
+                          number: localizeDigits(displayNo, language),
                         })}${isAnswered ? ` — ${t('admission.answered')}` : ''}`}
                         onClick={() => {
                           onSelect(index);
@@ -99,7 +99,7 @@ export const AdmissionQuestionNavigator: React.FC<
                               : 'border-border-color bg-surface text-text-secondary hover:bg-surface-elevated'
                         }`}
                       >
-                        {localizeDigits(index + 1, language)}
+                        {localizeDigits(displayNo, language)}
                         {isAnswered && !isActive && (
                           <span
                             aria-hidden="true"

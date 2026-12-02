@@ -22,7 +22,11 @@ import { AdmissionExamSkeleton } from '../components/AdmissionSkeleton';
 import AdmissionExamQuestionCard from '../components/AdmissionExamQuestionCard';
 import { AdmissionQuestionNavigator } from '../components/AdmissionQuestionNavigator';
 import { AdmissionState } from '../components/AdmissionState';
-import { groupQuestionsBySubject } from '../lib/admissionExamSections';
+import ExamSectionHeading from '@/features/exam/components/ExamSectionHeading';
+import {
+  buildExamSections,
+  showExamSectionHeadings,
+} from '@/features/exam/utils/examSections';
 
 type SessionErrorShape = {
   response?: {
@@ -130,7 +134,8 @@ const AdmissionExamPage: React.FC = () => {
 
   const paper = paperQuery.data ?? null;
 
-  const sections = useMemo(() => groupQuestionsBySubject(questions), [questions]);
+  const sections = useMemo(() => buildExamSections(questions), [questions]);
+  const withSectionHeadings = showExamSectionHeadings(sections);
 
   const scrollToQuestion = useCallback(
     (index: number, behavior: ScrollBehavior = 'smooth') => {
@@ -733,34 +738,27 @@ const AdmissionExamPage: React.FC = () => {
         </div>
 
         <div className="mt-5 space-y-6">
-          {sections.map((section, sectionIndex) => {
+          {sections.map((section) => {
             const subjectName =
               pickLang(language, section.nameBn, section.nameEn) ||
-              (section.subjectId
-                ? t('admission.subjectFallback', {
-                    number: localizeDigits(sectionIndex + 1, language),
-                  })
-                : t('admission.otherSubject'));
+              t('exam.sectionOther');
             const headingId = `admission-subject-${section.key}`;
 
             return (
-              <section key={section.key} aria-labelledby={headingId}>
-                <div className="mb-2.5 flex items-baseline justify-between gap-3 border-b border-border-color pb-2">
-                  <h2
+              <section
+                key={section.key}
+                aria-labelledby={withSectionHeadings ? headingId : undefined}
+              >
+                {withSectionHeadings && (
+                  <ExamSectionHeading
                     id={headingId}
-                    className="min-w-0 truncate font-bengali text-[15px] font-bold text-text-primary"
-                  >
-                    {subjectName}
-                  </h2>
-                  <span className="shrink-0 font-bengali text-[11px] font-medium text-text-secondary">
-                    {t('admission.questions', {
-                      count: localizeDigits(section.entries.length, language),
-                    })}
-                  </span>
-                </div>
+                    title={subjectName}
+                    count={section.items.length}
+                  />
+                )}
 
                 <div className="space-y-3">
-                  {section.entries.map(({ question, index }) => (
+                  {section.items.map(({ question, index, displayNo }) => (
                     <div
                       key={question.id}
                       data-admission-question-index={index}
@@ -768,7 +766,7 @@ const AdmissionExamPage: React.FC = () => {
                     >
                       <AdmissionExamQuestionCard
                         question={question}
-                        number={index + 1}
+                        number={displayNo}
                         selectedOptionId={answers[question.id]}
                         onOptionSelect={handleSelectOption}
                         imageAlt={t('admission.questionImageAlt')}

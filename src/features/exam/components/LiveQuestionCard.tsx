@@ -7,7 +7,8 @@ import { pickLang } from '@/shared/i18n/localize';
 
 interface LiveQuestionCardProps {
   question: Question | ExamQuestion;
-  index: number;
+  /** Number shown on the card, in the exam's display order. */
+  number: number;
   selectedOptionId?: string;
   onSelectOption: (questionId: string, optionId: string) => void;
   onReport: (questionId: string) => void;
@@ -17,7 +18,7 @@ interface LiveQuestionCardProps {
 
 const LiveQuestionCard: React.FC<LiveQuestionCardProps> = memo(({
   question,
-  index,
+  number,
   selectedOptionId,
   onSelectOption,
   onReport,
@@ -79,7 +80,7 @@ const LiveQuestionCard: React.FC<LiveQuestionCardProps> = memo(({
         {/* 2. Question Area */}
         <div className="flex gap-4 mb-6 md:mb-8 pr-8">
           <span className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-full text-sm font-bold font-mono shadow-sm bg-badge-bg text-badge-text border border-border-color">
-            {index + 1}
+            {number}
           </span>
           <div className="space-y-4 w-full pt-1">
             <div className="text-[17px] md:text-[18px] font-medium font-['Noto_Sans_Bengali'] leading-relaxed text-text-primary">
