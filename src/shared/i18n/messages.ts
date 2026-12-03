@@ -394,8 +394,8 @@ const bn = {
   'progress.loadingLabel': 'অগ্রগতি লোড হচ্ছে',
   'progress.errorTitle': 'অগ্রগতি আনা যায়নি',
   'progress.errorMessage':
-    'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন। আপনার ডেটা নিরাপদ আছে।',
-  'progress.retry': 'আবার চেষ্টা করুন',
+    'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করো। তোমার ডেটা নিরাপদ আছে।',
+  'progress.retry': 'আবার চেষ্টা করো',
   'progress.studentFallback': 'শিক্ষার্থী',
   'progress.levelChip': 'লেভেল {level}',
   'progress.xp': 'এক্সপি',
@@ -407,7 +407,7 @@ const bn = {
   'progress.streakDays': '{count} দিন',
   'progress.bestStreak': 'সর্বোচ্চ {count} দিন',
   'progress.calendarTitle': 'অ্যাক্টিভিটি',
-  'progress.calendarSubtitle': 'যেদিন পরীক্ষা বা প্র্যাকটিস করেছেন',
+  'progress.calendarSubtitle': 'যেদিন পরীক্ষা বা প্র্যাকটিস করেছো',
   'progress.calendarPrev': 'আগের মাস',
   'progress.calendarNext': 'পরের মাস',
   'progress.calendarDay': '{date}: {count}টি পরীক্ষা',
@@ -431,7 +431,7 @@ const bn = {
   'progress.weakMeta': '{wrong} ভুল · {skipped} উত্তর নেই',
   'progress.weakSkippedOnly': '{count}টি উত্তর দেওয়া হয়নি',
   'progress.weakPractice': 'প্র্যাকটিস',
-  'progress.weakPracticeAria': '{topic} টপিক প্র্যাকটিস করুন',
+  'progress.weakPracticeAria': '{topic} টপিক প্র্যাকটিস করো',
   'progress.mistakesTitle': 'ভুল ও উত্তরহীন প্রশ্ন',
   'progress.mistakesSubtitle': 'যেগুলো ভুল হয়েছে বা উত্তর দেওয়া হয়নি',
   'progress.mistakesAvailable': '{count}টি প্রশ্ন প্রস্তুত',
@@ -443,7 +443,7 @@ const bn = {
   'progress.zeroTitle': 'এখনো কোনো পরীক্ষা দেওয়া হয়নি',
   'progress.zeroBody':
     'একটি মডেল টেস্ট দিলে এখানে নির্ভুলতা, দুর্বল টপিক আর অগ্রগতি দেখা যাবে।',
-  'progress.zeroCta': 'মডেল টেস্ট দেখুন',
+  'progress.zeroCta': 'মডেল টেস্ট দেখো',
 
   // --------------------------------- History ---------------------------------
   'history.title': 'ইতিহাস',
