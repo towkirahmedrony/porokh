@@ -64,7 +64,7 @@ const EditProfile: React.FC = () => {
   }, [isDirty]);
 
   const handleBack = () => {
-    if (!isDirty || window.confirm(language === 'bn' ? 'আপনার সংরক্ষণ না করা পরিবর্তন আছে। পেজ থেকে বের হবেন?' : 'You have unsaved changes. Leave this page?')) {
+    if (!isDirty || window.confirm(language === 'bn' ? 'তোমার সংরক্ষণ না করা পরিবর্তন আছে। পেজ থেকে বের হবে?' : 'You have unsaved changes. Leave this page?')) {
       navigate(-1);
     }
   };
