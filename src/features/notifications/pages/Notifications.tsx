@@ -12,16 +12,13 @@ import NoticeList from '@/features/notices/components/NoticeList';
 import { useNotices } from '@/features/notices/hooks/useNotices';
 import PullToRefresh from '../../groups/components/PullToRefresh';
 import { useInbox } from '../inbox/InboxProvider';
-
-/** Postgres timestamps arrive with an offset, not always with `Z`. */
-const parseTimestamp = (iso: string): Date => {
-  const direct = new Date(iso);
-  if (!Number.isNaN(direct.getTime())) return direct;
-  return new Date(`${iso}Z`);
-};
+import { parseBackendTimestamp } from '@/shared/lib/backendTimestamp';
 
 const isSameLocalDay = (iso: string, reference: Date): boolean => {
-  const date = parseTimestamp(iso);
+  // An unreadable timestamp is filed under "earlier" instead of landing in
+  // today's section by accident.
+  const date = parseBackendTimestamp(iso);
+  if (!date) return false;
   return (
     date.getFullYear() === reference.getFullYear() &&
     date.getMonth() === reference.getMonth() &&

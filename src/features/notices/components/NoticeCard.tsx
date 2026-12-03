@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { ChevronRight, Paperclip } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
-import { localizeDigits } from '@/shared/i18n/messages';
+import { formatShortTimestamp } from '@/shared/lib/backendTimestamp';
 import { NoticeItem, noticeBody, noticeTitle } from '../types/noticeTypes';
 import NoticePriorityBadge from './NoticePriorityBadge';
 
@@ -10,19 +10,13 @@ interface NoticeCardProps {
   onOpen: (notice: NoticeItem) => void;
 }
 
-const formatNoticeDate = (iso: string | null, language: 'bn' | 'en') => {
-  if (!iso) return '';
-  const date = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
-  if (Number.isNaN(date.getTime())) return '';
-
-  return localizeDigits(
-    date.toLocaleDateString(language === 'bn' ? 'bn-BD' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-    }),
-    language
-  );
-};
+/**
+ * Shows when the notice went live, with its time of day. A notice that was
+ * created but not explicitly scheduled has no `published_at`, so its creation
+ * time is the only timestamp available.
+ */
+const formatNoticeDate = (notice: NoticeItem, language: 'bn' | 'en') =>
+  formatShortTimestamp(notice.published_at ?? notice.created_at, language);
 
 const NoticeCard: React.FC<NoticeCardProps> = ({ notice, onOpen }) => {
   const { language, t } = useLanguage();
@@ -49,7 +43,7 @@ const NoticeCard: React.FC<NoticeCardProps> = ({ notice, onOpen }) => {
             )}
             <NoticePriorityBadge priority={notice.priority} />
             <span className="text-[10px] font-medium text-text-secondary">
-              {formatNoticeDate(notice.published_at, language)}
+              {formatNoticeDate(notice, language)}
             </span>
           </div>
 

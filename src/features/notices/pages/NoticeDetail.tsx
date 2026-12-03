@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
-import { localizeDigits } from '@/shared/i18n/messages';
+import { formatTimestamp } from '@/shared/lib/backendTimestamp';
 import {
   useDismissNotice,
   useMarkNoticeRead,
@@ -18,22 +18,16 @@ import {
 import { noticeBody, noticeTitle } from '../types/noticeTypes';
 import NoticePriorityBadge from '../components/NoticePriorityBadge';
 
-const formatDateTime = (iso: string | null, language: 'bn' | 'en') => {
-  if (!iso) return '';
-  const date = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
-  if (Number.isNaN(date.getTime())) return '';
-
-  return localizeDigits(
-    date.toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    }),
-    language
-  );
+const TIMESTAMP_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
 };
+
+const formatDateTime = (iso: string | null, language: 'bn' | 'en') =>
+  formatTimestamp(iso, language, TIMESTAMP_OPTIONS);
 
 const isExternalLink = (link: string) => link.startsWith('https://');
 
@@ -124,7 +118,7 @@ const NoticeDetail: React.FC = () => {
           <NoticePriorityBadge priority={notice.priority} />
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-secondary">
             <CalendarDays size={12} aria-hidden="true" />
-            {formatDateTime(notice.published_at, language)}
+            {formatDateTime(notice.published_at ?? notice.created_at, language)}
           </span>
         </div>
 

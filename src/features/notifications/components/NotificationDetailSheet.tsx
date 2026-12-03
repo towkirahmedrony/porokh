@@ -1,7 +1,8 @@
 import React, { memo } from 'react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
-import { LOCALE_BY_LANGUAGE, type AppLanguage } from '@/shared/i18n/messages';
+import type { AppLanguage } from '@/shared/i18n/messages';
+import { formatTimestamp } from '@/shared/lib/backendTimestamp';
 import { Bell, Clock, ExternalLink, X } from 'lucide-react';
 import { DBNotificationItem } from '../types/notificationTypes';
 import { DEFAULT_PUSH_TARGET, resolvePushTarget } from '../native/pushRouting';
@@ -12,17 +13,16 @@ interface NotificationDetailSheetProps {
   onOpen: (target: string) => void;
 }
 
-const formatTimestamp = (isoString: string, language: AppLanguage): string => {
-  if (!isoString) return '';
-  const date = new Date(isoString.endsWith('Z') ? isoString : `${isoString}Z`);
-  return date.toLocaleString(LOCALE_BY_LANGUAGE[language], {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+const TIMESTAMP_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
 };
+
+const formatCreatedAt = (isoString: string, language: AppLanguage): string =>
+  formatTimestamp(isoString, language, TIMESTAMP_OPTIONS);
 
 /**
  * Full notification view.
@@ -100,7 +100,7 @@ const NotificationDetailSheet: React.FC<NotificationDetailSheetProps> = ({
         <div className="mt-3 flex items-center gap-1 text-text-secondary opacity-80">
           <Clock size={12} />
           <span className="text-[11px]">
-            {formatTimestamp(item.created_at, language)}
+            {formatCreatedAt(item.created_at, language)}
           </span>
         </div>
 

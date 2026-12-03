@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
-import { LOCALE_BY_LANGUAGE, type AppLanguage } from '@/shared/i18n/messages';
+import { formatShortTimestamp } from '@/shared/lib/backendTimestamp';
 import {
   Bell,
   Megaphone,
@@ -25,16 +25,7 @@ interface NotificationItemProps {
 }
 
 // Extracted outside the component to prevent function recreation on every render
-const formatTime = (isoString: string, language: AppLanguage) => {
-  if (!isoString) return '';
-  const utcDateStr = isoString.endsWith('Z') ? isoString : `${isoString}Z`;
-  const date = new Date(utcDateStr);
-  
-  const locale = LOCALE_BY_LANGUAGE[language];
-
-  return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) + ', ' +
-         date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-};
+const formatTime = formatShortTimestamp;
 
 const ICON_BY_TYPE: Record<string, LucideIcon> = {
   exam: GraduationCap,
