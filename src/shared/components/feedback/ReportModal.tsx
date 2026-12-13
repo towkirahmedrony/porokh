@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useEffect, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, AlertTriangle, MessageSquare, CheckCircle, Bug, FileQuestion, LifeBuoy } from 'lucide-react';
+import { X, AlertTriangle, MessageSquare, CheckCircle, Bug, FileQuestion, LifeBuoy, ImagePlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
+import { validateAttachmentFile } from '@/features/support/utils/supportTickets';
 import { useBackInterceptor } from '@/app/navigation/useBackInterceptor';
 import type { AppMessageKey } from '@/shared/i18n/messages';
 import QuestionText from '@/shared/components/content/QuestionText';
@@ -41,6 +42,20 @@ export interface QuestionMetaData {
   imageUrl?: string | null;
 }
 
+export interface ReportScreenshot {
+  data_url: string;
+  mime_type: string;
+  file_name: string;
+}
+
+const readFileAsDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Could not read the image'));
+    reader.readAsDataURL(file);
+  });
+
 export interface ReportPayload {
   type: 'question' | 'bug_report';
   report_reason: string;
@@ -49,6 +64,7 @@ export interface ReportPayload {
   created_at: string;
   target_question_id?: string;
   target_exam_id?: string | null;
+  screenshot?: ReportScreenshot;
 }
 
 interface ReportModalProps {
@@ -70,6 +86,7 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
   const navigate = useNavigate();
   const [issueCategory, setIssueCategory] = useState<string>('');
   const [descriptionText, setDescriptionText] = useState<string>('');
+  const [screenshot, setScreenshot] = useState<ReportScreenshot | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -87,6 +104,7 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
     if (!isOpen) {
       setIssueCategory('');
       setDescriptionText('');
+      setScreenshot(null);
       setIsSubmitting(false);
     }
   }, [isOpen]);
@@ -96,6 +114,29 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
       onClose();
     }
   }, [isSubmitting, onClose]);
+
+  const handleScreenshotFile = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const validation = validateAttachmentFile(file, 0);
+    if (validation) {
+      toast.error(t(validation));
+      return;
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setScreenshot({
+        file_name: file.name.slice(0, 120),
+        mime_type: file.type,
+        data_url: dataUrl,
+      });
+    } catch {
+      toast.error(t('support.errFileRead'));
+    }
+  }, [t]);
 
   const handleSubmit = useCallback(async () => {
     if (!issueCategory) {
@@ -116,7 +157,8 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
         created_at: new Date().toISOString(),
         ...(type === 'question_issue' && questionData ? {
           target_question_id: questionData.questionId,
-        } : {})
+        } : {}),
+        ...(type === 'question_issue' && screenshot ? { screenshot } : {})
       };
 
       await onSubmit(reportPayload);
@@ -126,7 +168,7 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
       toast.error(t('report.submitError'));
       setIsSubmitting(false);
     }
-  }, [issueCategory, descriptionText, type, questionData, onSubmit, handleClose, t]);
+  }, [issueCategory, descriptionText, screenshot, type, questionData, onSubmit, handleClose, t]);
 
   // Android Back closes the report form; the submit guard is preserved.
   useBackInterceptor(handleClose, isOpen);
@@ -167,7 +209,7 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <div className="max-h-[70vh] overflow-y-auto p-5 space-y-4">
           
           {/* Context Info */}
           {isQuestion && (
@@ -234,8 +276,7 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
             </select>
           </div>
 
-          {/* Full support ticket: the only flow that accepts screenshots and
-              keeps a trackable conversation with the team. */}
+          {/* Full support ticket: keeps a trackable conversation with the team. */}
           <button
             type="button"
             onClick={() => {
@@ -277,6 +318,53 @@ const ReportModal: React.FC<ReportModalProps> = memo(({
               className="w-full text-sm rounded-lg px-3 py-3 outline-none transition-all resize-none bg-input-bg border border-input-border text-text-primary focus:ring-2 focus:ring-focus-ring disabled:opacity-60"
             />
           </div>
+
+          {/* Optional screenshot, question reports only. */}
+          {isQuestion && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium flex items-center gap-2 text-text-secondary">
+                <ImagePlus size={14} aria-hidden="true" />
+                {t('report.screenshotLabel')}
+              </p>
+              <p className="text-xs leading-relaxed text-text-secondary">
+                {t('report.screenshotHint')}
+              </p>
+              {screenshot ? (
+                <div className="relative h-24 w-24 overflow-hidden rounded-xl border border-border-color">
+                  <img
+                    src={screenshot.data_url}
+                    alt={t('report.screenshotAlt')}
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setScreenshot(null)}
+                    disabled={isSubmitting}
+                    aria-label={t('report.removeScreenshot')}
+                    className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white disabled:opacity-50"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ) : (
+                <label
+                  htmlFor="report-screenshot"
+                  className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border-color bg-surface text-text-secondary"
+                >
+                  <ImagePlus size={22} aria-hidden="true" />
+                  <span className="text-[10px] font-semibold">{t('report.addScreenshot')}</span>
+                </label>
+              )}
+              <input
+                id="report-screenshot"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => void handleScreenshotFile(event)}
+                disabled={isSubmitting}
+                className="sr-only"
+              />
+            </div>
+          )}
         </div>
 
         {/* Footer */}

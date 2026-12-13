@@ -1793,6 +1793,11 @@ const bn = {
   'report.detailsLabel': 'বিস্তারিত মতামত (ঐচ্ছিক)',
   'report.detailsPlaceholder': 'আপনার সমস্যাটি বিস্তারিত লিখুন...',
   'report.submitting': 'সাবমিট হচ্ছে...',
+  'report.screenshotLabel': 'স্ক্রিনশট যোগ করুন (ঐচ্ছিক)',
+  'report.screenshotHint': 'প্রশ্নের সমস্যা বোঝাতে একটি স্ক্রিনশট যোগ করতে পারেন। সর্বোচ্চ ২ MB, JPEG/PNG/WebP।',
+  'report.addScreenshot': 'স্ক্রিনশট যোগ করুন',
+  'report.removeScreenshot': 'স্ক্রিনশট সরান',
+  'report.screenshotAlt': 'রিপোর্টের স্ক্রিনশট',
   // Theme switcher tooltips
   'theme.lightMode': 'লাইট মোড',
   'theme.darkMode': 'ডার্ক মোড',
@@ -3852,6 +3857,11 @@ const en: Record<AppMessageKey, string> = {
   'report.detailsLabel': 'Detailed feedback (optional)',
   'report.detailsPlaceholder': 'Describe the problem in detail...',
   'report.submitting': 'Submitting...',
+  'report.screenshotLabel': 'Add a screenshot (optional)',
+  'report.screenshotHint': 'Attach one screenshot to show the problem. Max 2 MB, JPEG, PNG or WebP.',
+  'report.addScreenshot': 'Add screenshot',
+  'report.removeScreenshot': 'Remove screenshot',
+  'report.screenshotAlt': 'Report screenshot',
   // Theme switcher tooltips
   'theme.lightMode': 'Light mode',
   'theme.darkMode': 'Dark mode',
