@@ -1,6 +1,10 @@
-import { normalizeUsername } from '@/features/auth/utils/username';
+import {
+  isValidUsername,
+  normalizeUsername,
+} from '@/features/auth/utils/username';
 import {
   buildAcademicProfileRpcParams,
+  isKnownHscGroup,
   normalizeAdmissionTargets,
   type AdmissionTarget,
 } from '@/features/profile/utils/academicProfile';
@@ -47,6 +51,83 @@ export const EMPTY_ONBOARDING_DRAFT: OnboardingDraft = {
 export const normalizeFullName = (value: string): string =>
   value.trim().replace(/\s+/g, ' ');
 
+/** A usable display name: 2–80 chars after normalisation, matching the RPC. */
+const usableName = (value: string | null | undefined): string => {
+  const name = normalizeFullName(value ?? '');
+  return name.length >= 2 && name.length <= 80 ? name : '';
+};
+
+/**
+ * Turns an email local-part into a display name: `towkir.rony_99@…` becomes
+ * "Towkir Rony". Purely numeric tokens are dropped — they read as a suffix,
+ * not a name.
+ */
+export const prettifyEmailName = (email: string | null | undefined): string => {
+  const localPart = (email ?? '').split('@')[0] ?? '';
+  const tokens = localPart
+    .split(/[^a-zA-Z0-9]+/)
+    .filter((token) => token.length > 0 && !/^\d+$/.test(token))
+    .map((token) => token.charAt(0).toUpperCase() + token.slice(1).toLowerCase());
+
+  return usableName(tokens.join(' '));
+};
+
+export type OnboardingNameSources = {
+  /** Name already on the profile row. */
+  profileFullName?: string | null;
+  /** `user_metadata.full_name` from the provider (Google). */
+  metadataFullName?: string | null;
+  /** `user_metadata.name` from the provider (Google). */
+  metadataName?: string | null;
+  email?: string | null;
+};
+
+/**
+ * The name a brand-new account starts with, without asking the user: the
+ * profile row first, then the provider metadata (the name on their Google
+ * account), then a prettified email prefix for password accounts. Empty
+ * string means nothing usable was found and the caller supplies a fallback.
+ */
+export const resolveOnboardingFullName = (
+  sources: OnboardingNameSources
+): string =>
+  usableName(sources.profileFullName) ||
+  usableName(sources.metadataFullName) ||
+  usableName(sources.metadataName) ||
+  prettifyEmailName(sources.email);
+
+const slugifyHandle = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/_+/g, '_');
+
+/** Random 4-digit suffix for an auto-generated username. */
+export const randomUsernameSuffix = (): string =>
+  String(Math.floor(1000 + Math.random() * 9000));
+
+/**
+ * Builds one auto-generated username candidate: a slug of the display name
+ * (or of the email local-part, or "student") plus `_<suffix>`. The result
+ * always satisfies `isValidUsername` (3–20 chars, `[a-z0-9_]`). A Bangla
+ * display name slugs to nothing, so the email usually provides the base.
+ */
+export const buildUsernameCandidate = (
+  fullName: string,
+  email: string | null | undefined,
+  suffix: string
+): string => {
+  const digits = (suffix.match(/\d/g) ?? []).join('').slice(0, 4) || '0001';
+  const emailLocal = (email ?? '').split('@')[0] ?? '';
+  const base =
+    slugifyHandle(fullName) || slugifyHandle(emailLocal) || 'student';
+  const maxBaseLength = Math.max(1, 20 - digits.length - 1);
+  const trimmedBase = base.slice(0, maxBaseLength).replace(/_+$/g, '') || 's';
+
+  return `${trimmedBase}_${digits}`;
+};
+
 export type OnboardingProfileDefaults = {
   fullName: string;
   username: string;
@@ -66,21 +147,45 @@ export const buildOnboardingDraft = (
   saved: OnboardingDraft | null,
   profile: OnboardingProfileDefaults
 ): OnboardingDraft => {
+  // Drafts saved by older builds hold user-typed name/username values that
+  // may fail today's rules, and the new UI has no field to fix them in.
+  // Re-validating here means an unusable saved value falls back to the
+  // derived profile value (or a fresh generated username) instead of
+  // wedging the submit RPC forever.
+  const pickFullName = (): string =>
+    usableName(saved?.fullName) || usableName(profile.fullName);
+  const pickUsername = (fullName: string): string => {
+    const savedUsername = normalizeUsername(saved?.username ?? '');
+    if (isValidUsername(savedUsername)) return savedUsername;
+    const profileUsername = normalizeUsername(profile.username);
+    if (isValidUsername(profileUsername)) return profileUsername;
+    return buildUsernameCandidate(fullName, null, randomUsernameSuffix());
+  };
+
   if (!saved) {
+    const fullName = pickFullName();
     return {
       ...EMPTY_ONBOARDING_DRAFT,
       ...profile,
+      fullName,
+      username: pickUsername(fullName),
       admissionTargets: normalizeAdmissionTargets(profile.admissionTargets),
     };
   }
 
+  const hscGroup = saved.hscGroup || profile.hscGroup;
+  const fullName = pickFullName();
+
   const merged: OnboardingDraft = {
     ...saved,
-    fullName: saved.fullName || profile.fullName,
-    username: saved.username || profile.username,
+    // A draft restored onto step 3 without a group (saved by the old flow)
+    // would dead-end at the finish validation; send it back to step 2.
+    step: saved.step === 3 && !isKnownHscGroup(hscGroup) ? 2 : saved.step,
+    fullName,
+    username: pickUsername(fullName),
     studyGoal: saved.studyGoal || profile.studyGoal,
     hscBatch: saved.hscBatch || profile.hscBatch,
-    hscGroup: saved.hscGroup || profile.hscGroup,
+    hscGroup,
     admissionTargets:
       saved.admissionTargets.length > 0
         ? normalizeAdmissionTargets(saved.admissionTargets)

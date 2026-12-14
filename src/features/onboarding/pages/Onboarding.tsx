@@ -1,27 +1,53 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, Loader2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Briefcase,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Cog,
+  Compass,
+  FlaskConical,
+  Globe2,
+  GraduationCap,
+  Landmark,
+  Loader2,
+  Stethoscope,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { supabase } from '@/shared/lib/supabase';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { isValidUsername, normalizeUsername } from '@/features/auth/utils/username';
+import {
+  isValidUsername,
+  normalizeUsername,
+} from '@/features/auth/utils/username';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits, type AppMessageKey } from '@/shared/i18n/messages';
 import { STUDY_GOALS, goalLabel, isStudyGoal } from '@/shared/lib/academic';
 import { useStage } from '@/features/stage/hooks/useStage';
-import AcademicProfileForm from '@/features/profile/components/AcademicProfileForm';
+import { useHscBatches } from '@/features/profile/hooks/useHscBatches';
 import {
+  ADMISSION_TARGET_OPTIONS,
+  HSC_GROUP_OPTIONS,
+  OTHER_ADMISSION_TARGET_MAX_LENGTH,
+  hasOtherAdmissionTarget,
   normalizeAdmissionTargets,
   validateAcademicProfile,
   type AcademicProfileValues,
+  type AdmissionTarget,
 } from '@/features/profile/utils/academicProfile';
 import { useUsernameAvailability } from '../hooks/useUsernameAvailability';
 import {
   ONBOARDING_STEPS,
   buildCompleteOnboardingParams,
   buildOnboardingDraft,
+  buildUsernameCandidate,
   mapCompleteOnboardingError,
-  normalizeFullName,
+  randomUsernameSuffix,
+  resolveOnboardingFullName,
   type OnboardingDraft,
 } from '../utils/onboarding';
 import {
@@ -30,15 +56,76 @@ import {
   saveOnboardingDraft,
 } from '../utils/onboardingDraft';
 
-const inputClasses =
-  'w-full rounded-2xl border border-input-border bg-input-bg px-4 py-3.5 text-base text-text-primary transition-colors placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-70';
+const GOAL_ICONS: Record<string, LucideIcon> = {
+  hsc: GraduationCap,
+  medical: Stethoscope,
+  engineering: Cog,
+  varsity: Landmark,
+};
 
-const chipClasses = (selected: boolean) =>
-  `rounded-full border px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-    selected
-      ? 'border-primary bg-primary text-primary-foreground'
-      : 'border-border-color bg-surface text-text-primary hover:bg-surface-elevated'
-  }`;
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  science: FlaskConical,
+  humanities: Globe2,
+  business_studies: Briefcase,
+};
+
+/** How many times a taken auto-generated username may be regenerated. */
+const MAX_USERNAME_REGENERATIONS = 5;
+
+type OptionCardProps = {
+  icon: LucideIcon;
+  label: string;
+  selected: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+};
+
+/**
+ * One answer to the current question: icon tile, label, and a trailing
+ * affordance (check when chosen, chevron otherwise). Single-select steps
+ * advance on tap, so the card is the whole interaction.
+ */
+const OptionCard = ({ icon: Icon, label, selected, disabled, onSelect }: OptionCardProps) => (
+  <button
+    type="button"
+    aria-pressed={selected}
+    disabled={disabled}
+    onClick={onSelect}
+    className={`flex min-h-[64px] w-full items-center gap-3.5 rounded-3xl border px-4 py-3 text-left transition-all duration-150 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60 ${
+      selected
+        ? 'border-primary bg-primary/10'
+        : 'border-border-color bg-surface hover:bg-surface-elevated'
+    }`}
+  >
+    <span
+      aria-hidden="true"
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+        selected ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'
+      }`}
+    >
+      <Icon className="h-5 w-5" strokeWidth={2} />
+    </span>
+    <span className="flex-1 text-base font-semibold leading-6 text-text-primary">
+      {label}
+    </span>
+    {selected ? (
+      <span
+        aria-hidden="true"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+      >
+        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+      </span>
+    ) : (
+      <ChevronRight
+        aria-hidden="true"
+        className="h-5 w-5 shrink-0 text-text-secondary"
+      />
+    )}
+  </button>
+);
+
+const metadataString = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
 
 export default function Onboarding() {
   const navigate = useNavigate();
@@ -47,16 +134,39 @@ export default function Onboarding() {
   const { refresh: refreshStage } = useStage();
   const userId = user?.id;
   const completedRef = useRef(false);
+  const {
+    batches,
+    isLoading: batchesLoading,
+    isError: batchesError,
+    refetch: reloadBatches,
+  } = useHscBatches();
 
   const [draft, setDraft] = useState<OnboardingDraft>(() => {
     const saved = userId ? loadOnboardingDraft(userId) : null;
+    const metadata = user?.user_metadata ?? {};
+    // No name step: the display name comes from the profile row, then the
+    // Google account metadata, then the email prefix. The username is
+    // generated once here and persisted in the draft, so reloads keep the
+    // same candidate instead of minting a new one every visit.
+    const resolvedName = resolveOnboardingFullName({
+      profileFullName: user?.full_name,
+      metadataFullName: metadataString(metadata.full_name),
+      metadataName: metadataString(metadata.name),
+      email: user?.email,
+    });
+    // A legacy profile username that fails today's format rules is not
+    // kept: buildOnboardingDraft would regenerate over it anyway, and
+    // treating it as "has username" would block that regeneration.
+    const rawProfileUsername = normalizeUsername(user?.username ?? '');
+    const profileUsername = isValidUsername(rawProfileUsername)
+      ? rawProfileUsername
+      : '';
 
-    // Existing profile values prefill the form so a user who is only missing
-    // the flag does not retype their name or goal (and their own username
-    // counts as available).
     return buildOnboardingDraft(saved, {
-      fullName: user?.full_name ?? '',
-      username: normalizeUsername(user?.username ?? ''),
+      fullName: resolvedName || t('onboarding.studentFallback'),
+      username:
+        profileUsername ||
+        buildUsernameCandidate(resolvedName, user?.email, randomUsernameSuffix()),
       studyGoal: isStudyGoal(user?.study_goal) ? user.study_goal : 'hsc',
       hscBatch: user?.hsc_batch ?? '',
       hscGroup: user?.hsc_group ?? '',
@@ -67,53 +177,42 @@ export default function Onboarding() {
   const [error, setError] = useState<AppMessageKey | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  // A username already on the profile row belongs to the user and is never
+  // regenerated; only a generated candidate is disposable. Captured once:
+  // later profile refreshes must not flip this mid-flow.
+  const hasProfileUsernameRef = useRef(
+    isValidUsername(normalizeUsername(user?.username ?? ''))
+  );
+  const hasProfileUsername = hasProfileUsernameRef.current;
+  const regenerationsRef = useRef(0);
+
   const step = draft.step;
   const username = normalizeUsername(draft.username);
-  const availability = useUsernameAvailability(
-    username,
-    step === 1,
-    user?.username
-  );
+  const availability = useUsernameAvailability(username, true, user?.username);
 
   useEffect(() => {
     if (!userId || completedRef.current) return;
     saveOnboardingDraft(userId, draft);
   }, [draft, userId]);
 
+  // Silent retry: a taken generated candidate is replaced before the user
+  // ever hears about it. Bounded so a broken availability RPC cannot spin.
+  useEffect(() => {
+    if (hasProfileUsername || completedRef.current) return;
+    if (availability.status !== 'taken' || availability.value !== username) return;
+    if (regenerationsRef.current >= MAX_USERNAME_REGENERATIONS) return;
+
+    regenerationsRef.current += 1;
+    setDraft((prev) => ({
+      ...prev,
+      username: buildUsernameCandidate(prev.fullName, user?.email, randomUsernameSuffix()),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availability.status, availability.value, username, hasProfileUsername]);
+
   const updateDraft = (patch: Partial<OnboardingDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
     setError(null);
-  };
-
-  const validateStepOne = (): AppMessageKey | null => {
-    const fullName = normalizeFullName(draft.fullName);
-
-    if (!fullName) return 'onboarding.nameRequired';
-    if (fullName.length < 2 || fullName.length > 80) return 'onboarding.nameInvalid';
-
-    if (!username) return 'onboarding.usernameRequired';
-    if (!isValidUsername(username)) return 'onboarding.usernameInvalid';
-
-    if (availability.value !== username || availability.status === 'checking') {
-      return 'onboarding.usernameWait';
-    }
-    if (availability.status === 'taken') return 'onboarding.usernameTaken';
-    if (availability.status === 'error') return 'onboarding.usernameCheckFailed';
-    if (availability.status !== 'available') return 'onboarding.usernameWait';
-
-    return null;
-  };
-
-  const goToStepTwo = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    const validationError = validateStepOne();
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-
-    updateDraft({ step: 2 });
   };
 
   const complete = async () => {
@@ -125,42 +224,64 @@ export default function Onboarding() {
     setIsSaving(true);
     setError(null);
 
-    const params = buildCompleteOnboardingParams(draft);
+    // The RPC is the last line of defence for the auto-generated username:
+    // if it still reports taken (race with the availability check), mint a
+    // fresh candidate and retry instead of failing the whole signup.
+    let attemptDraft = draft;
 
-    try {
-      const { error: rpcError } = await supabase.rpc('complete_onboarding', params);
+    for (let attempt = 0; attempt <= MAX_USERNAME_REGENERATIONS; attempt += 1) {
+      const params = buildCompleteOnboardingParams(attemptDraft);
 
-      if (rpcError) {
-        const key = mapCompleteOnboardingError(rpcError);
+      try {
+        const { error: rpcError } = await supabase.rpc('complete_onboarding', params);
 
-        if (key === 'onboarding.usernameTaken') {
-          updateDraft({ step: 1 });
+        if (!rpcError) {
+          completedRef.current = true;
+          clearOnboardingDraft(userId);
+          updateUserProfile(userId, {
+            full_name: params.p_full_name,
+            username: params.p_username,
+            study_goal: params.p_study_goal,
+            hsc_batch: params.p_hsc_batch,
+            hsc_group: params.p_hsc_group,
+            admission_targets: params.p_admission_targets,
+            other_admission_target: params.p_other_admission_target,
+            onboarding_completed_at: new Date().toISOString(),
+          });
+          // A student whose exam already ended must meet the goal gate on the very
+          // next screen, not after the next cold start.
+          void refreshStage();
+          navigate('/dashboard/home', { replace: true });
+          return;
         }
 
+        const key = mapCompleteOnboardingError(rpcError);
+
+        if (
+          key === 'onboarding.usernameTaken' &&
+          !hasProfileUsername &&
+          attempt < MAX_USERNAME_REGENERATIONS
+        ) {
+          attemptDraft = {
+            ...attemptDraft,
+            username: buildUsernameCandidate(
+              attemptDraft.fullName,
+              user?.email,
+              randomUsernameSuffix()
+            ),
+          };
+          setDraft(attemptDraft);
+          continue;
+        }
+
+        setIsSaving(false);
         setError(key);
         return;
+      } catch {
+        setIsSaving(false);
+        setError('onboarding.saveFailed');
+        return;
       }
-
-      completedRef.current = true;
-      clearOnboardingDraft(userId);
-      updateUserProfile(userId, {
-        full_name: params.p_full_name,
-        username: params.p_username,
-        study_goal: params.p_study_goal,
-        hsc_batch: params.p_hsc_batch,
-        hsc_group: params.p_hsc_group,
-        admission_targets: params.p_admission_targets,
-        other_admission_target: params.p_other_admission_target,
-        onboarding_completed_at: new Date().toISOString(),
-      });
-      // A student whose exam already ended must meet the goal gate on the very
-      // next screen, not after the next cold start.
-      void refreshStage();
-      navigate('/dashboard/home', { replace: true });
-    } catch {
-      setError('onboarding.saveFailed');
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -186,16 +307,19 @@ export default function Onboarding() {
     setError(null);
   };
 
-  const goToStepThree = () => {
-    updateDraft({ step: 3 });
+  const toggleTarget = (target: AdmissionTarget) => {
+    const selected = draft.admissionTargets.includes(target);
+    updateAcademic({
+      admissionTargets: selected
+        ? draft.admissionTargets.filter((value) => value !== target)
+        : [...draft.admissionTargets, target],
+    });
   };
 
-  const validateStepThree = (): AppMessageKey | null =>
-    validateAcademicProfile(academicValues);
+  const finishOnboarding = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  const finishOnboarding = () => {
-    const validationError = validateStepThree();
-
+    const validationError = validateAcademicProfile(academicValues);
     if (validationError) {
       setError(validationError);
       return;
@@ -209,44 +333,16 @@ export default function Onboarding() {
     total: localizeDigits(ONBOARDING_STEPS.length, language),
   });
 
-  const usernameStatus = (() => {
-    if (!username) return null;
-
-    if (availability.status === 'checking') {
-      return (
-        <span className="flex items-center gap-1.5 text-text-secondary">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          {t('onboarding.usernameChecking')}
-        </span>
-      );
-    }
-    if (availability.status === 'available') {
-      return (
-        <span className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
-          <Check className="h-4 w-4" aria-hidden="true" />
-          {t('onboarding.usernameAvailable')}
-        </span>
-      );
-    }
-    if (availability.status === 'taken') {
-      return (
-        <span className="flex items-center gap-1.5 font-semibold text-accent">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          {t('onboarding.usernameTakenStatus')}
-        </span>
-      );
-    }
-    if (availability.status === 'error') {
-      return (
-        <span className="flex items-center gap-1.5 font-semibold text-accent">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          {t('onboarding.usernameCheckFailed')}
-        </span>
-      );
-    }
-
-    return null;
-  })();
+  const errorAlert = error && (
+    <div
+      role="alert"
+      aria-live="polite"
+      className="mt-6 flex items-start gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-sm text-accent"
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <p className="font-medium leading-5">{t(error)}</p>
+    </div>
+  );
 
   // Safety net: a completed user never sees the form even when /onboarding is
   // opened directly (deep link, back button, restored Capacitor URL).
@@ -293,210 +389,178 @@ export default function Onboarding() {
         </header>
 
         {step === 1 ? (
-          <main className="flex-1 px-4 pb-10 pt-2">
+          <main key="step-1" className="flex-1 px-4 pb-10 pt-2">
             <h1 className="text-2xl font-bold tracking-tight">
-              {t('onboarding.step1Title')}
+              {t('onboarding.askGoal')}
             </h1>
             <p className="mt-1.5 text-[15px] leading-6 text-text-secondary">
-              {t('onboarding.step1Subtitle')}
+              {t('onboarding.goalOptionalHint')}
             </p>
 
-            <form onSubmit={goToStepTwo} className="mt-6 space-y-4" noValidate>
-              <div className="space-y-2">
-                <label
-                  htmlFor="onboarding-full-name"
-                  className="block text-sm font-semibold"
-                >
-                  {t('onboarding.fullNameLabel')}
-                </label>
-                <input
-                  id="onboarding-full-name"
-                  type="text"
-                  required
-                  autoComplete="name"
-                  maxLength={80}
+            <div className="mt-7 space-y-3">
+              {STUDY_GOALS.map((goal) => (
+                <OptionCard
+                  key={goal}
+                  icon={GOAL_ICONS[goal] ?? GraduationCap}
+                  label={goalLabel(goal, language)}
+                  selected={draft.studyGoal === goal}
                   disabled={isSaving}
-                  className={inputClasses}
-                  placeholder={t('onboarding.fullNamePlaceholder')}
-                  value={draft.fullName}
-                  onChange={(event) => updateDraft({ fullName: event.target.value })}
+                  onSelect={() => updateDraft({ studyGoal: goal, step: 2 })}
                 />
-              </div>
-
-              <div className="space-y-2">
-                <label
-                  htmlFor="onboarding-username"
-                  className="block text-sm font-semibold"
-                >
-                  {t('onboarding.usernameLabel')}
-                </label>
-                <input
-                  id="onboarding-username"
-                  type="text"
-                  required
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  inputMode="text"
-                  minLength={3}
-                  maxLength={20}
-                  pattern="[a-z0-9_]{3,20}"
-                  disabled={isSaving}
-                  className={`${inputClasses} lowercase`}
-                  placeholder={t('onboarding.usernamePlaceholder')}
-                  value={draft.username}
-                  onChange={(event) =>
-                    updateDraft({ username: event.target.value.toLowerCase() })
-                  }
-                  aria-describedby="onboarding-username-help onboarding-username-status"
-                />
-                <p
-                  id="onboarding-username-help"
-                  className="text-xs leading-5 text-text-secondary"
-                >
-                  {t('onboarding.usernameHint')}
-                </p>
-                <p
-                  id="onboarding-username-status"
-                  role="status"
-                  aria-live="polite"
-                  className="min-h-5 text-sm"
-                >
-                  {usernameStatus}
-                </p>
-              </div>
-
-              {error && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className="flex items-start gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-sm text-accent"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <p className="font-medium leading-5">{t(error)}</p>
-                </div>
-              )}
-
-              <button
-                type="submit"
+              ))}
+              <OptionCard
+                icon={Compass}
+                label={t('onboarding.goalNotDecided')}
+                selected={draft.studyGoal === ''}
                 disabled={isSaving}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-lg font-bold text-primary-foreground transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {t('onboarding.next')}
-              </button>
-            </form>
+                onSelect={() => updateDraft({ studyGoal: '', step: 2 })}
+              />
+            </div>
           </main>
         ) : step === 2 ? (
-          <main className="flex-1 px-4 pb-10 pt-2">
+          <main key="step-2" className="flex-1 px-4 pb-10 pt-2">
             <h1 className="text-2xl font-bold tracking-tight">
-              {t('onboarding.step2Title')}
+              {t('onboarding.askGroup')}
             </h1>
-            <p className="mt-1.5 text-[15px] leading-6 text-text-secondary">
-              {t('onboarding.step2Subtitle')}
-            </p>
 
-            <div className="mt-7 space-y-7">
-              {/* The batch is chosen on the last step, from the admin-owned
-                  list. The class chip is gone: it never described a batch. */}
-              <section>
-                <h2 className="mb-3 text-sm font-semibold text-text-secondary">
-                  {t('onboarding.goalLabel')}
-                </h2>
-                <p className="mb-3 text-xs leading-5 text-text-secondary">
-                  {t('onboarding.goalOptionalHint')}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {STUDY_GOALS.map((goal) => (
-                    <button
-                      key={goal}
-                      type="button"
-                      aria-pressed={draft.studyGoal === goal}
-                      onClick={() => updateDraft({ studyGoal: goal })}
-                      disabled={isSaving}
-                      className={chipClasses(draft.studyGoal === goal)}
-                    >
-                      {goalLabel(goal, language)}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    aria-pressed={draft.studyGoal === ''}
-                    onClick={() => updateDraft({ studyGoal: '' })}
-                    disabled={isSaving}
-                    className={chipClasses(draft.studyGoal === '')}
-                  >
-                    {t('onboarding.goalNotDecided')}
-                  </button>
-                </div>
-              </section>
+            <div className="mt-7 space-y-3">
+              {HSC_GROUP_OPTIONS.map((option) => (
+                <OptionCard
+                  key={option.value}
+                  icon={GROUP_ICONS[option.value] ?? GraduationCap}
+                  label={t(option.labelKey)}
+                  selected={draft.hscGroup === option.value}
+                  disabled={isSaving}
+                  onSelect={() => updateDraft({ hscGroup: option.value, step: 3 })}
+                />
+              ))}
             </div>
 
-            {error && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="mt-6 flex items-start gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-sm text-accent"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <p className="font-medium leading-5">{t(error)}</p>
-              </div>
-            )}
-
-            <div className="mt-8 space-y-3">
-              <button
-                type="button"
-                onClick={goToStepThree}
-                disabled={isSaving}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-lg font-bold text-primary-foreground transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {t('onboarding.next')}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => updateDraft({ studyGoal: '', step: 3 })}
-                disabled={isSaving}
-                className="w-full rounded-full px-4 py-3 text-base font-semibold text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {t('onboarding.skip')}
-              </button>
-            </div>
+            {errorAlert}
           </main>
         ) : (
-          <main className="flex-1 px-4 pb-10 pt-2">
+          <main key="step-3" className="flex-1 px-4 pb-10 pt-2">
             <h1 className="text-2xl font-bold tracking-tight">
-              {t('onboarding.step3Title')}
+              {t('onboarding.askBatch')}
             </h1>
             <p className="mt-1.5 text-[15px] leading-6 text-text-secondary">
-              {t('onboarding.step3Subtitle')}
+              {t('academic.hscBatchHint')}
             </p>
 
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                finishOnboarding();
-              }}
-              className="mt-6"
-              noValidate
-            >
-              <AcademicProfileForm
-                idPrefix="onboarding-academic"
-                values={academicValues}
-                onChange={updateAcademic}
-                disabled={isSaving}
-              />
-
-              {error && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className="mt-6 flex items-start gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-sm text-accent"
+            <form onSubmit={finishOnboarding} className="mt-7" noValidate>
+              {batchesLoading ? (
+                <p className="flex items-center gap-2 text-sm text-text-secondary">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  {t('academic.hscBatchLoading')}
+                </p>
+              ) : batchesError ? (
+                <button
+                  type="button"
+                  onClick={reloadBatches}
+                  className="text-sm font-semibold text-primary underline underline-offset-2"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <p className="font-medium leading-5">{t(error)}</p>
+                  {t('academic.hscBatchLoadError')}
+                </button>
+              ) : batches.length === 0 ? (
+                <p className="text-sm leading-6 text-text-secondary">
+                  {t('onboarding.noBatches')}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {batches.map((batch) => {
+                    const selected = draft.hscBatch === batch;
+                    return (
+                      <button
+                        key={batch}
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={isSaving}
+                        onClick={() => updateAcademic({ hscBatch: batch })}
+                        className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-base font-semibold transition-all active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60 ${
+                          selected
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border-color bg-surface text-text-primary hover:bg-surface-elevated'
+                        }`}
+                      >
+                        <CalendarDays
+                          aria-hidden="true"
+                          className={`h-4 w-4 shrink-0 ${selected ? 'text-primary' : 'text-text-secondary'}`}
+                        />
+                        {localizeDigits(batch, language)}
+                        {selected && (
+                          <Check aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={3} />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
+
+              <section className="mt-8">
+                <h2 className="text-base font-bold text-text-primary">
+                  {t('academic.admissionTargetsLabel')}
+                </h2>
+                <p className="mt-1 text-xs leading-5 text-text-secondary">
+                  {t('academic.admissionTargetsHint')}
+                </p>
+
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {ADMISSION_TARGET_OPTIONS.map((option) => {
+                    const selected = draft.admissionTargets.includes(option.value);
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={isSaving}
+                        onClick={() => toggleTarget(option.value)}
+                        className={`flex min-h-[52px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left text-sm font-semibold transition-all active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-70 ${
+                          selected
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border-color bg-surface text-text-primary hover:bg-surface-elevated'
+                        }`}
+                      >
+                        <span className="leading-5">{t(option.labelKey)}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                            selected
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border-color'
+                          }`}
+                        >
+                          {selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {hasOtherAdmissionTarget(draft.admissionTargets) && (
+                  <div className="mt-3 space-y-2">
+                    <label
+                      htmlFor="onboarding-other-target"
+                      className="block text-sm font-semibold text-text-primary"
+                    >
+                      {t('academic.otherLabel')}
+                    </label>
+                    <input
+                      id="onboarding-other-target"
+                      type="text"
+                      disabled={isSaving}
+                      maxLength={OTHER_ADMISSION_TARGET_MAX_LENGTH}
+                      className="w-full rounded-2xl border border-input-border bg-input-bg px-4 py-3.5 text-base text-text-primary transition-colors placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-70"
+                      placeholder={t('academic.otherPlaceholder')}
+                      value={draft.otherAdmissionTarget}
+                      onChange={(event) =>
+                        updateAcademic({ otherAdmissionTarget: event.target.value })
+                      }
+                    />
+                  </div>
+                )}
+              </section>
+
+              {errorAlert}
 
               <button
                 type="submit"

@@ -1371,33 +1371,11 @@ const bn = {
   'auth.login.verifyCta': 'ভেরিফিকেশন পেজে যান',
 
   'onboarding.stepLabel': 'ধাপ {current}/{total}',
-  'onboarding.step1Title': 'তোমার পরিচয় দাও',
-  'onboarding.step1Subtitle':
-    'নাম আর ইউজারনেম দিয়ে তোমার প্রোফাইল তৈরি করো।',
-  'onboarding.fullNameLabel': 'পুরো নাম',
-  'onboarding.fullNamePlaceholder': 'যেমন: তৌকির আহমেদ',
-  'onboarding.usernameLabel': 'ইউজারনেম',
-  'onboarding.usernamePlaceholder': 'towkir_ahmed',
-  'onboarding.usernameHint':
-    'ছোট হাতের a–z, 0–9 এবং _ ব্যবহার করো। ৩–২০ অক্ষর।',
-  'onboarding.usernameChecking': 'দেখা হচ্ছে...',
-  'onboarding.usernameAvailable': 'পাওয়া যাবে',
-  'onboarding.usernameTakenStatus': 'নেওয়া হয়ে গেছে',
-  'onboarding.usernameCheckFailed':
-    'ইউজারনেম চেক করা যাচ্ছে না। আবার চেষ্টা করুন।',
-  'onboarding.usernameRequired': 'ইউজারনেম লিখুন।',
-  'onboarding.usernameInvalid':
-    'ইউজারনেমে শুধু ছোট হাতের a–z, 0–9 এবং _ ব্যবহার করো (৩–২০ অক্ষর)।',
-  'onboarding.usernameWait':
-    'ইউজারনেম চেক শেষ হওয়া পর্যন্ত অপেক্ষা করো।',
-  'onboarding.nameRequired': 'পুরো নাম লিখুন।',
+  'onboarding.askGoal': 'তোমার লক্ষ্য কী?',
+  'onboarding.askGroup': 'তুমি কোন বিভাগে পড়ো?',
+  'onboarding.askBatch': 'তোমার HSC ব্যাচ কোনটি?',
+  'onboarding.studentFallback': 'শিক্ষার্থী',
   'onboarding.nameInvalid': 'পুরো নাম ২–৮০ অক্ষরের হতে হবে।',
-  'onboarding.next': 'পরবর্তী',
-  'onboarding.step2Title': 'তোমার প্রস্তুতি',
-  'onboarding.step2Subtitle':
-    'পছন্দের বিষয়গুলো বেছে নাও, চাইলে পরে করো।',
-  'onboarding.goalLabel': 'লক্ষ্য',
-  'onboarding.skip': 'পরে করব',
   'onboarding.finish': 'শেষ করো',
   'onboarding.back': 'পেছনে',
   'onboarding.saving': 'সেভ হচ্ছে...',
@@ -1406,12 +1384,11 @@ const bn = {
   'onboarding.sessionExpired': 'সেশনের মেয়াদ শেষ। আবার লগ ইন করো।',
   'onboarding.goalInvalid': 'লক্ষ্যটি সঠিক নয়। আবার বেছে নাও।',
   'onboarding.usernameTaken':
-    'এই ইউজারনেমটি নেওয়া হয়ে গেছে। অন্য একটি বেছে নাও।',
+    'এই ইউজারনেমটি নেওয়া হয়ে গেছে। আবার শেষ করো চাপ দিলে নতুন একটি তৈরি হবে।',
+  'onboarding.noBatches':
+    'এখনো কোনো ব্যাচ যোগ করা হয়নি। অ্যাডমিন ব্যাচ যোগ করলে এখানে দেখা যাবে।',
   'onboarding.optional': 'ঐচ্ছিক',
   'onboarding.selected': 'নির্বাচিত',
-  'onboarding.step3Title': 'তোমার একাডেমিক তথ্য',
-  'onboarding.step3Subtitle':
-    'এই তথ্য দিয়ে তোমার পরীক্ষার প্রস্তুতি সাজানো হবে।',
 
   'academic.hscBatchLabel': 'HSC ব্যাচ',
   'academic.hscBatchPlaceholder': 'ব্যাচ বেছে নাও',
@@ -3442,30 +3419,11 @@ const en: Record<AppMessageKey, string> = {
   'auth.login.verifyCta': 'Open the verification page',
 
   'onboarding.stepLabel': 'Step {current} of {total}',
-  'onboarding.step1Title': 'Introduce yourself',
-  'onboarding.step1Subtitle': 'Create your profile with a name and username.',
-  'onboarding.fullNameLabel': 'Full name',
-  'onboarding.fullNamePlaceholder': 'e.g. Towkir Ahmed',
-  'onboarding.usernameLabel': 'Username',
-  'onboarding.usernamePlaceholder': 'towkir_ahmed',
-  'onboarding.usernameHint':
-    'Use lowercase a–z, 0–9 and _. 3–20 characters.',
-  'onboarding.usernameChecking': 'Checking...',
-  'onboarding.usernameAvailable': 'Available',
-  'onboarding.usernameTakenStatus': 'Already taken',
-  'onboarding.usernameCheckFailed':
-    'Could not check the username. Please try again.',
-  'onboarding.usernameRequired': 'Enter a username.',
-  'onboarding.usernameInvalid':
-    'Usernames may only use lowercase a–z, 0–9 and _ (3–20 characters).',
-  'onboarding.usernameWait': 'Wait for the username check to finish.',
-  'onboarding.nameRequired': 'Enter your full name.',
+  'onboarding.askGoal': 'What is your goal?',
+  'onboarding.askGroup': 'Which group are you in?',
+  'onboarding.askBatch': 'Which HSC batch are you in?',
+  'onboarding.studentFallback': 'Student',
   'onboarding.nameInvalid': 'Full name must be 2–80 characters.',
-  'onboarding.next': 'Next',
-  'onboarding.step2Title': 'Your preparation',
-  'onboarding.step2Subtitle': 'Pick what fits you, or do it later.',
-  'onboarding.goalLabel': 'Goal',
-  'onboarding.skip': 'Do it later',
   'onboarding.finish': 'Finish',
   'onboarding.back': 'Back',
   'onboarding.saving': 'Saving...',
@@ -3474,12 +3432,11 @@ const en: Record<AppMessageKey, string> = {
   'onboarding.sessionExpired': 'Your session expired. Log in again.',
   'onboarding.goalInvalid': 'That goal is not valid. Pick another one.',
   'onboarding.usernameTaken':
-    'This username is already taken. Choose another one.',
+    'This username is already taken. Tap Finish again and a new one will be created.',
+  'onboarding.noBatches':
+    'No batches have been added yet. They will appear here once an admin adds them.',
   'onboarding.optional': 'Optional',
   'onboarding.selected': 'Selected',
-  'onboarding.step3Title': 'Your academic details',
-  'onboarding.step3Subtitle':
-    'We use these details to shape your exam preparation.',
 
   'academic.hscBatchLabel': 'HSC batch',
   'academic.hscBatchPlaceholder': 'Select batch',
