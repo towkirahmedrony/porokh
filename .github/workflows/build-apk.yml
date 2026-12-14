@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-apk-${{ github.ref }}
@@ -40,6 +40,11 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          # Full history so the GitHub Release tag can use the commit count
+          # as its revision (same scheme as scripts/lib/release.ts); a shallow
+          # checkout would always report a count of 1.
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -301,6 +306,46 @@ jobs:
           set -euo pipefail
           apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           bash scripts/publish-apk.sh "$apk"
+
+      # Publishes a GitHub Release in this repo for every successful build.
+      # The tag is deterministic per commit (v<version>-r<commit-count>), so
+      # re-runs of the same commit update the same release (upload --clobber)
+      # instead of creating duplicates. Uses gh (preinstalled on the runner)
+      # with the workflow token; no extra secrets or third-party actions.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          revision=$(printf '%06d' "$(git rev-list --count HEAD)")
+          tag="v${version}-r${revision}"
+          version_name=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          version_code=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle)
+          apk_src=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          release_dir="$RUNNER_TEMP/release-assets"
+          mkdir -p "$release_dir"
+          apk_name="porokh-v${version}-r${revision}.apk"
+          cp "$apk_src" "$release_dir/$apk_name"
+          assets=("$release_dir/$apk_name")
+          if [ -f android/app/build/outputs/mapping/release/mapping.txt ]; then
+            assets+=("android/app/build/outputs/mapping/release/mapping.txt")
+          fi
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "Porokh ${tag}"
+            echo ""
+            echo "- Version: ${version_name} (${version_code})"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- APK: ${apk_name} (signed release build, verified above)"
+          } > "$notes"
+          if gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --repo "${{ github.repository }}" --clobber
+            gh release edit "$tag" --repo "${{ github.repository }}" --title "$tag" --notes-file "$notes"
+          else
+            gh release create "$tag" "${assets[@]}" --repo "${{ github.repository }}" --title "$tag" --target "$GITHUB_SHA" --notes-file "$notes"
+          fi
+          echo "GitHub Release ${tag} published"
 
       - name: Summarise the build
         run: |
