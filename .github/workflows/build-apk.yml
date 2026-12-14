@@ -337,6 +337,28 @@ jobs:
           fi
           echo "GitHub Release ${tag} published"
 
+      # Keep only the latest 10 GitHub Releases; delete every older release
+      # together with its tag. See "Release retention" in AGENTS.md.
+      # continue-on-error: a prune failure must never fail the build or block
+      # the later Supabase publish.
+      - name: Prune old GitHub Releases
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          old_tags=$(gh release list --repo "$REPO" --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName')
+          if [ -z "$old_tags" ]; then
+            echo "Nothing to prune: only the latest 10 releases are kept and no older ones exist."
+            exit 0
+          fi
+          for tag in $old_tags; do
+            echo "Pruning old release $tag"
+            gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag
+          done
+
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
