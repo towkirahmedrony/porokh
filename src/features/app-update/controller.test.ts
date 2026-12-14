@@ -719,6 +719,56 @@ test('a newer base version is offered even when its revision is lower', async ()
   assert.equal(controller.getSnapshot().phase, 'staged');
 });
 
+test('a builtin APK at the published OTA revision is up to date without download', async () => {
+  const { controller, adapter } = harness({
+    localBuild: normalizeBuildInfo({
+      version: '1.0.5',
+      buildId: 'abc123',
+      revision: 150,
+    }),
+  });
+  adapter.builtin = '1.0.5';
+  adapter.currentBundle = {
+    id: 'builtin',
+    version: '1.0.5',
+    checksum: '',
+    status: 'success',
+  };
+  setLatest(adapter, releaseVersion('1.0.5', { revision: 150 }));
+
+  await controller.initialize();
+  await controller.checkForUpdate(true);
+
+  assert.equal(controller.getSnapshot().phase, 'up_to_date');
+  assert.equal(adapter.downloadCalls.length, 0);
+});
+
+test('an unknown local revision never suppresses a published OTA bundle', async () => {
+  const { controller, adapter } = harness({
+    localBuild: normalizeBuildInfo({
+      version: '1.0.5',
+      buildId: 'abc123',
+      revision: 0,
+    }),
+  });
+  adapter.builtin = '1.0.5';
+  adapter.currentBundle = {
+    id: 'builtin',
+    version: '1.0.5',
+    checksum: '',
+    status: 'success',
+  };
+  const latest = releaseVersion('1.0.5', { revision: 150 });
+  setLatest(adapter, latest);
+
+  await controller.initialize();
+  await controller.checkForUpdate(true);
+
+  assert.equal(adapter.downloadCalls.length, 1);
+  assert.equal(adapter.downloadCalls[0].version, latest);
+  assert.equal(controller.getSnapshot().phase, 'staged');
+});
+
 test('a Capgo up_to_date response is not treated as a failed check', async () => {
   const { controller, adapter, kv } = harness();
   adapter.currentBundle = {

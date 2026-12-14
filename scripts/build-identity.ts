@@ -49,6 +49,15 @@ const gitSha = (): string => {
 /** Commit count of HEAD, mirroring `gitCommitCount` in scripts/lib/release.ts. */
 const gitCommitCount = (root: string): number => {
   try {
+    // A shallow clone's count is its fetch depth, not the real revision;
+    // reading it as one would bake a wrong (small) revision. CI build
+    // workflows use fetch-depth: 0, so this only guards other contexts.
+    const shallow = execFileSync(
+      'git',
+      ['rev-parse', '--is-shallow-repository'],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    ).trim();
+    if (shallow === 'true') return 0;
     const value = execFileSync('git', ['rev-list', '--count', 'HEAD'], {
       cwd: root,
       encoding: 'utf8',

@@ -260,10 +260,12 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
   }, []);
 
   // Android's own permission dialog appears once, shortly after a successful
-  // sign-in, and only while Android can still show it. The asked-marker is
-  // written before the dialog opens, so a process kill while it is up cannot
-  // re-ask on the next launch. A denial or an in-app disable is never retried
-  // automatically.
+  // sign-in, and only while Android can still show it. The ask conditions are
+  // re-checked when the timer fires, so an in-app disable inside the window
+  // is honoured. The asked-marker is written only once the request actually
+  // consumed the dialog (non-'unsupported' result), so a transient plugin
+  // failure does not silently spend the one-shot prompt. A denial or an
+  // in-app disable is never retried automatically.
   useEffect(() => {
     if (!available || authLoading || !userId) return;
 
@@ -287,9 +289,24 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
         introTimer = window.setTimeout(() => {
           void (async () => {
             if (cancelled) return;
-            markNativePushAsked();
 
-            await requestNativePushPermission();
+            // The user may have granted/denied in OS settings or disabled
+            // notifications in-app during the 11s window; re-validate
+            // against fresh state before popping the system dialog.
+            const fresh = await checkNativePushPermission();
+            if (cancelled) return;
+            if (
+              !shouldAskOnFirstLaunch(
+                fresh,
+                hasAskedForNativePush(),
+                isDeviceNotificationsDisabled()
+              )
+            ) {
+              return;
+            }
+
+            const requested = await requestNativePushPermission();
+            if (requested !== 'unsupported') markNativePushAsked();
             const next = await refreshPermission();
 
             // Granting is not registering: the token still has to reach the backend.

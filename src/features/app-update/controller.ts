@@ -726,11 +726,17 @@ export const createOtaController = (
     const localBuild = getLocalBuild();
     const effectiveInstalledRevision =
       installedMetadata?.revision ?? localBuild.revision;
+    // Compare bases against the bundle actually running, not the baked
+    // build, so the two revision sources cannot diverge silently. The
+    // local-build fallback only counts on its own channel.
+    const comparedBaseVersion =
+      installedMetadata?.baseVersion ?? localBuild.version;
     if (
       metadata.revision !== null &&
       effectiveInstalledRevision > 0 &&
       metadata.revision <= effectiveInstalledRevision &&
-      compareNumericVersions(metadata.baseVersion, localBuild.version) === 0
+      (installedMetadata !== null || localBuild.channel === channel) &&
+      compareNumericVersions(metadata.baseVersion, comparedBaseVersion) === 0
     ) {
       setPhase('up_to_date');
       return;
