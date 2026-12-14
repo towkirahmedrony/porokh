@@ -280,34 +280,10 @@ jobs:
             exit 1
           fi
 
-      - name: Upload Signed APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: porokh-${{ env.APP_CHANNEL }}-release
-          path: |
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: error
-          retention-days: 30
-
-      # Publishes the same signed file the workflow just verified, and only
-      # after it is safely in the run's artifacts. The script validates the APK,
-      # replaces the canonical Storage object, downloads it again to compare
-      # SHA-256, and only then writes the release metadata, so a failed publish
-      # leaves the previously published APK serving.
-      - name: Publish APK to Supabase Storage
-        env:
-          # SUPABASE_URL is the preferred name; the build already keeps the same
-          # project URL in VITE_SUPABASE_URL, so fall back to it rather than
-          # failing the release when only the build-time secret exists.
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          set -euo pipefail
-          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          bash scripts/publish-apk.sh "$apk"
-
       # Publishes a GitHub Release in this repo for every successful build.
+      # Runs before the artifact upload so an Actions artifact-storage quota
+      # failure can never block release publication (release assets are not
+      # subject to the artifact quota).
       # The tag is deterministic per commit (v<version>-r<commit-count>), so
       # re-runs of the same commit update the same release (upload --clobber)
       # instead of creating duplicates. Uses gh (preinstalled on the runner)
@@ -346,6 +322,33 @@ jobs:
             gh release create "$tag" "${assets[@]}" --repo "${{ github.repository }}" --title "$tag" --target "$GITHUB_SHA" --notes-file "$notes"
           fi
           echo "GitHub Release ${tag} published"
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: porokh-${{ env.APP_CHANNEL }}-release
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      # Publishes the same signed file the workflow just verified, and only
+      # after it is safely in the run's artifacts. The script validates the APK,
+      # replaces the canonical Storage object, downloads it again to compare
+      # SHA-256, and only then writes the release metadata, so a failed publish
+      # leaves the previously published APK serving.
+      - name: Publish APK to Supabase Storage
+        env:
+          # SUPABASE_URL is the preferred name; the build already keeps the same
+          # project URL in VITE_SUPABASE_URL, so fall back to it rather than
+          # failing the release when only the build-time secret exists.
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          bash scripts/publish-apk.sh "$apk"
 
       - name: Summarise the build
         run: |
