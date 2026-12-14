@@ -385,7 +385,7 @@ jobs:
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 5
 
       # Publishes the same signed file the workflow just verified, and only
       # after it is safely in the run's artifacts. The script validates the APK,
