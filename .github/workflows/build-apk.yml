@@ -45,6 +45,10 @@ jobs:
           # as its revision (same scheme as scripts/lib/release.ts); a shallow
           # checkout would always report a count of 1.
           fetch-depth: 0
+          # The workflow token has contents: write (for the GitHub Release
+          # step, which authenticates via GH_TOKEN); don't persist it in
+          # .git/config where npm/Gradle build scripts could read it.
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -289,15 +293,20 @@ jobs:
       # instead of creating duplicates. Uses gh (preinstalled on the runner)
       # with the workflow token; no extra secrets or third-party actions.
       - name: Publish GitHub Release
+        # Only main produces production releases; a dispatch from another
+        # ref at the same commit must not pre-create the main tag.
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
           revision=$(printf '%06d' "$(git rev-list --count HEAD)")
           tag="v${version}-r${revision}"
-          version_name=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
-          version_code=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle)
+          # Notes-only values: a grep miss must not fail the publish path.
+          version_name=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle || echo 'unknown')
+          version_code=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle || echo 'unknown')
           apk_src=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           release_dir="$RUNNER_TEMP/release-assets"
           mkdir -p "$release_dir"
@@ -315,11 +324,16 @@ jobs:
             echo "- Commit: ${GITHUB_SHA}"
             echo "- APK: ${apk_name} (signed release build, verified above)"
           } > "$notes"
-          if gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
-            gh release upload "$tag" "${assets[@]}" --repo "${{ github.repository }}" --clobber
-            gh release edit "$tag" --repo "${{ github.repository }}" --title "$tag" --notes-file "$notes"
-          else
-            gh release create "$tag" "${assets[@]}" --repo "${{ github.repository }}" --title "$tag" --target "$GITHUB_SHA" --notes-file "$notes"
+          update_release() {
+            gh release upload "$tag" "${assets[@]}" --repo "$REPO" --clobber
+            gh release edit "$tag" --repo "$REPO" --title "$tag" --notes-file "$notes"
+          }
+          if gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
+            update_release
+          elif ! gh release create "$tag" "${assets[@]}" --repo "$REPO" --title "$tag" --target "$GITHUB_SHA" --notes-file "$notes"; then
+            # view may have failed transiently while the release exists;
+            # fall back to updating it instead of dying on "already exists".
+            update_release
           fi
           echo "GitHub Release ${tag} published"
 
