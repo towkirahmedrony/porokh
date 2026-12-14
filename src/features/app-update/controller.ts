@@ -40,6 +40,7 @@ import {
   writeStagedUpdate,
   type OtaKeyValue,
 } from './persistence';
+import { currentBuild, type BuildInfo } from './buildInfo';
 import { checkLocalDataHealth } from './schema';
 import { canTransitionOta } from './stateMachine';
 import type {
@@ -85,6 +86,8 @@ export type OtaControllerOptions = {
   requireSignature?: boolean;
   /** Bundles to keep on disk (running + fallback). */
   retainedBundles?: number;
+  /** Identity of the running web build; defaults to `currentBuild()`. */
+  getLocalBuild?: () => BuildInfo;
 };
 
 export type OtaController = {
@@ -173,6 +176,7 @@ export const createOtaController = (
   const autoActivate = options.autoActivate ?? true;
   const requireSignature = options.requireSignature ?? OTA_REQUIRE_SIGNATURE;
   const retainedBundles = options.retainedBundles ?? OTA_RETAINED_BUNDLES;
+  const getLocalBuild = options.getLocalBuild ?? currentBuild;
 
   let snapshot = defaultSnapshot(channel);
   let staged: StagedUpdate | null = null;
@@ -704,6 +708,33 @@ export const createOtaController = (
       metadata,
       signatureRequired: requireSignature,
     };
+
+    /**
+     * A fresh APK runs its builtin bundle, whose plain version ("1.0.5")
+     * never string-equals an OTA release version, so without this check a
+     * device already ahead of the published bundle is offered it as an
+     * update. The build's own revision, baked in at compile time on the same
+     * commit-count scheme as the release revision, is the only ordering
+     * signal a builtin bundle carries: same base version and a candidate no
+     * newer than the effective installed revision means up to date. An
+     * unknown local revision (0) falls through to the normal flow, so a real
+     * update is never suppressed on unknown data.
+     */
+    const installedMetadata = installedVersion
+      ? parseReleaseVersion(installedVersion)
+      : null;
+    const localBuild = getLocalBuild();
+    const effectiveInstalledRevision =
+      installedMetadata?.revision ?? localBuild.revision;
+    if (
+      metadata.revision !== null &&
+      effectiveInstalledRevision > 0 &&
+      metadata.revision <= effectiveInstalledRevision &&
+      compareNumericVersions(metadata.baseVersion, localBuild.version) === 0
+    ) {
+      setPhase('up_to_date');
+      return;
+    }
 
     if (isRejected(latest.version)) {
       patch({

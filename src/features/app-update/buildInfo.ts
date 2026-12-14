@@ -18,6 +18,12 @@ export type BuildInfo = {
   channel: string;
   /** ISO-8601 build timestamp, empty when unknown. */
   builtAt: string;
+  /**
+   * OTA release revision this build was compiled from (the commit count at
+   * build time). 0 when unknown, e.g. a build made before the revision was
+   * baked in; callers must not treat 0 as a real revision.
+   */
+  revision: number;
 };
 
 export type BuildIdentityInput = Partial<BuildInfo> | undefined;
@@ -27,6 +33,17 @@ const FALLBACK_BUILD_ID = 'dev';
 
 const clean = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : '';
+
+const cleanRevision = (value: unknown): number => {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value > 0 ? value : 0;
+  }
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return parsed > 0 ? parsed : 0;
+  }
+  return 0;
+};
 
 /**
  * Normalise a build descriptor read from a build-time constant, a manifest, or
@@ -41,6 +58,7 @@ export const normalizeBuildInfo = (
   buildId: clean(input?.buildId) || FALLBACK_BUILD_ID,
   channel: clean(input?.channel) || fallbackChannel,
   builtAt: clean(input?.builtAt),
+  revision: cleanRevision(input?.revision),
 });
 
 declare const __POROKH_BUILD__: BuildIdentityInput | undefined;

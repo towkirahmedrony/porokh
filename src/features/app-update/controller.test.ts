@@ -15,6 +15,7 @@ import {
   resetExamActivityForTests,
 } from './examActivity.ts';
 import { buildReleaseVersion } from './version.ts';
+import { normalizeBuildInfo, type BuildInfo } from './buildInfo.ts';
 import { MemoryOfflineExamStorage } from '../exam/offline/storage.ts';
 import type {
   AuthSnapshot,
@@ -189,6 +190,7 @@ const harness = (
     autoActivate?: boolean;
     requireSignature?: boolean;
     retainedBundles?: number;
+    localBuild?: BuildInfo;
   } = {}
 ): Harness => {
   const adapter = new FakeAdapter();
@@ -206,6 +208,7 @@ const harness = (
     autoActivate: options.autoActivate ?? false,
     requireSignature: options.requireSignature ?? false,
     retainedBundles: options.retainedBundles,
+    ...(options.localBuild ? { getLocalBuild: () => options.localBuild as BuildInfo } : {}),
   });
 
   return { controller, adapter, kv, storage };
@@ -636,6 +639,84 @@ test('a newer OTA revision is detected even when its base semver is unchanged', 
   assert.equal(adapter.downloadCalls[0].version, latest);
   assert.equal(controller.getSnapshot().phase, 'staged');
   assert.equal(controller.getSnapshot().stagedVersion, latest);
+});
+
+test('a fresh builtin APK ahead of the published OTA revision is up to date without download', async () => {
+  const { controller, adapter } = harness({
+    localBuild: normalizeBuildInfo({
+      version: '1.0.5',
+      buildId: 'abc123',
+      revision: 200,
+    }),
+  });
+  // A fresh install runs the builtin bundle: a plain version, no OTA revision.
+  adapter.builtin = '1.0.5';
+  adapter.currentBundle = {
+    id: 'builtin',
+    version: '1.0.5',
+    checksum: '',
+    status: 'success',
+  };
+  setLatest(adapter, releaseVersion('1.0.5', { revision: 150 }));
+
+  await controller.initialize();
+  await controller.checkForUpdate(true);
+
+  assert.equal(controller.getSnapshot().phase, 'up_to_date');
+  assert.notEqual(controller.getSnapshot().lastCheckedAt, null);
+  assert.equal(adapter.downloadCalls.length, 0);
+});
+
+test('a builtin APK behind the published OTA revision still downloads it', async () => {
+  const { controller, adapter } = harness({
+    localBuild: normalizeBuildInfo({
+      version: '1.0.5',
+      buildId: 'abc123',
+      revision: 100,
+    }),
+  });
+  adapter.builtin = '1.0.5';
+  adapter.currentBundle = {
+    id: 'builtin',
+    version: '1.0.5',
+    checksum: '',
+    status: 'success',
+  };
+  const latest = releaseVersion('1.0.5', { revision: 150 });
+  setLatest(adapter, latest);
+
+  await controller.initialize();
+  await controller.checkForUpdate(true);
+
+  assert.equal(adapter.downloadCalls.length, 1);
+  assert.equal(adapter.downloadCalls[0].version, latest);
+  assert.equal(controller.getSnapshot().phase, 'staged');
+});
+
+test('a newer base version is offered even when its revision is lower', async () => {
+  const { controller, adapter } = harness({
+    localBuild: normalizeBuildInfo({
+      version: '1.0.5',
+      buildId: 'abc123',
+      revision: 200,
+    }),
+  });
+  adapter.builtin = '1.0.5';
+  adapter.currentBundle = {
+    id: 'builtin',
+    version: '1.0.5',
+    checksum: '',
+    status: 'success',
+  };
+  const latest = releaseVersion('1.1.0', { revision: 1 });
+  setLatest(adapter, latest);
+
+  await controller.initialize();
+  await controller.checkForUpdate(true);
+
+  assert.equal(adapter.downloadCalls.length, 1);
+  assert.equal(adapter.downloadCalls[0].version, latest);
+  assert.equal(controller.getSnapshot().phase, 'staged');
 });
 
 test('a Capgo up_to_date response is not treated as a failed check', async () => {

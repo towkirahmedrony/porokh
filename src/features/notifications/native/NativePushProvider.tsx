@@ -133,10 +133,6 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
   const [busy, setBusy] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The explanation is shown after a successful sign-in, never during the
-  // splash: the Android permission dialog must not be the first thing a new
-  // user sees.
-  const [showIntro, setShowIntro] = useState(false);
 
   const navigateRef = useRef(navigate);
   const tRef = useRef(t);
@@ -263,14 +259,16 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  // The explanation appears once, after a successful sign-in, and only while
-  // Android can still show its own dialog. The marker is written when the user
-  // answers, so StrictMode and a process restart cannot show it twice. A denial
-  // or an in-app disable is never retried automatically.
+  // Android's own permission dialog appears once, shortly after a successful
+  // sign-in, and only while Android can still show it. The asked-marker is
+  // written before the dialog opens, so a process kill while it is up cannot
+  // re-ask on the next launch. A denial or an in-app disable is never retried
+  // automatically.
   useEffect(() => {
     if (!available || authLoading || !userId) return;
 
     let cancelled = false;
+    let introTimer: number | null = null;
 
     void (async () => {
       const ready = await initializeNativePush();
@@ -286,7 +284,21 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
           isDeviceNotificationsDisabled()
         )
       ) {
-        setShowIntro(true);
+        introTimer = window.setTimeout(() => {
+          void (async () => {
+            if (cancelled) return;
+            markNativePushAsked();
+
+            await requestNativePushPermission();
+            const next = await refreshPermission();
+
+            // Granting is not registering: the token still has to reach the backend.
+            if (next === 'granted') {
+              syncedTokenRef.current = null;
+              await syncRegistration();
+            }
+          })();
+        }, 11_000);
         return;
       }
 
@@ -295,27 +307,9 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
 
     return () => {
       cancelled = true;
+      if (introTimer !== null) window.clearTimeout(introTimer);
     };
-  }, [available, authLoading, refreshPermission, userId]);
-
-  const acceptIntro = useCallback(async () => {
-    markNativePushAsked();
-    setShowIntro(false);
-
-    await requestNativePushPermission();
-    const permission = await refreshPermission();
-
-    // Granting is not registering: the token still has to reach the backend.
-    if (permission === 'granted') {
-      syncedTokenRef.current = null;
-      await syncRegistration();
-    }
-  }, [refreshPermission, syncRegistration]);
-
-  const declineIntro = useCallback(() => {
-    markNativePushAsked();
-    setShowIntro(false);
-  }, []);
+  }, [available, authLoading, refreshPermission, syncRegistration, userId]);
 
   // Listeners live for the app lifetime; handlers read refs so a navigation or
   // language change never re-binds them.
@@ -618,51 +612,6 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
   return (
     <NativePushContext.Provider value={value}>
       {children}
-
-      {showIntro && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="push-intro-title"
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-4"
-        >
-          <div
-            className="w-full max-w-md rounded-3xl p-5"
-            style={{ backgroundColor: 'var(--dyn-card)' }}
-          >
-            <h2
-              id="push-intro-title"
-              className="text-lg font-bold"
-              style={{ color: 'var(--dyn-text)' }}
-            >
-              {t('notification.introTitle')}
-            </h2>
-            <p
-              className="mt-2 text-sm leading-6"
-              style={{ color: 'color-mix(in srgb, var(--dyn-text) 72%, transparent)' }}
-            >
-              {t('notification.introBody')}
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button
-                type="button"
-                onClick={declineIntro}
-                className="flex-1 rounded-full px-4 py-3 text-sm font-semibold"
-                style={{ color: 'color-mix(in srgb, var(--dyn-text) 70%, transparent)' }}
-              >
-                {t('notification.introLater')}
-              </button>
-              <button
-                type="button"
-                onClick={() => void acceptIntro()}
-                className="flex-1 rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"
-              >
-                {t('notification.introEnable')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </NativePushContext.Provider>
   );
 };

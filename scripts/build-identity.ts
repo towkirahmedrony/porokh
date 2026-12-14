@@ -19,6 +19,15 @@ export type BuildIdentity = {
   buildId: string;
   channel: string;
   builtAt: string;
+  /**
+   * OTA release revision of this build: the commit count, on the same scheme
+   * as `scripts/lib/release.ts`. A fresh APK runs its builtin bundle, whose
+   * plain version carries no revision; baking the count in lets the client
+   * tell "APK built from a newer commit than the published bundle" apart from
+   * "a real update is available". 0 when it could not be resolved (e.g. a
+   * shallow checkout), which the client treats as unknown.
+   */
+  revision: number;
 };
 
 export type VersionManifest = BuildIdentity & {
@@ -35,6 +44,38 @@ const gitSha = (): string => {
   } catch {
     return '';
   }
+};
+
+/** Commit count of HEAD, mirroring `gitCommitCount` in scripts/lib/release.ts. */
+const gitCommitCount = (root: string): number => {
+  try {
+    const value = execFileSync('git', ['rev-list', '--count', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+};
+
+/**
+ * The build's OTA revision: `POROKH_OTA_BUNDLE_REVISION` when set to a
+ * positive integer, else the commit count. Never throws — an unresolvable
+ * revision is 0, which the client reads as unknown and never suppresses an
+ * update on.
+ */
+const resolveRevision = (root: string): number => {
+  const raw =
+    process.env.POROKH_OTA_BUNDLE_REVISION?.trim() ||
+    process.env.OTA_BUNDLE_REVISION?.trim();
+  if (raw) {
+    const parsed = Number(raw);
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  return gitCommitCount(root);
 };
 
 const readPackageVersion = (root: string): string => {
@@ -84,6 +125,7 @@ export const resolveBuildIdentity = (root = process.cwd()): BuildIdentity => {
     buildId,
     channel: (process.env.POROKH_OTA_CHANNEL || 'production-android').trim(),
     builtAt,
+    revision: resolveRevision(root),
   };
 
   return cached;

@@ -28,6 +28,20 @@ test('normalizeBuildInfo never throws on missing or malformed input', () => {
     assert.equal(build.buildId, 'dev');
     assert.equal(build.channel, 'production-android');
     assert.equal(build.builtAt, '');
+    assert.equal(build.revision, 0);
+  }
+});
+
+test('normalizeBuildInfo keeps a valid revision and discards invalid ones', () => {
+  assert.equal(normalizeBuildInfo({ revision: 200 }).revision, 200);
+  assert.equal(normalizeBuildInfo({ revision: '201' } as never).revision, 201);
+
+  for (const revision of [0, -1, 1.5, 'abc', '0', null, undefined]) {
+    assert.equal(
+      normalizeBuildInfo({ revision } as never).revision,
+      0,
+      `revision ${String(revision)} should normalise to 0`
+    );
   }
 });
 

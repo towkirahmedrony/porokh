@@ -49,6 +49,10 @@ jobs:
       VITE_OTA_POINTER_PUBLIC_KEY: ${{ vars.OTA_ED25519_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history so the baked build identity carries the real commit
+          # count as its OTA revision (same scheme as scripts/lib/release.ts).
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
