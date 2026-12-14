@@ -349,14 +349,32 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          old_tags=$(gh release list --repo "$REPO" --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName')
-          if [ -z "$old_tags" ]; then
-            echo "Nothing to prune: only the latest 10 releases are kept and no older ones exist."
-            exit 0
-          fi
-          for tag in $old_tags; do
-            echo "Pruning old release $tag"
-            gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag
+          # Repeat in passes: --limit 100 caps one fetch, so with >100
+          # releases a single pass can only delete down to 10 of those 100.
+          while true; do
+            releases_json=$(gh release list --repo "$REPO" --limit 100 --json tagName,createdAt)
+            total=$(printf '%s' "$releases_json" | jq 'length')
+            old_tags=$(printf '%s' "$releases_json" | jq -r 'sort_by([.createdAt, .tagName]) | reverse | .[10:] | .[].tagName')
+            if [ -z "$old_tags" ]; then
+              echo "Nothing to prune: only the latest 10 releases are kept and no older ones exist."
+              break
+            fi
+            failures=0
+            while IFS= read -r tag; do
+              echo "Pruning old release $tag"
+              if ! gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag; then
+                echo "::warning::Failed to prune release $tag; continuing with the rest."
+                failures=$((failures + 1))
+              fi
+            done <<< "$old_tags"
+            if [ "$failures" -gt 0 ]; then
+              echo "::warning::$failures release(s) could not be pruned this run; they will be retried on the next main build."
+              break
+            fi
+            # A short page (<100) means the list is exhausted.
+            if [ "$total" -lt 100 ]; then
+              break
+            fi
           done
 
       - name: Upload Signed APK
