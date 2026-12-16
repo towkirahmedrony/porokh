@@ -1,6 +1,5 @@
 import React, { memo, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { SunMedium } from 'lucide-react';
 import FeatureGrid, { ThemeConfig } from '../components/FeatureGrid';
 import DynamicBanner from '../components/DynamicBanner';
 import HomeExamsSection from '../components/HomeExamsSection';
@@ -14,12 +13,6 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
 import { PromoBanner } from '@/features/access/components/PromoBanner';
 import UrgentNoticeStrip from '@/features/notices/components/UrgentNoticeStrip';
-import type { AppMessageKey } from '@/shared/i18n/messages';
-import {
-  normalizeDisplayName,
-  resolveNamecardName,
-  shouldShowNameSkeleton,
-} from '../utils/namecard';
 
 interface ThemeConfigRow {
   value?: unknown;
@@ -63,15 +56,6 @@ const sanitizeThemeConfig = (input: unknown): ThemeConfig | undefined => {
   };
 };
 
-const getGreetingKey = (hour: number): AppMessageKey => {
-  if (hour < 5) return 'home.greetingLateNight';
-  if (hour < 12) return 'home.greetingMorning';
-  if (hour < 17) return 'home.greetingAfternoon';
-  if (hour < 20) return 'home.greetingEvening';
-
-  return 'home.greetingLateNight';
-};
-
 const isLiveExamBanner = (banner: HomeBannerRow) => {
   return (banner.action_link ?? '').startsWith(LIVE_EXAM_LINK_PREFIX);
 };
@@ -87,19 +71,12 @@ const isWithinSchedule = (banner: HomeBannerRow, now: number) => {
 };
 
 const Home: React.FC = memo(() => {
-  const { user, loading: authLoading, profileStatus } = useAuth();
+  const { user } = useAuth();
   const stage = useStage();
   const { features, loading: featuresLoading, error: featuresError, refetch: refetchFeatures } = useHomeGrids();
   const { isLive: isLiveExamActive } = useLiveExamActive();
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const { isOffline } = useNetworkStatus();
-
-  const textFontClass =
-    language === 'bn' ? "font-['Noto_Sans_Bengali']" : 'font-sans';
-
-  const metadataName =
-    normalizeDisplayName(user?.user_metadata?.full_name) ||
-    normalizeDisplayName(user?.user_metadata?.name);
 
   const { data: themeData } = useQuery({
     queryKey: ['app_configs', 'theme_config'],
@@ -148,69 +125,12 @@ const Home: React.FC = memo(() => {
     });
   }, [activeBanners, isLiveExamActive, stage.goal, stage.batchYear, user?.group]);
 
-  const resolvedProfileName = resolveNamecardName({
-    fullName: user?.full_name,
-    username: user?.username,
-    metadataName,
-  });
-  const isNameLoading =
-    authLoading ||
-    (Boolean(user?.id) &&
-      (profileStatus === 'idle' || profileStatus === 'loading'));
-  // Never swap a known name back to a skeleton. Profile enrichment is
-  // background work; only the very first paint (no name at all) may show it.
-  const showNameSkeleton = shouldShowNameSkeleton(
-    resolvedProfileName,
-    isNameLoading
-  );
-  const displayName = resolvedProfileName ?? t('home.studentFallback');
-
   const themeConfig = sanitizeThemeConfig(themeData);
-  const greetingKey = getGreetingKey(new Date().getHours());
 
   return (
     <div className="min-h-screen bg-app pb-24">
       <main className="mx-auto w-full max-w-6xl px-3 pt-3">
-        <section className="relative overflow-hidden rounded-[20px] border border-card-border bg-card-bg px-4 py-3">
-          <div className="relative z-10 flex items-center justify-between">
-            <div className="min-w-0 flex-1 pr-3" aria-busy={isNameLoading}>
-              {/* Fixed height keeps the card's footprint identical whether the
-                  name is loading or already known. The subtitle is always
-                  rendered so the card never grows/shrinks during data loads. */}
-              <div className="flex min-h-[28px] items-center">
-                {showNameSkeleton ? (
-                  <div
-                    role="status"
-                    aria-label={t('home.loadingProfile')}
-                    className="h-7 w-32 animate-pulse rounded-lg bg-secondary"
-                  />
-                ) : (
-                  <h1
-                    className={`truncate text-lg font-bold text-text-primary ${textFontClass}`}
-                  >
-                    {displayName}
-                  </h1>
-                )}
-              </div>
-              <p
-                className={`mt-0.5 truncate text-xs text-text-secondary ${textFontClass}`}
-              >
-                {t('home.startLearning')}
-              </p>
-            </div>
-
-            <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-badge-bg px-2.5 py-1.5 text-badge-text">
-              <SunMedium className="h-3.5 w-3.5" />
-              <span
-                className={`text-[11px] font-semibold ${textFontClass}`}
-              >
-                {t(greetingKey)}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <PromoBanner className="mt-2" />
+        <PromoBanner className="mt-3" />
 
         <UrgentNoticeStrip />
 
