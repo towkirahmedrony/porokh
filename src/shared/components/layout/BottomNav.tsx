@@ -52,16 +52,11 @@ const BottomNav: React.FC = () => {
           )}
         </NavLink>
 
-        {/* Floating Exam Button */}
-        <div className="relative flex items-center justify-center -mt-8">
-          <NavLink
-            to={examListPath(EXAM_TYPES.model.type)}
-            className="w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 border-[6px] border-surface bg-primary text-primary-foreground"
-            aria-label={t('nav.startExam')}
-          >
-            <Play className="w-7 h-7 fill-current ml-1" aria-hidden="true" />
-          </NavLink>
-        </div>
+        <NavLink to={examListPath(EXAM_TYPES.model.type)} className={NAV_LINK_CONTAINER_CLASS}>
+          {({ isActive }) => (
+            <NavItem Icon={Play} label={t('nav.modelTest')} isActive={isActive} />
+          )}
+        </NavLink>
 
         <NavLink to="/history" className={NAV_LINK_CONTAINER_CLASS}>
           {({ isActive }) => (
