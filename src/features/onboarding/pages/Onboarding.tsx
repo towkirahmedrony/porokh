@@ -8,7 +8,6 @@ import {
   Check,
   ChevronRight,
   Cog,
-  Compass,
   FlaskConical,
   Globe2,
   GraduationCap,
@@ -26,18 +25,18 @@ import {
 } from '@/features/auth/utils/username';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits, type AppMessageKey } from '@/shared/i18n/messages';
-import { STUDY_GOALS, goalLabel, isStudyGoal } from '@/shared/lib/academic';
+import {
+  STUDY_GOALS,
+  goalLabel,
+  isAdmissionGoal,
+  isStudyGoal,
+} from '@/shared/lib/academic';
 import { useStage } from '@/features/stage/hooks/useStage';
 import { useHscBatches } from '@/features/profile/hooks/useHscBatches';
 import {
-  ADMISSION_TARGET_OPTIONS,
   HSC_GROUP_OPTIONS,
-  OTHER_ADMISSION_TARGET_MAX_LENGTH,
-  hasOtherAdmissionTarget,
-  normalizeAdmissionTargets,
-  validateAcademicProfile,
-  type AcademicProfileValues,
-  type AdmissionTarget,
+  isKnownHscBatch,
+  isKnownHscGroup,
 } from '@/features/profile/utils/academicProfile';
 import { useUsernameAvailability } from '../hooks/useUsernameAvailability';
 import {
@@ -57,7 +56,6 @@ import {
 } from '../utils/onboardingDraft';
 
 const GOAL_ICONS: Record<string, LucideIcon> = {
-  hsc: GraduationCap,
   medical: Stethoscope,
   engineering: Cog,
   varsity: Landmark,
@@ -187,6 +185,10 @@ export default function Onboarding() {
   const regenerationsRef = useRef(0);
 
   const step = draft.step;
+  // Medical and engineering are science-group goals: their flow never asks for
+  // the group, so the batch page sits one step back from the group page.
+  const skipsGroupStep =
+    draft.studyGoal === 'medical' || draft.studyGoal === 'engineering';
   const username = normalizeUsername(draft.username);
   const availability = useUsernameAvailability(username, true, user?.username);
 
@@ -285,43 +287,15 @@ export default function Onboarding() {
     }
   };
 
-  const academicValues: AcademicProfileValues = {
-    hscBatch: draft.hscBatch,
-    hscGroup: draft.hscGroup,
-    admissionTargets: draft.admissionTargets,
-    otherAdmissionTarget: draft.otherAdmissionTarget,
-  };
-
-  const updateAcademic = (patch: Partial<AcademicProfileValues>) => {
-    setDraft((prev) => ({
-      ...prev,
-      ...(patch.hscBatch !== undefined ? { hscBatch: patch.hscBatch } : {}),
-      ...(patch.hscGroup !== undefined ? { hscGroup: patch.hscGroup } : {}),
-      ...(patch.admissionTargets !== undefined
-        ? { admissionTargets: normalizeAdmissionTargets(patch.admissionTargets) }
-        : {}),
-      ...(patch.otherAdmissionTarget !== undefined
-        ? { otherAdmissionTarget: patch.otherAdmissionTarget }
-        : {}),
-    }));
-    setError(null);
-  };
-
-  const toggleTarget = (target: AdmissionTarget) => {
-    const selected = draft.admissionTargets.includes(target);
-    updateAcademic({
-      admissionTargets: selected
-        ? draft.admissionTargets.filter((value) => value !== target)
-        : [...draft.admissionTargets, target],
-    });
-  };
-
   const finishOnboarding = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const validationError = validateAcademicProfile(academicValues);
-    if (validationError) {
-      setError(validationError);
+    if (!isKnownHscBatch(draft.hscBatch)) {
+      setError('academic.batchRequired');
+      return;
+    }
+    if (!isKnownHscGroup(draft.hscGroup)) {
+      setError('academic.groupRequired');
       return;
     }
 
@@ -359,7 +333,11 @@ export default function Onboarding() {
               <button
                 type="button"
                 onClick={() =>
-                  updateDraft({ step: (step - 1) as OnboardingDraft['step'] })
+                  updateDraft({
+                    step: (step === 3 && skipsGroupStep
+                      ? 1
+                      : step - 1) as OnboardingDraft['step'],
+                  })
                 }
                 disabled={isSaving}
                 className="-ml-2 rounded-full p-2 text-text-primary transition-colors hover:bg-surface-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50"
@@ -393,28 +371,24 @@ export default function Onboarding() {
             <h1 className="text-2xl font-bold tracking-tight">
               {t('onboarding.askGoal')}
             </h1>
-            <p className="mt-1.5 text-[15px] leading-6 text-text-secondary">
-              {t('onboarding.goalOptionalHint')}
-            </p>
 
             <div className="mt-7 space-y-3">
-              {STUDY_GOALS.map((goal) => (
+              {STUDY_GOALS.filter(isAdmissionGoal).map((goal) => (
                 <OptionCard
                   key={goal}
                   icon={GOAL_ICONS[goal] ?? GraduationCap}
                   label={goalLabel(goal, language)}
                   selected={draft.studyGoal === goal}
                   disabled={isSaving}
-                  onSelect={() => updateDraft({ studyGoal: goal, step: 2 })}
+                  onSelect={() =>
+                    updateDraft(
+                      goal === 'varsity'
+                        ? { studyGoal: goal, step: 2 }
+                        : { studyGoal: goal, hscGroup: 'science', step: 3 }
+                    )
+                  }
                 />
               ))}
-              <OptionCard
-                icon={Compass}
-                label={t('onboarding.goalNotDecided')}
-                selected={draft.studyGoal === ''}
-                disabled={isSaving}
-                onSelect={() => updateDraft({ studyGoal: '', step: 2 })}
-              />
             </div>
           </main>
         ) : step === 2 ? (
@@ -475,7 +449,7 @@ export default function Onboarding() {
                         type="button"
                         aria-pressed={selected}
                         disabled={isSaving}
-                        onClick={() => updateAcademic({ hscBatch: batch })}
+                        onClick={() => updateDraft({ hscBatch: batch })}
                         className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-base font-semibold transition-all active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60 ${
                           selected
                             ? 'border-primary bg-primary/10 text-primary'
@@ -495,70 +469,6 @@ export default function Onboarding() {
                   })}
                 </div>
               )}
-
-              <section className="mt-8">
-                <h2 className="text-base font-bold text-text-primary">
-                  {t('academic.admissionTargetsLabel')}
-                </h2>
-                <p className="mt-1 text-xs leading-5 text-text-secondary">
-                  {t('academic.admissionTargetsHint')}
-                </p>
-
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {ADMISSION_TARGET_OPTIONS.map((option) => {
-                    const selected = draft.admissionTargets.includes(option.value);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        aria-pressed={selected}
-                        disabled={isSaving}
-                        onClick={() => toggleTarget(option.value)}
-                        className={`flex min-h-[52px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left text-sm font-semibold transition-all active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-70 ${
-                          selected
-                            ? 'border-primary bg-primary/10 text-primary'
-                            : 'border-border-color bg-surface text-text-primary hover:bg-surface-elevated'
-                        }`}
-                      >
-                        <span className="leading-5">{t(option.labelKey)}</span>
-                        <span
-                          aria-hidden="true"
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                            selected
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'border-border-color'
-                          }`}
-                        >
-                          {selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {hasOtherAdmissionTarget(draft.admissionTargets) && (
-                  <div className="mt-3 space-y-2">
-                    <label
-                      htmlFor="onboarding-other-target"
-                      className="block text-sm font-semibold text-text-primary"
-                    >
-                      {t('academic.otherLabel')}
-                    </label>
-                    <input
-                      id="onboarding-other-target"
-                      type="text"
-                      disabled={isSaving}
-                      maxLength={OTHER_ADMISSION_TARGET_MAX_LENGTH}
-                      className="w-full rounded-2xl border border-input-border bg-input-bg px-4 py-3.5 text-base text-text-primary transition-colors placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-70"
-                      placeholder={t('academic.otherPlaceholder')}
-                      value={draft.otherAdmissionTarget}
-                      onChange={(event) =>
-                        updateAcademic({ otherAdmissionTarget: event.target.value })
-                      }
-                    />
-                  </div>
-                )}
-              </section>
 
               {errorAlert}
 

@@ -173,17 +173,25 @@ export const buildOnboardingDraft = (
     };
   }
 
-  const hscGroup = saved.hscGroup || profile.hscGroup;
+  const studyGoal = saved.studyGoal || profile.studyGoal;
+  const skipsGroupStep = studyGoal === 'medical' || studyGoal === 'engineering';
+  const hscGroup = skipsGroupStep ? 'science' : saved.hscGroup || profile.hscGroup;
   const fullName = pickFullName();
 
   const merged: OnboardingDraft = {
     ...saved,
-    // A draft restored onto step 3 without a group (saved by the old flow)
-    // would dead-end at the finish validation; send it back to step 2.
-    step: saved.step === 3 && !isKnownHscGroup(hscGroup) ? 2 : saved.step,
+    // A science-only goal never shows the group page: a draft parked on it
+    // (old flow) jumps to the batch step, and the group is pinned to science.
+    step: skipsGroupStep
+      ? saved.step === 1
+        ? 1
+        : 3
+      : saved.step === 3 && !isKnownHscGroup(hscGroup)
+        ? 2
+        : saved.step,
     fullName,
     username: pickUsername(fullName),
-    studyGoal: saved.studyGoal || profile.studyGoal,
+    studyGoal,
     hscBatch: saved.hscBatch || profile.hscBatch,
     hscGroup,
     admissionTargets:

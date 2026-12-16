@@ -97,7 +97,8 @@ test('a saved draft keeps what the user typed and fills only its gaps', () => {
   };
 
   assert.deepEqual(buildOnboardingDraft(saved, profileDefaults), {
-    step: 2,
+    // Science-only goals skip the group step, so step 2 lands on the batch page.
+    step: 3,
     fullName: 'Towkir Ahmed',
     username: 'towkir',
     studyGoal: 'engineering',
@@ -115,7 +116,7 @@ test('a saved draft with an unusable name or username is re-derived, not wedged'
     step: 3 as const,
     fullName: 'A',
     username: 'no way!!',
-    studyGoal: 'engineering',
+    studyGoal: 'varsity',
     hscBatch: '2026',
     hscGroup: '',
     admissionTargets: ['medical' as const],
@@ -131,6 +132,30 @@ test('a saved draft with an unusable name or username is re-derived, not wedged'
   assert.equal(isValidUsername(merged.username), true, merged.username);
   // Step 3 without a known group goes back to the group step.
   assert.equal(merged.step, 2);
+});
+
+test('a science-only goal skips the group step and pins the group to science', () => {
+  const saved = {
+    step: 2 as const,
+    fullName: '',
+    username: 'towkir',
+    studyGoal: 'medical',
+    hscBatch: '',
+    hscGroup: 'humanities',
+    admissionTargets: [],
+    otherAdmissionTarget: '',
+  };
+
+  const merged = buildOnboardingDraft(saved, profileDefaults);
+
+  assert.equal(merged.step, 3);
+  assert.equal(merged.hscGroup, 'science');
+  // Step 1 stays step 1: the goal page is still the first page.
+  assert.equal(buildOnboardingDraft({ ...saved, step: 1 }, profileDefaults).step, 1);
+  // A draft already parked on the batch step resumes there, group still pinned.
+  const resumed = buildOnboardingDraft({ ...saved, step: 3 }, profileDefaults);
+  assert.equal(resumed.step, 3);
+  assert.equal(resumed.hscGroup, 'science');
 });
 
 test('the display name prefers the profile row, then Google metadata, then the email', () => {
