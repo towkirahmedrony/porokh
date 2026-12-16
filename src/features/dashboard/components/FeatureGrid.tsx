@@ -44,25 +44,25 @@ const CardVisual: React.FC<CardVisualProps> = ({ item }) => {
 
   return (
     <div
-      className="relative z-10 flex h-10 w-10 items-center justify-center rounded-[14px] border border-card-border bg-badge-bg text-badge-text"
+      className="relative z-10 flex h-10 w-10 items-center justify-center text-badge-text"
       style={color ? { color } : undefined}
     >
       {imageUrl && !imageFailed ? (
         <img
           src={imageUrl}
           alt={item.title}
-          width={24}
-          height={24}
+          width={40}
+          height={40}
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="h-6 w-6 object-contain"
+          className="h-10 w-10 object-contain"
           onError={() => setImageFailed(true)}
         />
       ) : (
         <Icon
-          className="h-5 w-5"
-          strokeWidth={2.2}
+          className="h-10 w-10"
+          strokeWidth={2}
           aria-hidden="true"
         />
       )}
