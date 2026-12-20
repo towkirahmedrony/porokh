@@ -4,14 +4,23 @@ import { ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { formatAdmissionCount } from '../lib/admissionLabels';
 import type { AdmissionHubUnit } from '../types/admissionHub';
+import UniversityLogo from './UniversityLogo';
 
 interface AdmissionUnitCardProps {
   unit: AdmissionHubUnit;
   institutionSlug: string;
+  universityName: string;
+  universityShortName?: string | null;
+  logoUrl: string | null;
 }
 
 /**
  * Unit card for the 2-column unit grid.
+ *
+ * Like the question-bank tiles, the university logo sits on a white disc above
+ * the unit name so every university's units are recognisable at a glance. Long
+ * names (for example the non-commerce and non-science units) wrap inside the
+ * card instead of spilling out of it.
  *
  * A unit without any published paper, model test or bank question is rendered
  * as a dimmed, non-interactive card with "শীঘ্রই আসছে" instead of a dead link.
@@ -19,6 +28,9 @@ interface AdmissionUnitCardProps {
 const AdmissionUnitCard: React.FC<AdmissionUnitCardProps> = ({
   unit,
   institutionSlug,
+  universityName,
+  universityShortName,
+  logoUrl,
 }) => {
   const { t, language } = useLanguage();
 
@@ -37,15 +49,22 @@ const AdmissionUnitCard: React.FC<AdmissionUnitCardProps> = ({
 
   const content = (
     <>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-badge-bg font-['Noto_Sans_Bengali'] text-lg font-bold uppercase text-badge-text">
-        {unit.code}
+      <span className="relative flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-white shadow-[0_2px_10px_rgba(15,23,42,0.10)] ring-1 ring-black/[0.04]">
+        <UniversityLogo
+          logoUrl={logoUrl}
+          name={universityName}
+          shortName={universityShortName}
+          variant="plain"
+          className="h-[44px] w-[44px] rounded-full"
+          imageClassName="h-7 w-7"
+        />
       </span>
 
-      <span className="mt-2.5 line-clamp-2 font-['Noto_Sans_Bengali'] text-sm font-bold leading-snug text-text-primary">
+      <span className="mt-2 line-clamp-2 w-full break-words font-bengali text-[13px] font-bold text-text-primary">
         {name}
       </span>
 
-      <span className="font-bengali mt-1 min-h-[1.55em] text-[11px] font-medium leading-[1.55] text-text-secondary">
+      <span className="mt-1 min-h-[1.55em] font-bengali text-[11px] font-medium text-text-secondary">
         {unit.isAvailable ? countLine : t('admission.hub.comingSoon')}
       </span>
     </>
@@ -55,7 +74,7 @@ const AdmissionUnitCard: React.FC<AdmissionUnitCardProps> = ({
     return (
       <div
         aria-disabled="true"
-        className="flex min-h-[132px] flex-col items-start rounded-[20px] border border-card-border bg-card-bg p-3.5 opacity-60"
+        className="relative flex min-h-[150px] flex-col items-center justify-center rounded-[20px] border border-card-border bg-card-bg px-3 py-3.5 text-center opacity-60"
       >
         {content}
       </div>
@@ -65,10 +84,10 @@ const AdmissionUnitCard: React.FC<AdmissionUnitCardProps> = ({
   return (
     <Link
       to={`/admission/${encodeURIComponent(institutionSlug)}/${encodeURIComponent(unit.code)}`}
-      className="group !no-underline [text-decoration-line:none!important] flex min-h-[132px] touch-manipulation select-none flex-col items-start rounded-[20px] border border-card-border bg-card-bg p-3.5 transition-[transform,border-color] duration-150 hover:border-primary/40 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
+      className="group relative !no-underline [text-decoration-line:none!important] flex min-h-[150px] touch-manipulation select-none flex-col items-center justify-center rounded-[20px] border border-card-border bg-card-bg px-3 py-3.5 text-center transition-[transform,border-color] duration-150 hover:border-primary/40 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
     >
       {content}
-      <span className="mt-auto flex w-full items-center justify-end pt-1 text-primary">
+      <span className="absolute bottom-1.5 right-2 flex text-primary">
         <ChevronRight
           className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
           aria-hidden="true"

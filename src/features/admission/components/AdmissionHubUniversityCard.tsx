@@ -46,7 +46,7 @@ const AdmissionHubUniversityCard: React.FC<AdmissionHubUniversityCardProps> = ({
         shortName={university.shortName}
       />
 
-      <h2 className="mt-2.5 line-clamp-2 font-['Noto_Sans_Bengali'] text-[13px] font-bold leading-snug text-text-primary">
+      <h2 className="mt-2.5 line-clamp-2 font-bengali text-[13px] font-bold text-text-primary">
         {primaryName}
       </h2>
 
@@ -56,7 +56,7 @@ const AdmissionHubUniversityCard: React.FC<AdmissionHubUniversityCardProps> = ({
         </p>
       )}
 
-      <p className="mt-1.5 max-w-full truncate text-[10px] font-medium text-text-secondary">
+      <p className="mt-1.5 max-w-full break-words font-bengali text-[11px] font-medium text-text-secondary">
         {countLine}
       </p>
     </Link>

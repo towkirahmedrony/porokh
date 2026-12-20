@@ -52,7 +52,7 @@ const AdmissionUnitListPage: React.FC = () => {
           {Array.from({ length: 6 }).map((_, index) => (
             <Skeleton
               key={`admission-unit-skeleton-${index}`}
-              className="h-[132px] rounded-[20px] bg-surface-elevated"
+              className="h-[150px] rounded-[20px] bg-surface-elevated"
             />
           ))}
         </div>
@@ -116,6 +116,9 @@ const AdmissionUnitListPage: React.FC = () => {
               key={unit.id}
               unit={unit}
               institutionSlug={university.slug}
+              universityName={universityName}
+              universityShortName={university.shortName}
+              logoUrl={university.logoUrl}
             />
           ))}
         </div>
