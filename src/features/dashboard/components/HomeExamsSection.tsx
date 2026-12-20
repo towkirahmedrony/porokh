@@ -485,22 +485,7 @@ const HomeExamsSection: React.FC = () => {
               modelTests.map((paper) => (
                 <ModelPaperCard key={paper.id} paper={paper} onOpen={openDetails} />
               ))
-            ) : (
-              <div className="rounded-[18px] bg-card-bg px-4 py-5">
-                <p className="font-['Noto_Sans_Bengali'] text-sm font-bold text-text-primary">
-                  {t('home.exams.emptyTitle')}
-                </p>
-                <p className="mt-1 font-['Noto_Sans_Bengali'] text-xs leading-5 text-text-secondary">
-                  {t('home.exams.emptyBody')}
-                </p>
-                <Link
-                  to="/exams/model"
-                  className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                >
-                  {t('home.exams.otherTracks')}
-                </Link>
-              </div>
-            )}
+            ) : null}
           </div>
         </>
       )}

@@ -60,9 +60,8 @@ export const homeExamService = {
   },
 
   /**
-   * Full papers only (`subject_id IS NULL`). Varsity content lives in the
-   * admission category, so the track is the only filter that works across all
-   * four targets.
+   * Full model tests only (`category = model_test`, `subject_id IS NULL`).
+   * Admission papers live in a different category and must not appear here.
    */
   async getModelTests(track: HomeExamTrack): Promise<ModelPaperListItem[]> {
     const { data, error } = await supabase
@@ -70,6 +69,7 @@ export const homeExamService = {
       .select(MODEL_PAPER_SELECT)
       .eq('track', track)
       .eq('is_published', true)
+      .eq('category', 'model_test')
       .is('subject_id', null)
       .order('created_at', { ascending: false })
       .limit(MODEL_TEST_LIMIT);
