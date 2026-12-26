@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import { InlineMath, BlockMath } from 'react-katex';
 import { clsx } from 'clsx';
 import DOMPurify from 'dompurify';
+import { convertPlainMath } from '../../utils/plainMath';
 
 interface MathDisplayProps {
   content?: string | null;
@@ -25,14 +26,20 @@ const MathDisplay: React.FC<MathDisplayProps> = memo(({
     // Splits string by $$...$$ or $...$ delimiters.
     // Using [\s\S] instead of dot (.) to match multiline equations safely
     const regex = /(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)/g;
-    return content.split(regex).filter(Boolean); // Remove empty strings
+    const split = (value: string) => value.split(regex).filter(Boolean);
+    // Plain-text math (e.g. "(25)/(2)", "∫ _0^10 ...") in non-$ segments is
+    // converted to $...$ and re-split; text parts still go through DOMPurify
+    // below, and existing $...$/$$...$$ segments are never touched.
+    return split(content).flatMap((part) =>
+      /^\$\$[\s\S]*\$\$$|^\$[\s\S]*\$$/.test(part) ? [part] : split(convertPlainMath(part)),
+    );
   }, [content, block]);
 
   if (!content) return null;
 
   return (
     <div 
-      className={clsx("text-base leading-relaxed inline-block w-full", className)}
+      className={clsx("text-base leading-relaxed inline-block w-full [&_.katex]:align-middle [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-0.5", className)}
       style={{ color: 'inherit' }}
     >
       {block ? (
