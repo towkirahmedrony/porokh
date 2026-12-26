@@ -29,10 +29,18 @@ const MathDisplay: React.FC<MathDisplayProps> = memo(({
     const split = (value: string) => value.split(regex).filter(Boolean);
     // Plain-text math (e.g. "(25)/(2)", "∫ _0^10 ...") in non-$ segments is
     // converted to $...$ and re-split; text parts still go through DOMPurify
-    // below, and existing $...$/$$...$$ segments are never touched.
-    return split(content).flatMap((part) =>
-      /^\$\$[\s\S]*\$\$$|^\$[\s\S]*\$$/.test(part) ? [part] : split(convertPlainMath(part)),
-    );
+    // below, and existing $...$/$$...$$ segments are never touched. A text
+    // segment containing any '$' (e.g. an unmatched price "$5") skips
+    // conversion entirely, so it cannot re-pair with an inserted marker.
+    return split(content).flatMap((part) => {
+      if (/^\$\$[\s\S]*\$\$$|^\$[\s\S]*\$$/.test(part)) return [part];
+      if (part.includes('$')) return [part];
+      try {
+        return split(convertPlainMath(part));
+      } catch {
+        return [part];
+      }
+    });
   }, [content, block]);
 
   if (!content) return null;
