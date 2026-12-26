@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import ReactMarkdown from 'react-markdown';
 import {
   AlertCircle,
   BookOpen,
@@ -55,7 +56,7 @@ interface ChatSession {
 interface SendMessageVariables {
   localMessageId: string;
   message: string;
-  subjectId: string;
+  subjectId: string | null;
   sessionId: string | null;
 }
 
@@ -183,10 +184,11 @@ const mapMessageRow = (row: unknown): ChatMessage | null => {
   };
 };
 
-const fetchChatSessions = async (): Promise<ChatSession[]> => {
+const fetchChatSessions = async (userId: string): Promise<ChatSession[]> => {
   const { data, error } = await supabase
     .from('ai_chat_sessions')
     .select('id, session_title, subject_id, created_at, last_active_at')
+    .eq('user_id', userId)
     .order('last_active_at', { ascending: false })
     .limit(SESSION_LIMIT);
 
@@ -215,7 +217,7 @@ const fetchChatMessages = async (sessionId: string): Promise<ChatMessage[]> => {
     .filter((message): message is ChatMessage => Boolean(message));
 };
 
-const deleteChatSession = async (sessionId: string): Promise<void> => {
+const deleteChatSession = async (userId: string, sessionId: string): Promise<void> => {
   const { error: messagesError } = await supabase
     .from('ai_chat_messages')
     .delete()
@@ -228,7 +230,8 @@ const deleteChatSession = async (sessionId: string): Promise<void> => {
   const { error: sessionError } = await supabase
     .from('ai_chat_sessions')
     .delete()
-    .eq('id', sessionId);
+    .eq('id', sessionId)
+    .eq('user_id', userId);
 
   if (sessionError) {
     throw new Error(sessionError.message);
@@ -239,6 +242,9 @@ const AIChatPage = () => {
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const queryClient = useQueryClient();
+  // Part of every chat query key: one account's chats must never be served
+  // from another account's cache entry on the same device.
+  const chatCacheUserId = user?.id ?? 'anonymous';
 
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -251,6 +257,9 @@ const AIChatPage = () => {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Session whose server messages have already been put on screen, so a
+  // refetch of the same session never overwrites optimistic local messages.
+  const hydratedSessionRef = useRef<string | null>(null);
 
   const userInitial = useMemo(() => {
     return user?.email?.trim()?.charAt(0)?.toUpperCase() || 'U';
@@ -280,8 +289,8 @@ const AIChatPage = () => {
     refetch: refetchSessions,
     isFetching: isSessionsFetching,
   } = useQuery({
-    queryKey: ['aiChatSessions'],
-    queryFn: fetchChatSessions,
+    queryKey: ['aiChatSessions', chatCacheUserId],
+    queryFn: () => fetchChatSessions(chatCacheUserId),
     enabled: Boolean(user),
     staleTime: 1000 * 30,
     retry: 2,
@@ -294,7 +303,7 @@ const AIChatPage = () => {
     refetch: refetchMessages,
     isFetching: isMessagesFetching,
   } = useQuery({
-    queryKey: ['aiChatMessages', activeSessionId],
+    queryKey: ['aiChatMessages', chatCacheUserId, activeSessionId],
     queryFn: () => fetchChatMessages(activeSessionId as string),
     enabled: Boolean(activeSessionId),
     staleTime: 1000 * 15,
@@ -330,15 +339,18 @@ const AIChatPage = () => {
       ]);
 
       if (data.sessionId) {
+        hydratedSessionRef.current = data.sessionId;
         setSessionId(data.sessionId);
         setActiveSessionId(data.sessionId);
       }
 
-      await queryClient.invalidateQueries({ queryKey: ['aiChatSessions'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['aiChatSessions', chatCacheUserId],
+      });
 
       if (data.sessionId) {
         await queryClient.invalidateQueries({
-          queryKey: ['aiChatMessages', data.sessionId],
+          queryKey: ['aiChatMessages', chatCacheUserId, data.sessionId],
         });
       }
     },
@@ -365,24 +377,29 @@ const AIChatPage = () => {
   });
 
   const deleteSessionMutation = useMutation({
-    mutationFn: deleteChatSession,
+    mutationFn: (deletedSessionId: string) =>
+      deleteChatSession(chatCacheUserId, deletedSessionId),
     onSuccess: async (_, deletedSessionId) => {
       if (activeSessionId === deletedSessionId) {
         setActiveSessionId(null);
         setSessionId(null);
         setMessages([]);
+        hydratedSessionRef.current = null;
       }
 
       setSessionToDelete(null);
 
-      await queryClient.invalidateQueries({ queryKey: ['aiChatSessions'] });
-      await queryClient.removeQueries({ queryKey: ['aiChatMessages', deletedSessionId] });
+      await queryClient.invalidateQueries({
+        queryKey: ['aiChatSessions', chatCacheUserId],
+      });
+      await queryClient.removeQueries({
+        queryKey: ['aiChatMessages', chatCacheUserId, deletedSessionId],
+      });
     },
   });
 
   const canSendMessage =
     Boolean(input.trim()) &&
-    Boolean(selectedSubject) &&
     !chatMutation.isPending &&
     input.trim().length <= MAX_MESSAGE_LENGTH;
 
@@ -393,22 +410,36 @@ const AIChatPage = () => {
     scrollRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, []);
 
+  // Account switch on a shared device: component state and the user's cached
+  // chat queries must not survive, otherwise A's messages stay on screen for B.
+  useEffect(() => {
+    setMessages([]);
+    setActiveSessionId(null);
+    setSessionId(null);
+    setSelectedSubject(null);
+    hydratedSessionRef.current = null;
+    queryClient.removeQueries({ queryKey: ['aiChatSessions', chatCacheUserId] });
+    queryClient.removeQueries({ queryKey: ['aiChatMessages', chatCacheUserId] });
+  }, [chatCacheUserId, queryClient]);
+
   useEffect(() => {
     scrollToLatestMessage();
   }, [messages, chatMutation.isPending, scrollToLatestMessage]);
 
   useEffect(() => {
-    if (loadedMessages.length > 0 && activeSessionId) {
-      setMessages(loadedMessages);
-      setSessionId(activeSessionId);
-    }
-  }, [activeSessionId, loadedMessages]);
+    if (!activeSessionId || isMessagesLoading || isMessagesError) return;
+    if (hydratedSessionRef.current === activeSessionId) return;
+
+    hydratedSessionRef.current = activeSessionId;
+    setMessages(loadedMessages);
+    setSessionId(activeSessionId);
+  }, [activeSessionId, isMessagesLoading, isMessagesError, loadedMessages]);
 
   useEffect(() => {
-    if (!isSubjectModalOpen && selectedSubject) {
+    if (!isSubjectModalOpen) {
       window.setTimeout(() => inputRef.current?.focus(), 80);
     }
-  }, [isSubjectModalOpen, selectedSubject]);
+  }, [isSubjectModalOpen]);
 
   useEffect(() => {
     const handleEscape = (event: globalThis.KeyboardEvent) => {
@@ -424,14 +455,14 @@ const AIChatPage = () => {
         return;
       }
 
-      if (isSubjectModalOpen && selectedSubject) {
+      if (isSubjectModalOpen) {
         setIsSubjectModalOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [isHistoryOpen, isSubjectModalOpen, selectedSubject, sessionToDelete]);
+  }, [isHistoryOpen, isSubjectModalOpen, sessionToDelete]);
 
   const handleSubjectSelect = useCallback(
     (subjectId: string) => {
@@ -445,6 +476,7 @@ const AIChatPage = () => {
       setIsSubjectModalOpen(false);
 
       if (isChangingSubject) {
+        hydratedSessionRef.current = null;
         setActiveSessionId(null);
         setSessionId(null);
         setMessages([]);
@@ -455,6 +487,8 @@ const AIChatPage = () => {
 
   const handleOpenSession = useCallback(
     (session: ChatSession) => {
+      hydratedSessionRef.current = null;
+      setMessages([]);
       setActiveSessionId(session.id);
       setSessionId(session.id);
       setInput('');
@@ -471,6 +505,7 @@ const AIChatPage = () => {
   );
 
   const handleNewChat = useCallback(() => {
+    hydratedSessionRef.current = null;
     setActiveSessionId(null);
     setSessionId(null);
     setMessages([]);
@@ -483,7 +518,7 @@ const AIChatPage = () => {
     (messageText: string, retryMessageId?: string) => {
       const trimmedMessage = messageText.trim();
 
-      if (!trimmedMessage || !selectedSubject || chatMutation.isPending) return;
+      if (!trimmedMessage || chatMutation.isPending) return;
       if (trimmedMessage.length > MAX_MESSAGE_LENGTH) return;
 
       const localMessageId = retryMessageId || createId();
@@ -517,7 +552,7 @@ const AIChatPage = () => {
       chatMutation.mutate({
         localMessageId,
         message: trimmedMessage,
-        subjectId: selectedSubject.id,
+        subjectId: selectedSubject?.id ?? null,
         sessionId,
       });
     },
@@ -561,7 +596,16 @@ const AIChatPage = () => {
           aria-modal="true"
           aria-labelledby="ai-subject-modal-title"
         >
-          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-border-color bg-surface-elevated shadow-2xl">
+          <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border-color bg-surface-elevated shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setIsSubjectModalOpen(false)}
+              aria-label={t('ai.closeSubjectAria')}
+              className="absolute right-4 top-4 rounded-full p-2 text-text-secondary transition hover:bg-secondary"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+
             <div className="p-6 sm:p-8">
               <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <Sparkles className="h-8 w-8" aria-hidden="true" />
@@ -996,7 +1040,21 @@ const AIChatPage = () => {
                           : 'rounded-tl-none border border-border-color bg-surface text-text-primary'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      {message.role === 'assistant' ? (
+                        <div className="break-words [&>p]:mb-2 [&>p:last-child]:mb-0 [&>ul]:mb-2 [&>ul]:list-disc [&>ul]:pl-5 [&>ol]:mb-2 [&>ol]:list-decimal [&>ol]:pl-5 [&>li]:mb-1 [&>h1]:mb-2 [&>h1]:text-lg [&>h1]:font-bold [&>h2]:mb-2 [&>h2]:text-base [&>h2]:font-bold [&>h3]:mb-1 [&>h3]:font-semibold [&>a]:font-semibold [&>a]:underline [&>a]:underline-offset-2 [&>blockquote]:border-l-2 [&>blockquote]:pl-3 [&>blockquote]:italic [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-secondary [&_pre]:p-3 [&_code]:break-words">
+                          <ReactMarkdown
+                            components={{
+                              a: ({ node: _node, ...props }) => (
+                                <a {...props} target="_blank" rel="noopener noreferrer" />
+                              ),
+                            }}
+                          >
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      )}
                     </div>
 
                     <div className="mt-1.5 flex items-center gap-2 text-[11px] text-text-secondary">
@@ -1050,12 +1108,6 @@ const AIChatPage = () => {
 
       <footer className="fixed inset-x-0 bottom-0 z-30 bg-app/90 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 backdrop-blur-md sm:px-6 sm:pb-6">
         <div className="mx-auto max-w-4xl">
-          {!selectedSubject && (
-            <div className="mb-3 rounded-2xl border border-border-color bg-surface px-4 py-3 text-sm text-text-secondary">
-              {t('ai.selectSubjectFirst')}
-            </div>
-          )}
-
           <form
             onSubmit={handleSendMessage}
             className="flex items-center gap-2 rounded-[1.75rem] border border-border-color bg-surface-elevated px-4 py-2 shadow-lg transition focus-within:ring-2 focus-within:ring-focus-ring"
@@ -1071,7 +1123,7 @@ const AIChatPage = () => {
                   ? t('ai.inputPlaceholderSubject', { subject: pickLang(language, selectedSubject.name_bn, selectedSubject.name_en) })
                   : t('ai.inputPlaceholder')
               }
-              disabled={!selectedSubject || chatMutation.isPending}
+              disabled={chatMutation.isPending}
               className="min-w-0 flex-1 border-none bg-transparent py-3 text-text-primary placeholder:text-text-secondary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               autoComplete="off"
               aria-label={t('ai.inputAria')}

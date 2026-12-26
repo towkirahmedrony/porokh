@@ -1,6 +1,7 @@
 {
-  "version": "1.0.3",
-  "buildId": "02fab47bc859",
+  "version": "1.0.5",
+  "buildId": "7eb94b9a3356",
   "channel": "production-android",
-  "builtAt": "2026-11-15T18:36:58.821Z"
+  "builtAt": "2026-12-26T17:05:06.488Z",
+  "revision": 288
 }

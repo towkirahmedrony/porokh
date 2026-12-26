@@ -1,5 +1,6 @@
 import apiClient from '@/shared/lib/apiClient';
 import { supabase } from '@/shared/lib/supabase';
+import { fetchPaperQuestionCounts } from '@/shared/lib/paperQuestionCounts';
 import {
   MODEL_TRACKS,
   isModelTrack,
@@ -103,8 +104,6 @@ interface ModelSummaryRow {
 const MODEL_SUMMARY_SELECT =
   'id, track, subject_id, subjects:subject_id ( slug, name_bn, name_en, icon_url, sequence )';
 
-const COUNT_CHUNK_SIZE = 200;
-
 const timeValue = (value: string | null | undefined): number | null => {
   if (!value) return null;
   const parsed = Date.parse(value);
@@ -124,37 +123,7 @@ export const getModelPaperAvailability = (
   return 'available';
 };
 
-export async function fetchQuestionCounts(examIds: string[]): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  if (examIds.length === 0) return counts;
-
-  const chunks: string[][] = [];
-  for (let index = 0; index < examIds.length; index += COUNT_CHUNK_SIZE) {
-    chunks.push(examIds.slice(index, index + COUNT_CHUNK_SIZE));
-  }
-
-  const results = await Promise.all(
-    chunks.map(async (chunk) => {
-      const { data, error } = await supabase
-        .from('exam_paper_questions')
-        .select('exam_id')
-        .in('exam_id', chunk);
-
-      return { data, error };
-    })
-  );
-
-  for (const result of results) {
-    if (result.error || !result.data) continue;
-
-    for (const row of result.data) {
-      if (!row.exam_id) continue;
-      counts.set(row.exam_id, (counts.get(row.exam_id) ?? 0) + 1);
-    }
-  }
-
-  return counts;
-}
+export const fetchQuestionCounts = fetchPaperQuestionCounts;
 
 const unwrap = <T>(payload: unknown): T => {
   const envelope = payload as { data?: T } | null;

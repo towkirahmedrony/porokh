@@ -1,5 +1,6 @@
 import apiClient from '@/shared/lib/apiClient';
 import { supabase } from '@/shared/lib/supabase';
+import { fetchPaperQuestionCounts as fetchQuestionCounts } from '@/shared/lib/paperQuestionCounts';
 import { buildAdmissionCatalog } from '../lib/admissionAdapter';
 import {
   buildUniversityUnits,
@@ -79,44 +80,6 @@ const INSTITUTION_SELECT = `
   type,
   is_active
 `;
-
-const COUNT_CHUNK_SIZE = 200;
-
-async function fetchQuestionCounts(
-  examIds: string[]
-): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  if (examIds.length === 0) return counts;
-
-  const chunks: string[][] = [];
-  for (let index = 0; index < examIds.length; index += COUNT_CHUNK_SIZE) {
-    chunks.push(examIds.slice(index, index + COUNT_CHUNK_SIZE));
-  }
-
-  const results = await Promise.all(
-    chunks.map(async (chunk) => {
-      const { data, error } = await supabase
-        .from('exam_paper_questions')
-        .select('exam_id')
-        .in('exam_id', chunk);
-
-      return { data, error };
-    })
-  );
-
-  for (const result of results) {
-    // Question counts are optional metadata. A failed count must not hide the
-    // exams themselves, so this is the only intentionally non-fatal read.
-    if (result.error || !result.data) continue;
-
-    for (const row of result.data) {
-      if (!row.exam_id) continue;
-      counts.set(row.exam_id, (counts.get(row.exam_id) ?? 0) + 1);
-    }
-  }
-
-  return counts;
-}
 
 export const admissionService = {
   async getExamPapers(): Promise<AdmissionExamPaperRow[]> {

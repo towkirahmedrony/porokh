@@ -1,0 +1,29 @@
+import{aU as R,s as O,aM as k}from"./index-DC5ufsnc.js";import{r as P}from"./react-vendor-Bh4Q7a3k.js";import{a as q}from"./query-vendor-fEX6ZP9J.js";import{f as U}from"./contentVersion-BIys0GEQ.js";function v(t){const{cacheKey:i,scope:e,entity:a,fetcher:s,idOf:u,enabled:p=!0,staleTime:w}=t,[_,N]=P.useState(void 0),[b,y]=P.useState(!1),C=P.useRef(R());P.useEffect(()=>{let c=!1;return y(!1),C.current.getCollection(i).then(f=>{c||(N(f==null?void 0:f.items),y(!0))}).catch(()=>{c||y(!0)}),()=>{c=!0}},[i]);const d=q({queryKey:["content-cache",i],enabled:p,staleTime:w??1e3*60*5,gcTime:1e3*60*30,retry:1,queryFn:async()=>{const c=C.current,f=await U(a),l=await c.getCollection(i);if(l&&f&&l.meta.version===f)return l.items;const m=await s();try{await c.putCollection({key:i,scope:e,entity:a,items:m,version:f,idOf:u}),await c.enforceLimit()}catch{}return m}}),g=d.data??_??[],r=d.data!==void 0||_!==void 0;return{data:g,isPending:p&&!r&&!b||p&&!r&&d.isPending&&!b,isFetching:d.isFetching,isError:d.isError&&!r,error:d.error,fromCache:d.data===void 0&&_!==void 0,refetch:async()=>{await d.refetch()}}}const K=`
+  id,
+  title,
+  title_en,
+  exam_year_label,
+  exam_session,
+  shift,
+  paper_set,
+  duration_min,
+  total_marks,
+  default_negative_marks,
+  is_premium,
+  created_at,
+  admission_unit_id
+`,G=`
+  id,
+  institution_id,
+  name_bn,
+  name_en,
+  code,
+  display_order
+`,Q=`
+  id,
+  name_bn,
+  name_en,
+  short_name,
+  logo_url,
+  type
+`,B=120,T=t=>O.from(t),h=t=>t&&typeof t=="object"&&!Array.isArray(t)?t:null,o=t=>typeof t=="string"&&t.trim()?t.trim():null,x=t=>{if(t==null)return null;const i=typeof t=="number"?t:Number(t);return Number.isFinite(i)?i:null},X=t=>t===!0,A=t=>Array.isArray(t)?t:[],F=t=>{if(!t)return-1;const i=t.replace(/[০-৯]/g,s=>String("০১২৩৪৫৬৭৮৯".indexOf(s))),e=i.match(/(?:19|20)\d{2}/);if(e)return Number(e[0]);const a=i.match(/\d{2}/);return a?2e3+Number(a[0]):-1},j=(t,i)=>{const e=F(i.yearLabel)-F(t.yearLabel);if(e!==0)return e;const a=(t.shift??"").localeCompare(i.shift??"","en",{numeric:!0});if(a!==0)return a;const s=(t.paperSet??"").localeCompare(i.paperSet??"","en",{numeric:!0});return s!==0?s:(i.createdAt??"").localeCompare(t.createdAt??"")};async function D(t){const i=new Map;if(t.length===0)return i;const e=[];for(let s=0;s<t.length;s+=B)e.push(t.slice(s,s+B));const a=await Promise.all(e.map(async s=>{const{data:u,error:p}=await O.from("exam_paper_questions").select("exam_id").in("exam_id",s);return{data:u,error:p}}));for(const s of a)if(!(s.error||!s.data))for(const u of s.data)u.exam_id&&i.set(u.exam_id,(i.get(u.exam_id)??0)+1);return i}const H=(t,i)=>{var u;const e=h(t),a=o(e==null?void 0:e.id),s=o(e==null?void 0:e.title);return!e||!a||!s?null:{id:a,title:s,titleEn:o(e.title_en),yearLabel:o(e.exam_year_label)??o(e.exam_session)??((u=s.match(/(?:19|20)\d{2}(?:[-–]\d{2})?/))==null?void 0:u[0])??null,examSession:o(e.exam_session),shift:o(e.shift),paperSet:o(e.paper_set),durationMin:x(e.duration_min),totalMarks:x(e.total_marks),negativeMarks:x(e.default_negative_marks),isPremium:X(e.is_premium),questionCount:i,createdAt:o(e.created_at)}};async function V(){const{data:t,error:i}=await T("exam_papers").select(K).eq("category","admission").eq("is_published",!0).not("admission_unit_id","is",null);if(i)throw new Error(i.message);const e=A(t).filter(r=>h(r)!==null);if(e.length===0)return[];const a=await D(e.map(r=>{var n;return o((n=h(r))==null?void 0:n.id)}).filter(r=>!!r)),u=[...new Set(e.map(r=>{var n;return o((n=h(r))==null?void 0:n.admission_unit_id)}).filter(r=>!!r))],{data:p,error:w}=await T("admission_units").select(G).in("id",u);if(w)throw new Error(w.message);const _=new Map;for(const r of A(p)){const n=h(r),c=o(n==null?void 0:n.id);n&&c&&_.set(c,n)}const N=[...new Set([..._.values()].map(r=>o(r.institution_id)).filter(r=>!!r))],{data:b,error:y}=await T("institutions").select(Q).in("id",N);if(y)throw new Error(y.message);const C=new Map;for(const r of A(b)){const n=h(r),c=o(n==null?void 0:n.id);n&&c&&C.set(c,n)}const d=new Map,g=new Map;for(const r of e){const n=h(r),c=o(n==null?void 0:n.id),f=o(n==null?void 0:n.admission_unit_id);if(!n||!c||!f)continue;const l=_.get(f),m=o(l==null?void 0:l.institution_id);if(!l||!m)continue;const E=C.get(m);if(!E)continue;const M=H(n,a.get(c)??0);if(!M)continue;let S=d.get(f);S||(S={id:f,institutionId:m,nameBn:o(l.name_bn)??o(l.code)??"",nameEn:o(l.name_en),code:o(l.code)??"",displayOrder:x(l.display_order),papers:[]},d.set(f,S)),S.papers.push(M);let I=g.get(m);I||(I={id:m,nameBn:o(E.name_bn)??"",nameEn:o(E.name_en),shortName:o(E.short_name),logoUrl:o(E.logo_url),type:o(E.type),units:[]},g.set(m,I))}for(const r of d.values())r.papers.sort(j);for(const r of g.values())r.units=[...d.values()].filter(n=>n.institutionId===r.id).sort((n,c)=>(n.displayOrder??Number.MAX_SAFE_INTEGER)-(c.displayOrder??Number.MAX_SAFE_INTEGER)||n.code.localeCompare(c.code,"bn",{numeric:!0}));return[...g.values()].filter(r=>r.units.length>0).sort((r,n)=>L(n)-L(r)||r.nameBn.localeCompare(n.nameBn,"bn"))}const L=t=>t.units.reduce((i,e)=>i+e.papers.length,0);function W(t,i){for(const e of t)for(const a of e.units){const s=a.papers.find(u=>u.id===i);if(s)return{institution:e,unit:a,paper:s}}return null}function $(t,i){for(const e of t){const a=e.units.find(s=>s.id===i);if(a)return{institution:e,unit:a}}return null}function tt(){const t=v({cacheKey:"global:papers",scope:k,entity:"papers",fetcher:V,idOf:i=>i.id,staleTime:3e5});return{catalog:t.data,isPending:t.isPending,isError:t.isError,isFetching:t.isFetching,error:t.error,refetch:t.refetch}}export{tt as a,W as b,$ as f,L as p,v as u};

@@ -1,4 +1,5 @@
 import { supabase } from '@/shared/lib/supabase';
+import { fetchPaperQuestionCounts as fetchQuestionCounts } from '@/shared/lib/paperQuestionCounts';
 import type {
   PastPaper,
   PastPaperInstitution,
@@ -54,8 +55,6 @@ const INSTITUTION_SELECT = `
   type
 `;
 
-const COUNT_CHUNK_SIZE = 120;
-
 /**
  * `exam_papers` and `admission_units` are newer than the committed Supabase type
  * snapshot, so they are read through this one narrow helper and every field is
@@ -110,38 +109,6 @@ const comparePapers = (a: PastPaper, b: PastPaper): number => {
 
   return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
 };
-
-async function fetchQuestionCounts(examIds: string[]): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  if (examIds.length === 0) return counts;
-
-  const chunks: string[][] = [];
-  for (let index = 0; index < examIds.length; index += COUNT_CHUNK_SIZE) {
-    chunks.push(examIds.slice(index, index + COUNT_CHUNK_SIZE));
-  }
-
-  const results = await Promise.all(
-    chunks.map(async (chunk) => {
-      const { data, error } = await supabase
-        .from('exam_paper_questions')
-        .select('exam_id')
-        .in('exam_id', chunk);
-      return { data, error };
-    })
-  );
-
-  for (const result of results) {
-    // A missing count must not hide the paper itself; the row then reports zero
-    // questions and the paper page can still be opened.
-    if (result.error || !result.data) continue;
-    for (const row of result.data) {
-      if (!row.exam_id) continue;
-      counts.set(row.exam_id, (counts.get(row.exam_id) ?? 0) + 1);
-    }
-  }
-
-  return counts;
-}
 
 const toPastPaper = (raw: unknown, count: number): PastPaper | null => {
   const row = asRecord(raw);
