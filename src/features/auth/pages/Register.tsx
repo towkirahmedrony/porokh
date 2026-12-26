@@ -16,11 +16,11 @@ export default function Register() {
         {/* Logo, Title and Subtitle */}
         <div className="mb-8 flex flex-col items-center">
           <img 
-            src="/icons/header.webp" 
+            src="/icons/porokh-logo.svg" 
             alt="Porokh (পরোখ) logo" 
-            width={720}
-            height={240}
-            className="h-12 w-auto object-contain drop-shadow-sm mb-2"
+            width={512}
+            height={512}
+            className="h-16 w-16 object-contain drop-shadow-sm mb-3"
           />
           <h1 className="text-2xl font-bold tracking-tight mb-0.5 text-text-primary">
             {t('brand.name')}
