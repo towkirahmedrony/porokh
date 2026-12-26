@@ -1,5 +1,6 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import RegisterForm from '../components/RegisterForm';
+import AuthBrandHeader from '../components/AuthBrandHeader';
 import { rememberPendingVerificationEmail } from '../utils/pendingVerification';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 
@@ -14,21 +15,7 @@ export default function Register() {
       <div className="w-full max-w-[400px] flex flex-col items-center">
         
         {/* Logo, Title and Subtitle */}
-        <div className="mb-8 flex flex-col items-center">
-          <img 
-            src="/icons/porokh-logo.svg" 
-            alt="Porokh (পরোখ) logo" 
-            width={512}
-            height={512}
-            className="h-16 w-16 object-contain drop-shadow-sm mb-3"
-          />
-          <h1 className="text-2xl font-bold tracking-tight mb-0.5 text-text-primary">
-            {t('brand.name')}
-          </h1>
-          <p className="text-[13px] font-medium tracking-[0.08em] uppercase text-text-secondary">
-            {t('auth.brandTagline')}
-          </p>
-          
+        <AuthBrandHeader>
           {refCode && (
             <div className="mt-3 px-4 py-1.5 rounded-full bg-badge-bg border border-border-color">
               <p className="text-xs font-bold text-badge-text">
@@ -36,7 +23,7 @@ export default function Register() {
               </p>
             </div>
           )}
-        </div>
+        </AuthBrandHeader>
 
         {/* Registration Form */}
         <RegisterForm

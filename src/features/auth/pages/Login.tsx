@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import LoginForm from '../components/LoginForm';
 import SocialLogin from '../components/SocialLogin';
+import AuthBrandHeader from '../components/AuthBrandHeader';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 
 export default function Login() {
@@ -11,21 +12,7 @@ export default function Login() {
       <div className="w-full max-w-[400px] flex flex-col items-center">
         
         {/* Logo, Title and Subtitle */}
-        <div className="mb-8 flex flex-col items-center">
-          <img 
-            src="/icons/porokh-logo.svg" 
-            alt="Porokh (পরোখ) logo" 
-            width={512}
-            height={512}
-            className="h-16 w-16 object-contain drop-shadow-sm mb-3"
-          />
-          <h1 className="text-2xl font-bold tracking-tight mb-0.5 text-text-primary">
-            {t('brand.name')}
-          </h1>
-          <p className="text-[13px] font-medium tracking-[0.08em] uppercase text-text-secondary">
-            {t('auth.brandTagline')}
-          </p>
-        </div>
+        <AuthBrandHeader />
 
         {/* Form Elements */}
         <LoginForm />
