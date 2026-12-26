@@ -6,9 +6,10 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
  *
  * The logo glyph is inlined (not <img>) so its fill can follow the theme
  * primary token — identical to the login button's bg-primary, including
- * runtime preset overrides. The viewBox is cropped to the glyph bounds
- * (x 131–262, y 93–418 in the 512x512 source mark) plus 10px padding, so
- * h-16 renders the glyph at nearly full height instead of ~40px.
+ * runtime preset overrides. The viewBox is cropped to the glyph's true
+ * bounding box in the 512x512 source mark (x 131.192–381.684,
+ * y 93.512–418.488, measured with getBBox) plus 10 units of padding, so
+ * h-16 renders the whole mark at ~60px tall instead of ~40px, uncropped.
  */
 export default function AuthBrandHeader({ children }: { children?: ReactNode }) {
   const { t } = useLanguage();
@@ -16,7 +17,7 @@ export default function AuthBrandHeader({ children }: { children?: ReactNode }) 
   return (
     <div className="mb-10 flex flex-col items-center">
       <svg
-        viewBox="121 83 151 345"
+        viewBox="121.19 83.51 270.49 344.98"
         fill="currentColor"
         className="h-16 w-auto text-primary drop-shadow-sm mb-3"
         role="img"
