@@ -1,4 +1,7 @@
 import { useCallback, useMemo } from 'react';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { readThroughCollection } from '@/shared/lib/contentCacheIO';
+import { userScope } from '@/shared/lib/contentCache';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -17,6 +20,7 @@ import { dedupeQuestions } from '../services/questionBankMapper';
 import {
   DEFAULT_QUESTION_BANK_FILTERS,
   type QuestionBankFilterState,
+  type QuestionBankPage,
   type QuestionBankLevel,
   type QuestionBankQuestion,
   type QuestionBankTrack,
@@ -51,6 +55,27 @@ interface BankReaderOptions {
 
 const EMPTY_SEQUENCE = new Map<string, number>();
 
+/** A stable cache key for a filter scope, independent of object key order. */
+const filterCacheKey = (scope: BankReadScope, filters: QuestionBankFilterState): string => {
+  const parts = [
+    scope.level,
+    scope.track ?? '',
+    scope.examId ?? '',
+    scope.subjectId ?? '',
+    scope.chapterId ?? '',
+    scope.topicId ?? '',
+    scope.universityId ?? '',
+    scope.admissionUnitId ?? '',
+    scope.year ?? '',
+    filters.search ?? '',
+    filters.sortBy ?? '',
+    String(filters.bookmarkedOnly ?? false),
+    String(filters.mistakesOnly ?? false),
+    String(filters.premiumOnly ?? false),
+  ];
+  return parts.join('|');
+};
+
 /**
  * The question list behind a read screen.
  *
@@ -65,7 +90,9 @@ export function useBankReader(
   options: BankReaderOptions = {}
 ) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const fetchAll = options.fetchAll ?? false;
+  const scopeKey = user?.id ? userScope(user.id) : 'anon';
 
   const filters = useMemo<QuestionBankFilterState>(
     () => ({
@@ -109,7 +136,16 @@ export function useBankReader(
 
   const wholeQuery = useQuery({
     queryKey: ['question-bank', 'read', 'all', filters],
-    queryFn: () => fetchAllQuestionPages(filters),
+    queryFn: async () => {
+      const { items } = await readThroughCollection<QuestionBankPage>({
+        cacheKey: `questions:${scopeKey}:paper:${filterCacheKey(scope, { ...filters, listView: true })}`,
+        scope: scopeKey,
+        entity: 'questions',
+        idOf: () => 'page',
+        fetcher: async () => [await fetchAllQuestionPages(filters)],
+      });
+      return items[0];
+    },
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 2,
     enabled: enabled && fetchAll,

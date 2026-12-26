@@ -1,12 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCachedCollection } from '@/shared/lib/useCachedCollection';
+import { globalScope } from '@/shared/lib/contentCache';
 import { fetchQuestionBankHub } from '../services/questionBankHubService';
 import {
   EMPTY_QUESTION_BANK_HUB,
   type QuestionBankHubMode,
+  type QuestionBankHubPayload,
 } from '../types/questionBankHub';
 
 /**
- * The hub read, cached per mode.
+ * The hub read, cached per mode in IndexedDB (version-checked).
  *
  * Stale-while-revalidate on purpose: returning from the list must not flash a
  * skeleton over content the student saw a moment ago, while a tab that has been
@@ -16,17 +18,20 @@ import {
  * guesses which bank the student gets.
  */
 export function useQuestionBankHub(mode: QuestionBankHubMode | null) {
-  const query = useQuery({
-    queryKey: ['question-bank', 'hub', mode],
-    queryFn: () => fetchQuestionBankHub(mode),
+  const query = useCachedCollection<{ payload: QuestionBankHubPayload }>({
+    cacheKey: `global:hub:${mode ?? 'default'}`,
+    scope: globalScope,
+    entity: 'hub',
     enabled: mode !== null,
+    idOf: () => 'hub',
+    fetcher: async () => [{ payload: await fetchQuestionBankHub(mode) }],
     staleTime: 1000 * 60 * 5,
-    gcTime: 1000 * 60 * 30,
-    retry: 1,
   });
 
+  const payload = query.data[0]?.payload ?? EMPTY_QUESTION_BANK_HUB;
+
   return {
-    payload: query.data ?? EMPTY_QUESTION_BANK_HUB,
+    payload,
     /** True only while there is nothing to show for this mode yet. */
     isPending: mode !== null && query.isPending,
     isError: query.isError,

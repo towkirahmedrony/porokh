@@ -317,9 +317,39 @@ const Arena: React.FC = () => {
     timeLeftRef.current = remaining;
 
     const draft = normalizeAttemptAnswers(state.answers_draft);
-    setUserAnswers(draft);
+    setUserAnswers((previous) => ({ ...previous, ...draft }));
     lastSavedDraftRef.current = JSON.stringify(draft);
   }, [isAttemptMode, attemptStateQuery.data, initialDurationSeconds]);
+
+  // Merge any locally persisted answers (saved before a crash/close) on top of
+  // the server draft so nothing typed offline is lost.
+  useEffect(() => {
+    if (!isAttemptMode || !attemptId) return;
+    let cancelled = false;
+    void offline
+      .recoverAttempt(attemptId)
+      .then(({ answers }) => {
+        if (cancelled || !answers || answers.length === 0) return;
+        const local: Record<string, string> = {};
+        for (const answer of answers) {
+          if (answer?.questionId && typeof answer.value === 'string') {
+            local[answer.questionId] = answer.value;
+          }
+        }
+        setUserAnswers((previous) => {
+          const merged: Record<string, string> = { ...previous };
+          // Local pending work wins when it exists; server draft fills the rest.
+          for (const [qid, value] of Object.entries(local)) {
+            if (merged[qid] === undefined || merged[qid] === '') merged[qid] = value;
+          }
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAttemptMode, attemptId, offline]);
 
   useEffect(() => {
     if (!isQuizMode || !attemptId || questions.length === 0) return;
@@ -440,6 +470,28 @@ const Arena: React.FC = () => {
       });
     },
     onError: (error) => {
+      const noResponse = !(error as { response?: unknown })?.response;
+      // A network drop while submitting an attempt queues it durably so the
+      // same idempotent session id is retried when connectivity returns — no
+      // duplicate attempt and no second quota charge.
+      if (isAttemptMode && attemptId && noResponse) {
+        void offline
+          .queueSubmission(
+            attemptId,
+            userAnswers,
+            questions.map((q) => q.id)
+          )
+          .then(() => {
+            toast.success(t('admission.exam.submissionQueued'));
+          })
+          .catch(() => {
+            // fall through to the generic message below
+          });
+        hasSubmittedRef.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+
       toast.error(
         resolveSubmitErrorMessage(error, {
           generic: t('exam.submitFailed'),
@@ -545,10 +597,16 @@ const Arena: React.FC = () => {
       [questionId]: String(optionId),
     }));
 
+    // Durable local persistence for every attempt answer so a crash, app
+    // close or network drop never loses the student's choice.
+    if (isAttemptMode && attemptId) {
+      void offline.saveAnswer(attemptId, questionId, String(optionId)).catch(() => {});
+    }
+
     if (isQuizMode && !quizReveals[questionId] && !isQuizAnswerPending) {
       answerQuizQuestion({ questionId, optionId: String(optionId) });
     }
-  }, [isQuizMode, quizReveals, isQuizAnswerPending, answerQuizQuestion]);
+  }, [isQuizMode, quizReveals, isQuizAnswerPending, answerQuizQuestion, isAttemptMode, attemptId, offline]);
 
   const saveQuizPosition = useCallback(
     (nextIndex: number) => {

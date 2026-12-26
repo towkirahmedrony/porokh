@@ -1,4 +1,6 @@
 import './splash/appSplash';
+import { initConnectivity } from '@/shared/lib/connectivityBootstrap';
+initConnectivity();
 window.addEventListener('vite:preloadError', () => {
   if (!sessionStorage.getItem('chunk-reloaded')) {
     sessionStorage.setItem('chunk-reloaded', '1');

@@ -452,13 +452,18 @@ export const queueOfflineSubmission = async (
   const existing = await storage.getSubmission(attemptId);
   if (existing && existing.status === 'confirmed') return existing;
 
+  const idempotencyKey = submissionIdempotencyKey(attemptId);
   const submission: SubmissionRecord = {
     attemptId,
     userId,
     status: 'pending',
-    idempotencyKey: submissionIdempotencyKey(attemptId),
+    idempotencyKey,
     payload: {
       attempt_id: attemptId,
+      // Reuse the stable idempotency key as the backend's session_id so a
+      // retry after network loss collides with the first attempt instead of
+      // creating a second submission or charging quota twice.
+      session_id: idempotencyKey,
       answers: { ...answers },
       question_ids: [...questionIds],
     },

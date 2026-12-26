@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { fetchPastPaperCatalog } from '../services/questionBankPastPaperService';
+import { useCachedCollection } from '@/shared/lib/useCachedCollection';
+import { globalScope } from '@/shared/lib/contentCache';
 import type { PastPaperInstitution } from '../types/pastPaper';
 
 /**
- * The past-paper catalog, cached for every screen of the drill-down.
+ * The past-paper catalog, cached for every screen of the drill-down and stored
+ * in IndexedDB so it shows instantly and survives offline.
  *
  * Home, institution, unit and paper all read this one key, so a count on a tile,
  * the unit list behind it and the paper's own question count come from the same
@@ -12,16 +14,17 @@ import type { PastPaperInstitution } from '../types/pastPaper';
  * to disagree.
  */
 export function usePastPaperCatalog() {
-  const query = useQuery({
-    queryKey: ['question-bank', 'past-papers'],
-    queryFn: fetchPastPaperCatalog,
+  const query = useCachedCollection<PastPaperInstitution>({
+    cacheKey: 'global:papers',
+    scope: globalScope,
+    entity: 'papers',
+    fetcher: fetchPastPaperCatalog,
+    idOf: (item) => item.id,
     staleTime: 1000 * 60 * 5,
-    gcTime: 1000 * 60 * 30,
-    retry: 1,
   });
 
   return {
-    catalog: (query.data ?? []) as PastPaperInstitution[],
+    catalog: query.data,
     isPending: query.isPending,
     isError: query.isError,
     isFetching: query.isFetching,

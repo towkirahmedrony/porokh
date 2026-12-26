@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/shared/lib/supabase';
 import { buildApiUrl } from '@/shared/lib/apiConfig';
 import { purgePersistedQueryCache } from '@/shared/lib/queryClient';
+import { clearUserContentCache } from '@/shared/lib/contentCache';
 import { authService } from '../services/authService';
 import type { AppUser, AuthContextType, ProfileStatus } from '../types/auth';
 import {
@@ -268,6 +269,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (signedOutUserId) {
         clearCachedProfile(signedOutUserId);
         purgePersistedQueryCache();
+        void clearUserContentCache(signedOutUserId);
       }
 
       activeUserIdRef.current = null;
@@ -295,6 +297,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const previousUserId = activeUserIdRef.current;
     if (previousUserId && previousUserId !== nextUserId) {
       clearCachedProfile(previousUserId);
+      void clearUserContentCache(previousUserId);
       cachedProfileUserIdRef.current = null;
       purgePersistedQueryCache();
     }
@@ -382,6 +385,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       // Account-scoped local data must not outlive the session on this device.
       clearCachedProfile(signingOutUserId);
+      if (signingOutUserId) void clearUserContentCache(signingOutUserId);
       purgePersistedQueryCache();
 
       sessionRef.current = null;

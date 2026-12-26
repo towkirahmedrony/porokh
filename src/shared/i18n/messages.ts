@@ -251,6 +251,10 @@ const bn = {
   'offline.dashboardEmptyBody':
     'ড্যাশবোর্ড দেখতে একবার ইন্টারনেট সংযোগসহ অ্যাপটি খোলো। এরপর তথ্য ফোনে সেভ থাকবে এবং অফলাইনেও দেখা যাবে।',
   'offline.cachedNotice': 'সেভ করা তথ্য দেখানো হচ্ছে',
+  'offline.slowTitle': 'সার্ভার ধীরে সাড়া দিচ্ছে',
+  'offline.slowBody': 'সার্ভার চালু হচ্ছে। কিছুক্ষণ অপেক্ষা করো, নিজে থেকেই লোড হবে।',
+  'offline.serverErrorTitle': 'সার্ভারে সমস্যা হচ্ছে',
+  'offline.serverErrorBody': 'আমাদের সার্ভারে সাময়িক সমস্যা। একটু পর আবার চেষ্টা করো।',
   'home.bannerFallbackDescription': 'বিস্তারিত দেখো',
   'home.bannerFallbackButton': 'ক্লিক করো',
   'home.bannerSlide': 'স্লাইড {index}',
@@ -2292,6 +2296,10 @@ const en: Record<AppMessageKey, string> = {
   'offline.dashboardEmptyBody':
     'Open the app once with an internet connection to load your dashboard. It is then saved on this device and stays available offline.',
   'offline.cachedNotice': 'Showing saved data',
+  'offline.slowTitle': 'The server is responding slowly',
+  'offline.slowBody': 'The server is waking up. Give it a moment — it will load on its own.',
+  'offline.serverErrorTitle': 'Server problem',
+  'offline.serverErrorBody': 'We are having a temporary server problem. Please try again shortly.',
   'home.bannerFallbackDescription': 'View details',
   'home.bannerFallbackButton': 'Click here',
   'home.bannerSlide': 'Slide {index}',

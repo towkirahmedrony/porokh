@@ -134,7 +134,12 @@ export const buildSubmissionStorageKey = (scope: string): string =>
 
 function getSessionStorage(): Storage | null {
   try {
-    return typeof window !== 'undefined' ? window.sessionStorage : null;
+    // localStorage (not sessionStorage) so a submission id survives the app
+    // being closed and reopened; without it, retrying after a restart would
+    // mint a new id and the backend could not recognise the duplicate.
+    return typeof window !== 'undefined'
+      ? window.localStorage ?? window.sessionStorage
+      : null;
   } catch {
     return null;
   }
