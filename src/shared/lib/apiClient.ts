@@ -207,7 +207,14 @@ apiClient.interceptors.response.use(
       reportNetworkSuccess();
 
       if (response.status >= 500) {
-        reportConnectionIssue('server_error');
+        // 502/503/504 are the Render gateway while the free instance is
+        // waking up or restarting — that is "slow/cold start", not a broken
+        // server. A real 500 is the only true server-error signal.
+        const isGatewayColdStart =
+          response.status === 502 ||
+          response.status === 503 ||
+          response.status === 504;
+        reportConnectionIssue(isGatewayColdStart ? 'slow' : 'server_error');
       } else if (response.status === 401) {
         reportConnectionIssue('session_expired');
       }
