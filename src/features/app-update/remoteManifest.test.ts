@@ -39,7 +39,7 @@ test('the manifest lives next to index.html on the production deployment', () =>
 });
 
 test('only https (or local dev) manifest URLs are accepted', () => {
-  assert.equal(isAllowedManifestUrl('https://porokhbd.vercel.app/version.json'), true);
+  assert.equal(isAllowedManifestUrl('https://porokh.pages.dev/version.json'), true);
   assert.equal(isAllowedManifestUrl('http://localhost:5173/version.json'), true);
   assert.equal(isAllowedManifestUrl('http://porokhbd.vercel.app/version.json'), false);
   assert.equal(isAllowedManifestUrl('javascript:alert(1)'), false);
