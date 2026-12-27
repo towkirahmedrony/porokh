@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Clock, ChevronRight } from 'lucide-react';
@@ -266,7 +267,7 @@ const { data: challenge, isLoading, isError } = useQuery<ChallengeData>({
       <div className="flex-1 p-4 w-full max-w-3xl mx-auto mt-4">
         {currentQuestion?.image_url && (
           <img
-            src={currentQuestion.image_url}
+            src={optimizeQuestionImage(currentQuestion.image_url)}
             alt=""
             className="mb-4 max-h-60 rounded-xl object-contain"
           />

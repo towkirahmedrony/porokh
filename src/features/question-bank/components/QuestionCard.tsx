@@ -29,6 +29,7 @@ import {
   getTopicName,
 } from '../services/questionBankMapper';
 import type { QuestionBankQuestion } from '../types/questionBank';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 
 /**
  * One question in a read view.
@@ -245,9 +246,10 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
 
           {question.body.image_url ? (
             <img
-              src={question.body.image_url}
+              src={optimizeQuestionImage(question.body.image_url)}
               alt={t('questionBank.questionImageAlt')}
               loading="lazy"
+              decoding="async"
               className="mt-3 max-h-56 w-auto max-w-full rounded-xl border border-border-color object-contain"
             />
           ) : null}
@@ -323,7 +325,7 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
                         )}
                         {option.image_url ? (
                           <img
-                            src={option.image_url}
+                            src={optimizeQuestionImage(option.image_url)}
                             alt=""
                             loading="lazy"
                             className="mt-1.5 max-h-32 w-auto max-w-full rounded-lg border border-border-color"

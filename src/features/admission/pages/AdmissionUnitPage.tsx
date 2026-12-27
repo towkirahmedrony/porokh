@@ -9,6 +9,7 @@ import AdmissionPaperRow from '../components/AdmissionPaperRow';
 import UniversityLogo from '../components/UniversityLogo';
 import { useAdmissionUnitHub } from '../hooks/useAdmissionHub';
 import { formatAdmissionCount } from '../lib/admissionLabels';
+import UnitDownloadControl from '@/features/offline-content/components/UnitDownloadControl';
 
 /**
  * Admission → University → Unit.
@@ -143,6 +144,14 @@ const AdmissionUnitPage: React.FC = () => {
           </span>
         )}
       </header>
+
+      {/* Native only: the component itself renders nothing on the website. */}
+      <UnitDownloadControl
+        unitId={content.unit.id}
+        unitName={unitName}
+        universityName={universityName}
+        papers={content.modelTests}
+      />
 
       <div className="mt-3 space-y-3">
         <section className="space-y-2">

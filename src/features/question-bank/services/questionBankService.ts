@@ -25,6 +25,11 @@ import {
   buildQuestionBankV3Args,
   type QuestionBankV3Args,
 } from './questionBankRequest';
+import {
+  fetchContentPaper,
+  readCachedAnswers,
+  type ContentPaperPayload,
+} from './r2ContentService';
 
 /**
  * Student question bank data access.
@@ -270,13 +275,71 @@ export async function fetchQuestionPage(
 }
 
 /**
+ * The filters a static paper payload can answer on its own, and the ones that
+ * need the RPC because they depend on the signed-in student.
+ */
+const paperScopeIsRemoteSafe = (filters: QuestionBankFilterState): boolean =>
+  Boolean(filters.examId && filters.examId.trim()) &&
+  !filters.search.trim() &&
+  !filters.bookmarkedOnly &&
+  !filters.mistakesOnly &&
+  !filters.premiumOnly;
+
+/**
+ * Turns one published paper payload into a bank page.
+ *
+ * The rows already have the RPC row shape, so they go through the same mapper
+ * — a question can never look different depending on where it came from. Per
+ * student state (bookmarks, wrong answers) is still read from Supabase: the
+ * public cache never holds user data.
+ */
+const buildPageFromContentPaper = async (
+  payload: ContentPaperPayload
+): Promise<QuestionBankPage> => {
+  const rows = payload.questions
+    .filter(isRpcRow)
+    .sort((a, b) => {
+      const left = Number((a as any).sequence ?? Number.MAX_SAFE_INTEGER);
+      const right = Number((b as any).sequence ?? Number.MAX_SAFE_INTEGER);
+      return left - right;
+    });
+
+  const meta = await getUserMeta(rows.map((row) => row.id));
+  const questions = dedupeQuestions(rows.map((row) => mapQuestion(row, meta)));
+
+  return {
+    questions,
+    total: questions.length,
+    nextOffset: null,
+    mode: 'paged',
+    capped: false,
+    stats: buildStats(questions),
+  };
+};
+
+/**
  * Every page of one scope, for a paper read screen. The RPC caps a page at 50
  * rows, so a paper needs at most two calls; the loop stops when the server says
  * there is nothing more, and never runs on an empty page.
+ *
+ * A paper with no user-specific filter is served from the static content cache
+ * first (one immutable file instead of two RPC calls). Any miss — feature off,
+ * paper unpublished, Worker error, offline without a cached copy — falls back to
+ * the RPC below without changing behaviour.
  */
 export async function fetchAllQuestionPages(
   filters: QuestionBankFilterState
 ): Promise<QuestionBankPage> {
+  if (paperScopeIsRemoteSafe(filters)) {
+    try {
+      const payload = await fetchContentPaper(filters.examId);
+      if (payload && payload.questions.length > 0) {
+        return await buildPageFromContentPaper(payload);
+      }
+    } catch {
+      // Static content is an optimisation, never a requirement.
+    }
+  }
   const questions: QuestionBankQuestion[] = [];
   let total = 0;
   let mode: QuestionBankPage['mode'] = 'paged';
@@ -322,6 +385,15 @@ export async function fetchQuestionAnswers(
   );
   if (ids.length === 0) return [];
 
+  // Answer keys of papers already loaded from the static content cache are on
+  // the device, so a second read is neither needed nor possible offline.
+  const cached = await readCachedAnswers(ids);
+  if (cached.length === ids.length) {
+    return cached.map((entry) => ({
+      questionId: entry.questionId,
+      correctOptionIds: entry.correctOptionIds,
+    })) as QuestionAnswerKey[];
+  }
 
   const { data, error } = await questionBankRpc.rpc(
     'get_student_question_bank_answers',
@@ -329,9 +401,18 @@ export async function fetchQuestionAnswers(
   );
   if (error) throw error;
 
-  return asArray(data)
+  const fromServer = asArray(data)
     .map(mapAnswerKey)
     .filter((value): value is QuestionAnswerKey => value !== null);
+
+  if (fromServer.length > 0) return fromServer;
+
+  // Offline with a partially cached set: return what the device already has
+  // instead of failing the whole screen.
+  return cached.map((entry) => ({
+    questionId: entry.questionId,
+    correctOptionIds: entry.correctOptionIds,
+  })) as QuestionAnswerKey[];
 }
 
 export async function getQuestionBankFilters(): Promise<QuestionBankFiltersData> {  const [
@@ -380,6 +461,23 @@ export async function fetchPaperQuestionSequence(
 ): Promise<Map<string, number>> {
   const id = examId.trim();
   if (!id) return new Map();
+
+  // The published paper payload already carries its own sequence, so a paper
+  // served from the static cache costs no extra table read.
+  try {
+    const payload = await fetchContentPaper(id);
+    if (payload && payload.questions.length > 0) {
+      const sequence = new Map<string, number>();
+      for (const row of payload.questions) {
+        const questionId = String(row?.id ?? '');
+        const value = Number(row?.sequence);
+        if (questionId && Number.isFinite(value)) sequence.set(questionId, value);
+      }
+      if (sequence.size > 0) return sequence;
+    }
+  } catch {
+    // Fall back to the table read below.
+  }
 
   const { data, error } = await supabase
     .from('exam_paper_questions')

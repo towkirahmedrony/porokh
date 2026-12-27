@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Lottie from 'lottie-react';
+import Lottie from '@/shared/components/media/LazyLottie';
 import { TabType } from '../types/history';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { type AppMessageKey } from '@/shared/i18n/messages';

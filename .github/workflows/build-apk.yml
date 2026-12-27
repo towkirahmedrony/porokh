@@ -72,6 +72,7 @@ jobs:
         env:
           API_URL: ${{ vars.VITE_API_URL }}
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          CONTENT_BASE_URL: ${{ vars.VITE_CONTENT_BASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
@@ -86,6 +87,9 @@ jobs:
           {
             printf 'VITE_API_URL=%s\n' "$API_URL"
             printf 'VITE_SUPABASE_URL=%s\n' "$SUPABASE_URL"
+            if [ -n "${CONTENT_BASE_URL:-}" ]; then
+              printf 'VITE_CONTENT_BASE_URL=%s\n' "$CONTENT_BASE_URL"
+            fi
             printf 'VITE_SUPABASE_ANON_KEY=%s\n' "$SUPABASE_ANON_KEY"
           } > .env.local
 

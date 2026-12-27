@@ -1,5 +1,5 @@
 import React from 'react';
-import Lottie from 'lottie-react';
+import Lottie from '@/shared/components/media/LazyLottie';
 // ইম্পোর্ট পাথ ফিক্স করা হয়েছে নতুন ফোল্ডার স্ট্রাকচার অনুযায়ী
 import emptyAnim from '@/assets/animations/empty-box.json';
 

@@ -13,7 +13,7 @@ import { ChallengeSetupModal } from '../../exam/components/ChallengeSetupModal';
 import { getPublicProfileData, PublicProfileResponse } from '../services/profileService';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
-import Lottie from 'lottie-react';
+import Lottie from '@/shared/components/media/LazyLottie';
 import userNotFoundAnimation from '@/assets/animations/user-not-found.json';
 
 const PublicProfile: React.FC = () => {

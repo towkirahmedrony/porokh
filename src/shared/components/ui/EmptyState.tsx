@@ -1,5 +1,5 @@
 import React from 'react';
-import Lottie from 'lottie-react';
+import Lottie from '@/shared/components/media/LazyLottie';
 import defaultAnim from '@/assets/animations/empty-box.json';
 
 interface EmptyStateProps {

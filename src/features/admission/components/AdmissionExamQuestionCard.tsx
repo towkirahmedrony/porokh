@@ -6,6 +6,7 @@ import { localizeDigits } from '@/shared/i18n/messages';
 import { pickLang } from '@/shared/i18n/localize';
 import type { Question } from '@/features/exam/types/exam';
 import { examQuestionAnchorId } from '@/features/exam/utils/examSections';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 
 interface AdmissionExamQuestionCardProps {
   question: Question;
@@ -84,7 +85,7 @@ const AdmissionExamQuestionCard: React.FC<AdmissionExamQuestionCardProps> = memo
 
               {questionImageUrl && (
                 <img
-                  src={questionImageUrl}
+                  src={optimizeQuestionImage(questionImageUrl)}
                   alt={imageAlt}
                   loading="lazy"
                   className="max-h-72 w-full rounded-lg border border-border-color bg-surface object-contain"
@@ -139,7 +140,7 @@ const AdmissionExamQuestionCard: React.FC<AdmissionExamQuestionCardProps> = memo
                     <MathDisplay content={optionText} />
                     {option.image_url && (
                       <img
-                        src={option.image_url}
+                        src={optimizeQuestionImage(option.image_url)}
                         alt=""
                         loading="lazy"
                         className="mt-2 max-h-32 rounded-md border border-border-color object-contain"

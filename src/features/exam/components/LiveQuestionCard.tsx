@@ -4,6 +4,7 @@ import { CheckCircle2, Flag, XCircle } from 'lucide-react';
 import { Question, ExamQuestion } from '../types/exam';
 import MathDisplay from '@/shared/components/content/MathDisplay';
 import { pickLang } from '@/shared/i18n/localize';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 
 interface LiveQuestionCardProps {
   question: Question | ExamQuestion;
@@ -52,7 +53,9 @@ const LiveQuestionCard: React.FC<LiveQuestionCardProps> = memo(({
           
           {compImageUrl && (
             <img 
-              src={compImageUrl} 
+              loading="lazy"
+                decoding="async"
+                src={optimizeQuestionImage(compImageUrl)} 
               alt={t('exam.stimulus')}
               className="w-full max-h-72 object-contain rounded-xl mb-4 border border-border-color bg-surface-elevated"
             />
@@ -90,7 +93,9 @@ const LiveQuestionCard: React.FC<LiveQuestionCardProps> = memo(({
             {qImageUrl && (
               <div className="relative mt-3">
                 <img 
-                  src={qImageUrl} 
+                  loading="lazy"
+                decoding="async"
+                src={optimizeQuestionImage(qImageUrl)} 
                   alt={t('exam.questionImageAlt')}
                   className="w-full max-h-72 object-contain rounded-xl border border-border-color bg-surface"
                 />

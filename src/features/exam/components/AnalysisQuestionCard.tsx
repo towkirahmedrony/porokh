@@ -15,6 +15,7 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
 import { localizeDigits } from '@/shared/i18n/messages';
 import { resolveDisplayText } from '@/shared/utils/localizedText';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 
 export interface AnalysisQuestionCardProps {
   question: Question;
@@ -231,7 +232,7 @@ const AnalysisQuestionCard: React.FC<AnalysisQuestionCardProps> = memo(
               <QuestionText text={questionText} />
               {imageUrl ? (
                 <img
-                  src={imageUrl}
+                  src={optimizeQuestionImage(imageUrl)}
                   alt={t('exam.questionImageAlt')}
                   width={320}
                   height={180}

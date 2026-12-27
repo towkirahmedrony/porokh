@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 import {
   BookmarkMinus,
   Check,
@@ -198,7 +199,7 @@ export const ExplorerCard: React.FC<Props> = memo(
           )}
           {imageUrl ? (
             <img
-              src={imageUrl}
+              src={optimizeQuestionImage(imageUrl)}
               alt={t('exam.questionImageAlt')}
               loading="lazy"
               className="mt-3 max-h-56 w-auto rounded-xl border border-border-color bg-surface-elevated object-contain"
@@ -246,7 +247,7 @@ export const ExplorerCard: React.FC<Props> = memo(
                     <MathDisplay content={readOptionText(option, language)} />
                     {typeof option.image_url === 'string' && option.image_url ? (
                       <img
-                        src={option.image_url}
+                        src={optimizeQuestionImage(option.image_url)}
                         alt=""
                         loading="lazy"
                         className="mt-2 max-h-36 rounded-lg border border-border-color"

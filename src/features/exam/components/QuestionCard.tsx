@@ -4,6 +4,7 @@ import MathDisplay from '@/shared/components/content/MathDisplay';
 import { CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
+import { optimizeQuestionImage } from '@/shared/lib/imageUrl';
 
 interface QuestionCardProps {
   question: Question;
@@ -69,7 +70,9 @@ const QuestionCard: React.FC<QuestionCardProps> = memo(({
 
             {questionImageUrl && (
               <img
-                src={questionImageUrl}
+                loading="lazy"
+                decoding="async"
+                src={optimizeQuestionImage(questionImageUrl)}
                 alt={imageAlt}
                 className="max-h-72 w-full rounded-xl border border-border-color bg-surface object-contain"
               />
@@ -96,7 +99,9 @@ const QuestionCard: React.FC<QuestionCardProps> = memo(({
                     <MathDisplay content={pickLang(language, option.text_bn, option.text_en) || option.text} />
                     {option.image_url && (
                       <img
-                        src={option.image_url}
+                        loading="lazy"
+                decoding="async"
+                src={optimizeQuestionImage(option.image_url)}
                         alt=""
                         className="mt-2 max-h-32 rounded-lg border border-border-color object-contain"
                       />
