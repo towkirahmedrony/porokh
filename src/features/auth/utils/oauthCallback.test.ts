@@ -13,12 +13,12 @@ import {
 
 test('web sign-in redirects to the site callback route', () => {
   assert.equal(
-    buildOAuthRedirectUrl('https://porokhbd.vercel.app', false),
-    'https://porokhbd.vercel.app/auth/callback'
+    buildOAuthRedirectUrl('https://porokh.pages.dev', false),
+    'https://porokh.pages.dev/auth/callback'
   );
   assert.equal(
-    buildOAuthRedirectUrl('https://porokhbd.vercel.app/', false),
-    'https://porokhbd.vercel.app/auth/callback'
+    buildOAuthRedirectUrl('https://porokh.pages.dev/', false),
+    'https://porokh.pages.dev/auth/callback'
   );
 });
 
@@ -28,7 +28,7 @@ test('native sign-in redirects to the registered custom scheme', () => {
     'net.porokh.app://auth/callback'
   );
   assert.equal(
-    buildOAuthRedirectUrl('https://porokhbd.vercel.app', true),
+    buildOAuthRedirectUrl('https://porokh.pages.dev', true),
     'net.porokh.app://auth/callback'
   );
 });
@@ -43,9 +43,9 @@ test('native sign-in skips the WebView redirect and uses the custom scheme', () 
 
 test('web sign-in keeps the site redirect and lets Supabase navigate', () => {
   assert.deepEqual(
-    buildGoogleOAuthOptions('https://porokhbd.vercel.app', false),
+    buildGoogleOAuthOptions('https://porokh.pages.dev', false),
     {
-      redirectTo: 'https://porokhbd.vercel.app/auth/callback',
+      redirectTo: 'https://porokh.pages.dev/auth/callback',
       skipBrowserRedirect: false,
       queryParams: { prompt: 'select_account' },
     }
@@ -79,7 +79,7 @@ test('other provider errors are reported as a failure', () => {
 
 test('callbacks for another scheme, host or path are ignored', () => {
   const rejected = [
-    'https://porokhbd.vercel.app/auth/callback?code=abc123',
+    'https://porokh.pages.dev/auth/callback?code=abc123',
     'evil://auth/callback?code=abc123',
     'net.porokh.app://evil/callback?code=abc123',
     'net.porokh.app://auth/other?code=abc123',
@@ -228,7 +228,7 @@ test('an invalid callback is ignored without touching authentication', async () 
     },
   });
 
-  await handler('https://porokhbd.vercel.app/auth/callback?code=abc123');
+  await handler('https://porokh.pages.dev/auth/callback?code=abc123');
 
   assert.equal(exchanges, 0);
   assert.equal(successes, 0);
