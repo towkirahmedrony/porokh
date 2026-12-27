@@ -41,6 +41,8 @@ import {
   canRequestNativePermission,
   formatPushDiagnostics,
   isNativePushRegistered,
+  redactPushToken,
+  registrationRetryDelayMs,
   shouldAskOnFirstLaunch,
   type NativePushStatus,
 } from './pushPermission';
@@ -140,6 +142,8 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
   const acceptTapRef = useRef(createTapDeduper());
   const mountedRef = useRef(true);
   const retryTimerRef = useRef<number | null>(null);
+  /** Retries spent in the current backoff ramp; reset on resume and success. */
+  const retryAttemptRef = useRef(0);
   /** Last token accepted by the API, so a listener storm cannot re-post it. */
   const syncedTokenRef = useRef<string | null>(null);
 
@@ -164,20 +168,30 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
+  /** Drops the timer and gives the next failure a full retry budget again. */
+  const resetRegistrationRetry = useCallback(() => {
+    clearRegistrationRetry();
+    retryAttemptRef.current = 0;
+  }, [clearRegistrationRetry]);
+
   /**
-   * The token can arrive after the permission dialog closes. A short, single
-   * retry covers that window without polling forever; a rotation event still
-   * triggers its own verification.
+   * The token can arrive after the permission dialog closes. A short exponential
+   * ramp (2s, 4s, 8s, 16s, 32s) covers that window and then stops; a rotation
+   * event, a manual enable or the next app resume starts a fresh budget.
    */
   const syncRegistrationRef = useRef<() => Promise<void>>(async () => undefined);
 
   const scheduleRegistrationRetry = useCallback(() => {
     if (retryTimerRef.current !== null) return;
 
+    const delay = registrationRetryDelayMs(retryAttemptRef.current);
+    if (delay === null) return;
+
+    retryAttemptRef.current += 1;
     retryTimerRef.current = window.setTimeout(() => {
       retryTimerRef.current = null;
       void syncRegistrationRef.current();
-    }, 2000);
+    }, delay);
   }, []);
 
   const refreshPermission = useCallback(async (): Promise<NativePushStatus> => {
@@ -232,11 +246,19 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
     try {
       await registerNativePushDevice(token);
       syncedTokenRef.current = token;
+      retryAttemptRef.current = 0;
       if (mountedRef.current) setError(null);
     } catch (syncError) {
       if (!mountedRef.current) return;
-      // A dropped network is retried; the token itself is still valid.
-      setError(messageOf(syncError, 'device registration failed'));
+      // A dropped network is retried; the token itself is still valid. The
+      // reason is logged with the token stripped out: a rejected payload can
+      // echo it back, and the log is what ends up in a crash report.
+      const reason = redactPushToken(
+        messageOf(syncError, 'device registration failed'),
+        token
+      );
+      console.warn('[fcm] device registration failed:', reason);
+      setError(reason);
       scheduleRegistrationRetry();
     }
   }, [scheduleRegistrationRetry]);
@@ -480,20 +502,23 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
       if (!ready || cancelled) return;
 
       if (!userId) {
-        clearRegistrationRetry();
+        resetRegistrationRetry();
         syncedTokenRef.current = null;
         setRegistered(false);
         await refreshPermission();
         return;
       }
 
-      const permission = await refreshPermission();
+      await refreshPermission();
       if (cancelled) return;
 
-      if (permission === 'granted') {
-        syncedTokenRef.current = null;
-        await syncRegistration();
-      }
+      // The token is the address the backend stores; POST_NOTIFICATIONS only
+      // decides whether Android draws the tray notification, and Firebase issues
+      // a token either way. Gating this POST on the permission left every OAuth
+      // sign-in (which has no other registration call) and every session restore
+      // without a token whenever the one-shot prompt had already been spent.
+      syncedTokenRef.current = null;
+      await syncRegistration();
     })();
 
     return () => {
@@ -519,10 +544,12 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) return;
       void (async () => {
-        const permission = await refreshPermission();
-        if (permission === 'granted' && userIdRef.current) {
-          await syncRegistration();
-        }
+        await refreshPermission();
+        if (!userIdRef.current) return;
+        // A resume is a new chance: the token may have arrived while the app
+        // was backgrounded, or the retry budget may have been spent earlier.
+        resetRegistrationRetry();
+        await syncRegistration();
       })();
     }).then((registeredHandle) => {
       if (cancelled) {
@@ -536,7 +563,7 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
       cancelled = true;
       if (handle) void handle.remove();
     };
-  }, [available, refreshPermission, syncRegistration]);
+  }, [available, refreshPermission, resetRegistrationRetry, syncRegistration]);
 
   const enable = useCallback(async () => {
     if (!available) return;
@@ -561,13 +588,14 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
       }
 
       syncedTokenRef.current = null;
+      resetRegistrationRetry();
       await syncRegistration();
     } catch (enableError) {
       setError(messageOf(enableError, 'could not enable notifications'));
     } finally {
       setBusy(false);
     }
-  }, [available, status, syncRegistration, t]);
+  }, [available, resetRegistrationRetry, status, syncRegistration, t]);
 
   const disable = useCallback(async () => {
     if (!available) return;
@@ -585,7 +613,7 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
       }
 
       await clearNativePushToken();
-      clearRegistrationRetry();
+      resetRegistrationRetry();
       syncedTokenRef.current = null;
       setDeviceNotificationsDisabled(true);
       setRegistered(false);
@@ -594,7 +622,7 @@ export const NativePushProvider: React.FC<{ children: ReactNode }> = ({
     } finally {
       setBusy(false);
     }
-  }, [available, clearRegistrationRetry]);
+  }, [available, resetRegistrationRetry]);
 
   const openSettings = useCallback(async () => {
     const opened = await openNativeNotificationSettings();

@@ -57,6 +57,35 @@ export const shouldAskOnFirstLaunch = (
   userDisabled: boolean
 ): boolean => status === 'prompt' && !alreadyAsked && !userDisabled;
 
+/**
+ * Token registration retry budget. A token is normally issued within a second or
+ * two of the permission dialog closing, so a short exponential ramp covers that
+ * window and then stops: an endless 2 s poll drains the battery on a device whose
+ * Firebase project is misconfigured. The next app resume grants a fresh budget.
+ */
+export const REGISTRATION_RETRY_BASE_MS = 2_000;
+export const REGISTRATION_RETRY_MAX_ATTEMPTS = 5;
+
+/** Delay before attempt `attempt` (0-based), or null once the budget is spent. */
+export const registrationRetryDelayMs = (attempt: number): number | null => {
+  if (attempt >= REGISTRATION_RETRY_MAX_ATTEMPTS) return null;
+  return REGISTRATION_RETRY_BASE_MS * 2 ** attempt;
+};
+
+/**
+ * Removes the FCM token from text that is about to be logged. The token is a
+ * credential: a failed request can echo the payload it was given, and a log line
+ * must never become the place it leaks from.
+ */
+export const redactPushToken = (
+  text: string,
+  token: string | null | undefined
+): string => {
+  const value = (token ?? '').trim();
+  if (!value) return text;
+  return text.split(value).join('«redacted fcm token»');
+};
+
 /** What the device reports about this installation right now. */
 export interface PushRegistrationSnapshot {
   token: string | null;

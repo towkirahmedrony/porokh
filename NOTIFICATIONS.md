@@ -10,6 +10,11 @@ decides whether a push is allowed; that is `can_send_push` in Postgres.
 | event | action |
 |---|---|
 | sign-in (user id appears) | `getToken()` → `POST /notifications/devices` |
+
+Registration does **not** wait for `POST_NOTIFICATIONS`: Firebase issues the token
+either way, and the permission only decides whether Android draws the tray
+notification. Waiting for it left OAuth sign-ins and session restores — the paths
+that have no other registration call — with no token stored at all.
 | app resume | re-check permission, re-register the token |
 | `tokenReceived` | register the rotated token immediately |
 | sign-out | `DELETE /notifications/devices/:deviceId`, then `deleteToken()` |
@@ -22,9 +27,9 @@ shared phone stops delivering to the previous account.
 
 The FCM token cannot be issued without Firebase configuration:
 
-1. Place `android/app/google-services.json` (Firebase project `pbswsbfcmztmbcqnuqny`).
-   Without it, `build.gradle` skips the Google Services plugin and every token
-   request fails.
+1. Place `android/app/google-services.json` (Firebase project `porokhbd`; CI injects
+   it from the `GOOGLE_SERVICES_JSON` secret). Without it, `build.gradle` skips the
+   Google Services plugin and every token request fails.
 2. `MainActivity` creates the four channels on start: `exam` and `security`
    (high importance), `general` and `social` (default). The backend addresses
    these ids; a message naming a missing channel is dropped on Android 8+.

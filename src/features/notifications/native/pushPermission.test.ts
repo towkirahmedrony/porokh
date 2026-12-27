@@ -9,6 +9,8 @@ import {
   isNativePushRegistered,
   buildPushDiagnostics,
   formatPushDiagnostics,
+  redactPushToken,
+  registrationRetryDelayMs,
 } from './pushPermission.ts';
 
 test('Firebase Messaging permission answers map to the four UI states', () => {
@@ -80,4 +82,28 @@ test('diagnostics report state without leaking the FCM token', () => {
     }).initialized,
     false
   );
+});
+
+test('a failure is logged without the token it was carrying', () => {
+  const token = 'fCm-tOkEn-1234567890:APA91b';
+
+  assert.equal(
+    redactPushToken(`Request failed with body {"fcm_token":"${token}"}`, token),
+    'Request failed with body {"fcm_token":"\u00abredacted fcm token\u00bb"}'
+  );
+
+  // Nothing to strip, and a missing token, both leave the message untouched.
+  assert.equal(redactPushToken('device registration failed', token), 'device registration failed');
+  assert.equal(redactPushToken('device registration failed', null), 'device registration failed');
+  assert.equal(redactPushToken('device registration failed', '   '), 'device registration failed');
+});
+
+test('a registration retry backs off and then stops', () => {
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(registrationRetryDelayMs),
+    [2000, 4000, 8000, 16000, 32000]
+  );
+  // Fifth attempt has been spent: no further timer, a resume starts a new budget.
+  assert.equal(registrationRetryDelayMs(5), null);
+  assert.equal(registrationRetryDelayMs(9), null);
 });

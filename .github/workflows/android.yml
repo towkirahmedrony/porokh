@@ -89,7 +89,13 @@ jobs:
               console.error('::error::google-services.json has no Android client for ' + pkg + ' (found: ' + clients.join(', ') + ')');
               process.exit(1);
             }
-            console.log('google-services.json verified for', pkg);
+            // The token is issued by this project and the backend sends through
+            // it; a different Firebase project registers addresses nobody reads.
+            if (config.project_info?.project_id !== 'porokhbd') {
+              console.error('::error::google-services.json project_id is ' + config.project_info?.project_id + ', expected porokhbd');
+              process.exit(1);
+            }
+            console.log('google-services.json verified for', pkg, 'in project porokhbd');
           "
 
       - name: Configure frontend environment
