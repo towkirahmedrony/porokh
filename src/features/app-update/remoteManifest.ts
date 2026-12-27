@@ -21,7 +21,7 @@ import { compareNumericVersions } from './version';
  * Canonical public deployment. This is the URL the website is served from and
  * the one the version manifest is published to.
  */
-export const PRODUCTION_WEB_URL = 'https://porokhbd.vercel.app';
+export const PRODUCTION_WEB_URL = 'https://porokh.pages.dev';
 
 export const VERSION_MANIFEST_PATH = '/version.json';
 
