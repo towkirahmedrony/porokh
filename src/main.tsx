@@ -22,6 +22,7 @@ import {
   localStoragePersister,
   PERSISTED_CACHE_MAX_AGE_MS,
 } from '@/shared/lib/queryClient';
+import { shouldPersistQuery } from '@/shared/lib/queryPersistence';
 import { APP_MESSAGES } from '@/shared/i18n/messages';
 import { readStoredLanguage, resolveInitialLanguage } from '@/shared/i18n/languagePreference';
 
@@ -130,6 +131,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         persistOptions={{
           persister: localStoragePersister,
           maxAge: PERSISTED_CACHE_MAX_AGE_MS,
+          // AI chat transcripts are personal data: never write them to the
+          // plaintext localStorage snapshot, only to the in-memory cache.
+          dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
         }}
       >
         <BrowserRouter
