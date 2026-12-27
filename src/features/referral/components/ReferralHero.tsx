@@ -3,6 +3,7 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { Copy, Share2, Check, Link as LinkIcon } from 'lucide-react';
 import { Button } from '@/shared/components/ui/Button';
 import { localizeDigits } from '@/shared/i18n/messages';
+import { buildReferralUrl } from '../utils/referralLink';
 
 interface ReferralHeroProps {
   code: string;
@@ -38,7 +39,7 @@ export const ReferralHero: React.FC<ReferralHeroProps> = ({ code, isLoading, ref
   const handleCopyLink = useCallback(async () => {
     if (!code) return;
     try {
-      const referralLink = `${window.location.origin}/register?ref=${code}`;
+      const referralLink = buildReferralUrl(code);
       await navigator.clipboard.writeText(referralLink);
       setCopiedLink(true);
     } catch {}
@@ -47,7 +48,7 @@ export const ReferralHero: React.FC<ReferralHeroProps> = ({ code, isLoading, ref
   const handleShare = useCallback(async () => {
     if (navigator.share && code) {
       try {
-        const referralLink = `${window.location.origin}/register?ref=${code}`;
+        const referralLink = buildReferralUrl(code);
         await navigator.share({
           title: t('referral.shareTitle'),
           text: t('referral.shareText', { bonus: localizeDigits(refereeBonus, language) }),

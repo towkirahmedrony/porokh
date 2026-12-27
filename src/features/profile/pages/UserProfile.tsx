@@ -28,6 +28,7 @@ import {
 } from '@/shared/lib/academic';
 import { AcademicStatusChips } from '@/shared/components/ui/AcademicStatusChips';
 import { useStage } from '@/features/stage/hooks/useStage';
+import { currentBuild } from '@/features/app-update/buildInfo';
 import { GoalPickerSheet } from '@/features/stage/components/GoalPickerSheet';
 import { useTheme } from '@/shared/hooks/useTheme';
 import ConfirmModal from '@/shared/components/feedback/ConfirmModal';
@@ -171,7 +172,7 @@ const UserProfile: React.FC = () => {
       <Section title={copy.help}><AccountRow icon={<Bell size={20} />} label={copy.notification} onClick={() => navigate('/notifications-privacy')} /><AccountRow icon={<Users size={20} />} label={t('profile.supportCenter')} onClick={() => navigate('/support')} /></Section>
 
       <button type="button" onClick={() => setLogoutOpen(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-danger/40 px-4 py-3 font-semibold text-danger transition-colors hover:bg-danger/10"><LogOut size={18} />{copy.logout}</button>
-      <p className="text-center text-xs text-text-secondary">{copy.version} 1.0.5</p>
+      <p className="text-center text-xs text-text-secondary">{copy.version} {currentBuild().version}</p>
       </div>
       <GoalPickerSheet open={goalOpen} onClose={() => setGoalOpen(false)} />
       <ConfirmModal isOpen={logoutOpen} title={t('settings.logoutConfirmTitle')} message={t('settings.logoutConfirmBody')} onCancel={() => setLogoutOpen(false)} onConfirm={async () => { await signOut?.(); setLogoutOpen(false); }} confirmText={t('profile.logout')} cancelText={t('common.cancel')} />

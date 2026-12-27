@@ -208,6 +208,33 @@ jobs:
           fi
           echo "Firebase Messaging plugin and google-services.json present"
 
+      - name: Verify SQLite and Network native plugins
+        run: |
+          set -euo pipefail
+          plugins=android/app/src/main/assets/capacitor.plugins.json
+          settings=android/capacitor.settings.gradle
+          build=android/app/capacitor.build.gradle
+          test -f "$plugins" || { echo "::error::$plugins was not produced by capacitor sync"; exit 1; }
+          for name in CapacitorSQLite Network; do
+            if ! grep -qF "$name" "$plugins"; then
+              echo "::error::$name is missing from capacitor.plugins.json; native sync did not include the plugin."
+              exit 1
+            fi
+          done
+          for dep in '@capacitor-community/sqlite' '@capacitor/network'; do
+            if ! grep -qF "$dep" "$settings"; then
+              echo "::error::$dep is missing from capacitor.settings.gradle; run npm run native:sync."
+              exit 1
+            fi
+          done
+          for project in capacitor-community-sqlite capacitor-network; do
+            if ! grep -qF "project(':$project')" "$build"; then
+              echo "::error::$project is missing from app/capacitor.build.gradle dependencies."
+              exit 1
+            fi
+          done
+          echo "SQLite and Network plugins are present in the native configuration"
+
       - name: Verify the native OTA configuration
         run: |
           set -euo pipefail

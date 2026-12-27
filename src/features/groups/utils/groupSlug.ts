@@ -1,3 +1,5 @@
+import { getPublicOrigin } from '@/shared/lib/publicOrigin';
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/;
@@ -21,8 +23,12 @@ export const suggestGroupSlug = (name: string): string =>
 export const groupPath = (slugOrId: string, tab?: string): string =>
   `/groups/${slugOrId}${tab ? `?tab=${tab}` : ''}`;
 
-export const groupShareUrl = (slugOrId: string, code?: string | null): string => {
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const url = `${origin}/groups/${slugOrId}`;
+export const groupShareUrl = (
+  slugOrId: string,
+  code?: string | null,
+  origin: string = getPublicOrigin()
+): string => {
+  const base = origin.trim().replace(/\/+$/, '');
+  const url = `${base}/groups/${slugOrId}`;
   return code ? `${url}?code=${encodeURIComponent(code.trim().toUpperCase())}` : url;
 };

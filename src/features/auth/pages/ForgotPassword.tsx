@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { supabase } from '@/shared/lib/supabase';
+import { getPublicOrigin } from '@/shared/lib/publicOrigin';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import type { AppMessageKey } from '@/shared/i18n/messages';
 import {
@@ -29,7 +30,7 @@ const ForgotPassword: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await requestPasswordRecovery(inputEmail, supabase.auth, window.location.origin);
+      await requestPasswordRecovery(inputEmail, supabase.auth, getPublicOrigin());
       setMessage({ type: 'success', key: PASSWORD_RECOVERY_PUBLIC_MESSAGE_KEY });
       setEmail('');
     } finally {

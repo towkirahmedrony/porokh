@@ -206,6 +206,61 @@ jobs:
           fi
           echo "Firebase Messaging plugin and google-services.json present"
 
+      - name: Verify SQLite and Network native plugins
+        run: |
+          set -euo pipefail
+          plugins=android/app/src/main/assets/capacitor.plugins.json
+          settings=android/capacitor.settings.gradle
+          build=android/app/capacitor.build.gradle
+          test -f "$plugins" || { echo "::error::$plugins was not produced by capacitor sync"; exit 1; }
+          for name in CapacitorSQLite Network; do
+            if ! grep -qF "$name" "$plugins"; then
+              echo "::error::$name is missing from capacitor.plugins.json; native sync did not include the plugin."
+              exit 1
+            fi
+          done
+          for dep in '@capacitor-community/sqlite' '@capacitor/network'; do
+            if ! grep -qF "$dep" "$settings"; then
+              echo "::error::$dep is missing from capacitor.settings.gradle; run npm run native:sync."
+              exit 1
+            fi
+          done
+          for project in capacitor-community-sqlite capacitor-network; do
+            if ! grep -qF "project(':$project')" "$build"; then
+              echo "::error::$project is missing from app/capacitor.build.gradle dependencies."
+              exit 1
+            fi
+          done
+          echo "SQLite and Network plugins are present in the native configuration"
+
+      - name: Verify Android security manifest
+        run: |
+          set -euo pipefail
+          manifest=android/app/src/main/AndroidManifest.xml
+          grep -q 'android:allowBackup="false"' "$manifest" || {
+            echo "::error::android:allowBackup must be false in the release manifest."
+            exit 1
+          }
+          grep -q 'android:fullBackupContent="@xml/backup_rules"' "$manifest" || {
+            echo "::error::android:fullBackupContent must reference @xml/backup_rules."
+            exit 1
+          }
+          grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' "$manifest" || {
+            echo "::error::android:dataExtractionRules must reference @xml/data_extraction_rules."
+            exit 1
+          }
+          test -f android/app/src/main/res/xml/backup_rules.xml
+          test -f android/app/src/main/res/xml/data_extraction_rules.xml
+          grep -q 'android.permission.POST_NOTIFICATIONS' "$manifest" || {
+            echo "::error::POST_NOTIFICATIONS is missing from the manifest."
+            exit 1
+          }
+          grep -q 'android.permission.INTERNET' "$manifest" || {
+            echo "::error::INTERNET is missing from the manifest."
+            exit 1
+          }
+          echo "Android backup and permission configuration verified"
+
       - name: Verify the native OTA configuration
         run: |
           set -euo pipefail
@@ -266,11 +321,17 @@ jobs:
             echo "::error::keystore cannot be opened with KEYSTORE_PASSWORD/KEY_ALIAS; check the signing secrets."
             exit 1
           fi
+          cert_sha256=$(keytool -list -v -keystore "$keystore" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          if [ -z "$cert_sha256" ]; then
+            echo "::error::Could not read the release certificate SHA-256 fingerprint from the keystore."
+            exit 1
+          fi
           {
             echo "POROKH_KEYSTORE_FILE=$keystore"
             echo "POROKH_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
             echo "POROKH_KEY_ALIAS=$KEY_ALIAS"
             echo "POROKH_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "RELEASE_CERT_SHA256=$cert_sha256"
           } >> "$GITHUB_ENV"
           echo "keystore provisioned (alias $KEY_ALIAS)"
 
@@ -304,6 +365,62 @@ jobs:
             echo "::error::APK was signed with the Android debug key, not the release keystore."
             exit 1
           fi
+          apk_cert=$(grep -m1 'certificate SHA-256 digest:' /tmp/apksigner.txt | awk -F'digest: ' '{print $2}' | tr -d ':' | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
+          if [ -z "${RELEASE_CERT_SHA256:-}" ] || [ "$apk_cert" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::The APK certificate does not match the provisioned release keystore."
+            exit 1
+          fi
+          echo "APK certificate matches the provisioned release keystore"
+
+      - name: Verify the release APK identity and manifest
+        run: |
+          set -euo pipefail
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          aapt2=$(find "${ANDROID_HOME}/build-tools" -name aapt2 -type f | sort -V | tail -1)
+          test -x "$aapt2" || { echo "::error::aapt2 not found in the Android SDK"; exit 1; }
+
+          package_name=$(grep -oP 'applicationId "\K[^"]+' android/app/build.gradle | head -1)
+          version_name=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle | head -1)
+          version_code=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle | head -1)
+          package_version=$(node -p "require('./package.json').version")
+
+          test "$package_name" = "net.porokh.app" || {
+            echo "::error::applicationId is $package_name, expected net.porokh.app"
+            exit 1
+          }
+          test "$version_name" = "$package_version" || {
+            echo "::error::versionName $version_name does not match package.json $package_version"
+            exit 1
+          }
+          test -n "$version_code" || { echo "::error::versionCode is missing"; exit 1; }
+
+          badging=$("$aapt2" dump badging "$apk")
+          grep -q "package: name='net.porokh.app' versionCode='$version_code' versionName='$version_name'" <<< "$badging" || {
+            echo "::error::The packaged APK identity does not match the Gradle/package version."
+            exit 1
+          }
+
+          for permission in android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.ACCESS_NETWORK_STATE; do
+            grep -q "uses-permission: name='$permission'" <<< "$badging" || {
+              echo "::error::$permission is missing from the packaged APK manifest."
+              exit 1
+            }
+          done
+
+          manifest_xml=$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+          grep -q 'android:allowBackup.*=false' <<< "$manifest_xml" || {
+            echo "::error::android:allowBackup must be false in the packaged APK."
+            exit 1
+          }
+          grep -q 'android:fullBackupContent' <<< "$manifest_xml" || {
+            echo "::error::android:fullBackupContent is missing from the packaged APK."
+            exit 1
+          }
+          grep -q 'android:dataExtractionRules' <<< "$manifest_xml" || {
+            echo "::error::android:dataExtractionRules is missing from the packaged APK."
+            exit 1
+          }
+          echo "Release APK identity, permissions and backup settings verified"
 
       # Publishes a GitHub Release in this repo for every successful build.
       # Runs before the artifact upload so an Actions artifact-storage quota

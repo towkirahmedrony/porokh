@@ -16,12 +16,13 @@
  *    user's own tap.
  */
 import { compareNumericVersions } from './version';
+import { PRODUCTION_WEB_ORIGIN } from '@/shared/lib/publicOrigin';
 
 /**
  * Canonical public deployment. This is the URL the website is served from and
  * the one the version manifest is published to.
  */
-export const PRODUCTION_WEB_URL = 'https://porokh.pages.dev';
+export const PRODUCTION_WEB_URL = PRODUCTION_WEB_ORIGIN;
 
 export const VERSION_MANIFEST_PATH = '/version.json';
 
