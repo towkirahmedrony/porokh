@@ -16,11 +16,11 @@ test('recovery calls Supabase Auth directly and uses the public recovery route',
     },
   };
 
-  await requestPasswordRecovery('  User@Example.COM ', auth, 'https://porokhbd.vercel.app');
+  await requestPasswordRecovery('  User@Example.COM ', auth, 'https://porokh.pages.dev');
 
   assert.deepEqual(calls, [{
     email: 'user@example.com',
-    redirectTo: `https://porokhbd.vercel.app${PASSWORD_RECOVERY_REDIRECT_PATH}`,
+    redirectTo: `https://porokh.pages.dev${PASSWORD_RECOVERY_REDIRECT_PATH}`,
   }]);
   // The public copy must never reveal whether an account exists, in any
   // language: it is shown identically for known and unknown addresses.
