@@ -184,8 +184,8 @@ test('a marker older than the window is not treated as a result', () => {
 
 test('reloadFromNetwork busts the cache and keeps the route', () => {
   const location = {
-    href: 'https://porokhbd.vercel.app/settings?tab=1#top',
-    origin: 'https://porokhbd.vercel.app',
+    href: 'https://porokh.pages.dev/settings?tab=1#top',
+    origin: 'https://porokh.pages.dev',
     pathname: '/settings',
     search: '?tab=1',
     hash: '#top',
@@ -193,7 +193,7 @@ test('reloadFromNetwork busts the cache and keeps the route', () => {
 
   const target = reloadFromNetwork({ location, now: 42 });
 
-  assert.equal(target, 'https://porokhbd.vercel.app/settings?tab=1&porokh_reload=42#top');
+  assert.equal(target, 'https://porokh.pages.dev/settings?tab=1&porokh_reload=42#top');
   assert.equal(location.href, target);
 });
 
