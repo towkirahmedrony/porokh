@@ -35,7 +35,7 @@ test('an old APK is blocked even when the OTA bundle is current', () => {
     policy({
       enforce_apk_update: true,
       min_native_version: '1.2.0',
-      apk_download_url: 'https://porokhbd.vercel.app/app.apk',
+      apk_download_url: 'https://porokh.pages.dev/app.apk',
     }),
     identity({ nativeVersion: '1.0.0', otaVersion: '9.9.9' })
   );
@@ -43,7 +43,7 @@ test('an old APK is blocked even when the OTA bundle is current', () => {
   assert.equal(decision.kind, 'mandatory_apk');
   if (decision.kind === 'mandatory_apk') {
     assert.equal(decision.minVersion, '1.2.0');
-    assert.equal(decision.apkUrl, 'https://porokhbd.vercel.app/app.apk');
+    assert.equal(decision.apkUrl, 'https://porokh.pages.dev/app.apk');
   }
 });
 
