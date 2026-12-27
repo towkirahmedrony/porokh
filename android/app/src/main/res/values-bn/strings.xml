@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="channel_alerts_name">অ্যালার্ট</string>
+    <string name="channel_alerts_description">স্ট্রিক, প্ল্যান, ফলাফল ও এক নজরে দেখা দরকার এমন সব আপডেট</string>
+
     <string name="channel_exam_name">পরীক্ষার রিমাইন্ডার</string>
     <string name="channel_exam_description">পরীক্ষা শুরুর রিমাইন্ডার ও প্রকাশিত ফলাফল</string>
 

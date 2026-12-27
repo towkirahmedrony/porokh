@@ -5,8 +5,14 @@
     <string name="package_name">net.porokh.app</string>
     <string name="custom_url_scheme">net.porokh.app</string>
 
-    <!-- Fallback channel for a push that names none. -->
-    <string name="default_notification_channel_id">general</string>
+    <!-- Channel a push that names none lands on. Android fixes a channel's
+         importance at creation, so heads-up needed a new id: general/social
+         were created at IMPORTANCE_DEFAULT and can never be raised. -->
+    <string name="default_notification_channel_id">porokh_alerts_v2</string>
+
+    <string name="channel_alerts_id">porokh_alerts_v2</string>
+    <string name="channel_alerts_name">Alerts</string>
+    <string name="channel_alerts_description">Streaks, plans, results and everything you should see at a glance</string>
 
     <string name="channel_exam_id">exam</string>
     <string name="channel_exam_name">Exam reminders</string>

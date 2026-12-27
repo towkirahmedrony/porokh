@@ -2,8 +2,10 @@ package net.porokh.app;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.media.AudioAttributes;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -39,9 +41,16 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Creates the four channels the backend addresses: exam, security, general
-     * and social. An Android 8+ notification naming a channel that does not
-     * exist is dropped silently, so they must exist before the first message.
+     * Creates the channels the backend addresses: porokh_alerts_v2, exam,
+     * security, general and social. An Android 8+ notification naming a channel
+     * that does not exist is dropped silently, so they must exist before the
+     * first message.
+     *
+     * Android locks a channel's importance at creation, so the heads-up default
+     * needed a fresh id: general and social were created at IMPORTANCE_DEFAULT
+     * and no app can raise them afterwards. porokh_alerts_v2 is the manifest
+     * default, so a push that names no channel lands on a high-importance one.
+     * The old ids stay because they are what already-installed builds have.
      *
      * Exam and security are high importance (heads-up, sound); general and
      * social are default so a busy chat cannot interrupt a study session.
@@ -52,6 +61,13 @@ public class MainActivity extends BridgeActivity {
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager == null) return;
 
+        createChannel(
+            manager,
+            getString(R.string.channel_alerts_id),
+            getString(R.string.channel_alerts_name),
+            getString(R.string.channel_alerts_description),
+            NotificationManager.IMPORTANCE_HIGH
+        );
         createChannel(
             manager,
             getString(R.string.channel_exam_id),
@@ -93,6 +109,15 @@ public class MainActivity extends BridgeActivity {
 
         NotificationChannel channel = new NotificationChannel(channelId, name, importance);
         channel.setDescription(description);
+        // Sound and vibration are what turn an important channel into a
+        // heads-up banner; without them Android may show nothing but a badge.
+        channel.setSound(
+            Settings.System.DEFAULT_NOTIFICATION_URI,
+            new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        );
         channel.enableVibration(true);
         manager.createNotificationChannel(channel);
     }
