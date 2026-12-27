@@ -9,7 +9,7 @@
     "redirects": [
       {
         "regex": "^/(.*)$",
-        "destination": "https://porokhbd.vercel.app/:1",
+        "destination": "https://porokh.pages.dev/:1",
         "type": 301
       }
     ],
