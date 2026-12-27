@@ -1849,7 +1849,6 @@ const bn = {
   'ai.deleteConfirmTitle': 'চ্যাট মুছে ফেলবেন?',
   'ai.deleteConfirmBody': '“{title}” সেশনটি স্থায়ীভাবে মুছে যাবে।',
   'ai.closeDeleteAria': 'ডিলিট কনফার্মেশন বন্ধ করো',
-  'ai.closeSubjectAria': 'বিষয় নির্বাচন বন্ধ করো',
   'ai.deleteError': 'চ্যাট মুছতে সমস্যা হয়েছে। আবার চেষ্টা করো।',
   'ai.deleting': 'মুছছে...',
   'ai.openHistoryAria': 'AI চ্যাট হিস্ট্রি খোলো',
@@ -3928,7 +3927,6 @@ const en: Record<AppMessageKey, string> = {
   'ai.inputAria': 'Write a question for the AI',
   'ai.sendAria': 'Send message',
   'ai.aiDisclaimer': 'Porokh AI can make mistakes. Verify important information.',
-  'ai.closeSubjectAria': 'Close subject selection dialog',
   // Referral
   'referral.emptyTitle': 'No referrals yet',
   'referral.emptyDesc': 'Share your code with friends now to grow your squad.',
