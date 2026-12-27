@@ -52,8 +52,8 @@ export const readResendAvailableAt = (): number => {
   }
 };
 
-export const markResendSent = (now = Date.now()): number => {
-  const availableAt = now + RESEND_COOLDOWN_MS;
+export const markResendSent = (cooldownSeconds = RESEND_COOLDOWN_MS / 1000, now = Date.now()): number => {
+  const availableAt = now + Math.max(0, cooldownSeconds) * 1000;
 
   if (typeof window !== 'undefined') {
     try {

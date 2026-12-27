@@ -11,6 +11,12 @@ import {
   readPendingVerificationEmail,
   readResendAvailableAt,
 } from '../utils/pendingVerification';
+import {
+  EmailCodeError,
+  normalizeEmailCodeInput,
+  requestEmailCode,
+  verifyEmailCode,
+} from '../services/emailCodeService';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits, type AppMessageKey } from '@/shared/i18n/messages';
 
@@ -25,6 +31,29 @@ const readStateEmail = (state: unknown): string => {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 };
 
+const mapVerifyError = (error: unknown): AppMessageKey => {
+  if (error instanceof EmailCodeError) {
+    switch (error.code) {
+      case 'EXPIRED':
+        return 'auth.code.expired';
+      case 'TOO_MANY_ATTEMPTS':
+        return 'auth.code.tooMany';
+      case 'ALREADY_VERIFIED':
+        return 'auth.code.alreadyVerified';
+      case 'ACCOUNT_NOT_FOUND':
+        return 'auth.code.accountNotFound';
+      case 'COOLDOWN':
+      case 'RATE_LIMITED':
+        return 'auth.verify.tooMany';
+      case 'INVALID_CODE':
+        return 'auth.code.invalid';
+      default:
+        return 'auth.code.sendFailed';
+    }
+  }
+  return 'auth.code.sendFailed';
+};
+
 export default function VerifyEmail() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,10 +65,11 @@ export default function VerifyEmail() {
     const stateEmail = readStateEmail(location.state);
     return stateEmail || readPendingVerificationEmail() || user?.email || '';
   });
+  const [code, setCode] = useState('');
   const [availableAt, setAvailableAt] = useState(readResendAvailableAt);
   const [now, setNow] = useState(Date.now);
   const [isSending, setIsSending] = useState(false);
-  const [isChecking, setIsChecking] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const secondsLeft = useMemo(
@@ -67,53 +97,34 @@ export default function VerifyEmail() {
     if (isVerified) goToOnboarding();
   }, [goToOnboarding, isVerified]);
 
-  const checkVerification = useCallback(
-    async (showNotYet: boolean) => {
-      setIsChecking(true);
+  const verify = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!email || isVerifying) return;
+    if (code.length !== 6) {
+      setFeedback({ tone: 'error', key: 'auth.code.codeRequired' });
+      return;
+    }
 
-      try {
-        const { data, error } = await supabase.auth.getUser();
+    setIsVerifying(true);
+    setFeedback(null);
 
-        if (!error && data.user?.email_confirmed_at) {
-          goToOnboarding();
-          return;
-        }
+    try {
+      const result = await verifyEmailCode(email, 'signup_verify', code);
 
-        if (showNotYet) {
-          const signedIn = Boolean(data.user) || Boolean(user?.id);
-          setFeedback({
-            tone: 'info',
-            key: signedIn ? 'auth.verify.notYet' : 'auth.verify.loginToContinue',
-          });
-        }
-      } catch {
-        if (showNotYet) {
-          setFeedback({ tone: 'error', key: 'auth.verify.notYet' });
-        }
-      } finally {
-        setIsChecking(false);
+      if (result.session?.access_token && result.session?.refresh_token) {
+        await supabase.auth.setSession({
+          access_token: result.session.access_token,
+          refresh_token: result.session.refresh_token,
+        });
       }
-    },
-    [goToOnboarding, user?.id]
-  );
 
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const handleFocus = () => {
-      void checkVerification(false);
-    };
-
-    const timer = window.setInterval(() => {
-      void checkVerification(false);
-    }, 6000);
-
-    window.addEventListener('focus', handleFocus);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [checkVerification, user?.id]);
+      goToOnboarding();
+    } catch (error) {
+      setFeedback({ tone: 'error', key: mapVerifyError(error) });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
   const resend = async () => {
     if (!email || isSending || secondsLeft > 0) return;
@@ -122,29 +133,17 @@ export default function VerifyEmail() {
     setFeedback(null);
 
     try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email,
-      });
-
-      if (error) {
-        const message = error.message.toLowerCase();
-        if (message.includes('already confirmed') || message.includes('already verified')) {
-          setFeedback({ tone: 'info', key: 'auth.verify.alreadyVerified' });
-        } else if (message.includes('rate limit') || message.includes('too many')) {
-          setFeedback({ tone: 'error', key: 'auth.verify.tooMany' });
-        } else {
-          setFeedback({ tone: 'error', key: 'auth.verify.resendFailed' });
-        }
-        return;
-      }
-
-      const next = markResendSent();
+      const result = await requestEmailCode(email, 'signup_verify');
+      const next = markResendSent(result.resendAfter);
       setAvailableAt(next);
       setNow(Date.now());
       setFeedback({ tone: 'success', key: 'auth.verify.resent' });
-    } catch {
-      setFeedback({ tone: 'error', key: 'auth.verify.resendFailed' });
+    } catch (error) {
+      const isRate = error instanceof EmailCodeError && (error.code === 'COOLDOWN' || error.code === 'RATE_LIMITED');
+      setFeedback({
+        tone: 'error',
+        key: isRate ? 'auth.verify.tooMany' : mapVerifyError(error),
+      });
     } finally {
       setIsSending(false);
     }
@@ -207,17 +206,32 @@ export default function VerifyEmail() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => void checkVerification(true)}
-              disabled={isChecking}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-lg font-bold text-primary-foreground transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {isChecking ? (
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-              ) : null}
-              {isChecking ? t('auth.verify.checking') : t('auth.verify.iVerified')}
-            </button>
+            <form onSubmit={verify} className="space-y-3">
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(event) => setCode(normalizeEmailCodeInput(event.target.value))}
+                placeholder={t('auth.code.placeholder')}
+                aria-label={t('auth.code.placeholder')}
+                className="w-full rounded-xl border border-input-border bg-input-bg px-4 py-3.5 text-center text-2xl font-semibold tracking-[0.5em] text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-60"
+                disabled={isVerifying}
+                required
+              />
+
+              <button
+                type="submit"
+                disabled={isVerifying || code.length !== 6}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-lg font-bold text-primary-foreground transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {isVerifying ? (
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                ) : null}
+                {isVerifying ? t('auth.code.verifying') : t('auth.code.verify')}
+              </button>
+            </form>
 
             <button
               type="button"
