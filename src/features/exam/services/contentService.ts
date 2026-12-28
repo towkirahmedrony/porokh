@@ -8,19 +8,27 @@ type Chapter = Database['public']['Tables']['chapters']['Row'];
 
 export const contentService = {
   /**
-   * Fetch all available subjects (cached in IndexedDB; version-checked).
+   * Fetch the active subjects (cached in IndexedDB; version-checked).
+   *
+   * This is the one subject read for the app: exam tabs, challenge setup, the
+   * group battle form and AI chat all call it through `useSubjects`, so there is
+   * one request, one cache entry and one list to keep in step. The cache key
+   * carries a shape version because the row grew from the old display-only
+   * fields; an entry written before that change is ignored instead of read back
+   * with missing columns.
    */
   async getSubjects() {
     const { items } = await readThroughCollection<any>({
-      cacheKey: 'global:subjects',
+      cacheKey: 'global:subjects:v2',
       scope: globalScope,
       entity: 'subjects',
       idOf: (item) => String(item?.id ?? ''),
       fetcher: async () => {
         const { data, error } = await (supabase.from('subjects') as any)
-          // 'name:name_bn' অ্যালিয়াস ব্যবহার করে বাংলা নাম আনা হচ্ছে এবং ফ্রন্টএন্ডে 'name' হিসেবে পাঠানো হচ্ছে
-          .select('id, name:name_bn, icon_url, description, sequence')
-          // সর্টিংয়ের জন্য আপনার স্কিমার 'sequence' কলামটি ব্যবহার করা হচ্ছে
+          // 'name:name_bn' keeps the old display alias (group battle form) while
+          // name_bn / name_en serve the bilingual pickers.
+          .select('id, name:name_bn, name_bn, name_en, icon_url, description, sequence')
+          .eq('is_active', true)
           .order('sequence', { ascending: true });
 
         if (error) throw error;

@@ -61,6 +61,8 @@ type GlobalThemeConfig = {
   active_theme?: string | null;
   bgType?: string | null;
   bgMediaUrl?: string | null;
+  /** Optional greeting card background used by the home header. */
+  greeting_bg_url?: string | null;
 };
 
 type ThemeProviderState = {

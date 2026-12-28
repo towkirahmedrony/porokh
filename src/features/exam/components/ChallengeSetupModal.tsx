@@ -8,9 +8,10 @@ import { X, Swords } from 'lucide-react';
 import { useAuth } from '../../auth/hooks/useAuth';
 import toast from 'react-hot-toast';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
+import { useSubjects } from '../hooks/useSubjects';
 import { SubjectSelector } from './SubjectSelector';
 import { ChapterSelector } from './ChapterSelector';
-import { Subject, Chapter } from '../types/content';
+import { Chapter } from '../types/content';
 
 interface ChallengeModalProps {
   isOpen: boolean;
@@ -54,21 +55,8 @@ export const ChallengeSetupModal: React.FC<ChallengeModalProps> = ({
     setSelectedChapter('all');
   }, [selectedSubject]);
 
-  // 1. Fetch Subjects using React Query
-  const { data: subjects = [], isLoading: isSubjectsLoading } = useQuery({
-    queryKey: ['subjects', 'active'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('subjects')
-        .select('id, name_bn, name_en')
-        .eq('is_active', true);
-
-      if (error) throw error;
-      return data as Pick<Subject, 'id' | 'name_bn' | 'name_en'>[];
-    },
-    enabled: isOpen,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+  // 1. Subjects come from the one shared list (IndexedDB backed).
+  const { data: subjects = [], isLoading: isSubjectsLoading } = useSubjects();
 
   // 2. Fetch Chapters using React Query
   const { data: chapters = [], isLoading: isChaptersLoading } = useQuery({

@@ -6,18 +6,15 @@ import HomeExamsSection from '../components/HomeExamsSection';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { supabase } from '@/shared/lib/supabase';
 import { useHomeGrids } from '../hooks/useHomeGrids';
+import { useHomePrefetch } from '../hooks/useHomePrefetch';
 import { useStage } from '@/features/stage/hooks/useStage';
 import { matchesHomeGridTargetRules } from '../utils/homeGridTargeting';
 import { useLiveExamActive } from '../hooks/useLiveExamActive';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
 import { PromoBanner } from '@/features/access/components/PromoBanner';
+import { useTheme } from '@/shared/hooks/useTheme';
 import UrgentNoticeStrip from '@/features/notices/components/UrgentNoticeStrip';
-
-interface ThemeConfigRow {
-  value?: unknown;
-  ui_theme_settings?: unknown;
-}
 
 interface HomeBannerRow {
   id: string;
@@ -78,20 +75,12 @@ const Home: React.FC = memo(() => {
   const { t } = useLanguage();
   const { isOffline } = useNetworkStatus();
 
-  const { data: themeData } = useQuery({
-    queryKey: ['app_configs', 'theme_config'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('app_configs')
-        .select('value, ui_theme_settings')
-        .eq('key', 'theme_config')
-        .maybeSingle<ThemeConfigRow>();
+  // Background warm-up for the next screens, after this one has painted.
+  useHomePrefetch();
 
-      if (error) throw error;
-
-      return data?.value ?? data?.ui_theme_settings ?? null;
-    },
-  });
+  // The theme row is owned by ThemeProvider (one read for the whole app);
+  // Home prints its greeting settings from that same copy.
+  const { globalConfig } = useTheme();
 
   const { data: activeBanners } = useQuery({
     queryKey: ['home_banners'],
@@ -125,7 +114,7 @@ const Home: React.FC = memo(() => {
     });
   }, [activeBanners, isLiveExamActive, stage.goal, stage.batchYear, user?.group]);
 
-  const themeConfig = sanitizeThemeConfig(themeData);
+  const themeConfig = sanitizeThemeConfig(globalConfig);
 
   return (
     <div className="min-h-screen bg-app pb-24">

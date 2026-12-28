@@ -5,6 +5,7 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { Button } from '@/shared/components/ui/Button';
 import { Input } from '@/shared/components/ui/Input';
 import { contentService } from '@/features/exam/services/contentService';
+import { useSubjects } from '@/features/exam/hooks/useSubjects';
 import { GROUP_QUERY_KEYS } from '../hooks/useGroupQueries';
 import { groupsService } from '../services/groupsService';
 import { resolveGroupErrorMessage } from '../utils/errorMessages';
@@ -25,11 +26,7 @@ export const BattleCreateForm: React.FC<BattleCreateFormProps> = ({ groupId, onC
   const [durationMinutes, setDurationMinutes] = useState(20);
   const [startTime, setStartTime] = useState('');
 
-  const { data: subjects = [] } = useQuery({
-    queryKey: ['groups', 'subjects'],
-    queryFn: () => contentService.getSubjects(),
-    staleTime: 1000 * 60 * 60,
-  });
+  const { data: subjects = [] } = useSubjects();
 
   const { data: chapters = [] } = useQuery({
     queryKey: ['groups', 'chapters', subjectId],

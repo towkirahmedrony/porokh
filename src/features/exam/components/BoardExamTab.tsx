@@ -13,6 +13,7 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
 import { localizeBoardName } from '../utils/examLabels';
 import { EXAM_TYPES } from '../constants/examTypes';
+import { useSubjects } from '../hooks/useSubjects';
 
 interface BoardExamTabProps {
   onViewChange: (isDetail: boolean) => void;
@@ -27,25 +28,12 @@ const BoardExamTab: React.FC<BoardExamTabProps> = ({ onViewChange }) => {
   const [selectedYear, setSelectedYear] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // 1. Fetch Subjects using React Query
-  const { 
-    data: subjects = [], 
-    isLoading: isLoadingSubjects, 
-    error: subjectsError 
-  } = useQuery({
-    queryKey: ['subjects', 'active'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('subjects')
-        .select('id, name_bn, name_en, icon_url')
-        .eq('is_active', true)
-        .order('sequence', { ascending: true });
-
-      if (error) throw error;
-      return data as Subject[];
-    },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+  // 1. Subjects come from the one shared list (IndexedDB backed).
+  const {
+    data: subjects = [],
+    isLoading: isLoadingSubjects,
+    error: subjectsError,
+  } = useSubjects();
 
   // 2. Fetch Exam Papers using React Query
   const { 

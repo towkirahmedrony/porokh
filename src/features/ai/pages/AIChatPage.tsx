@@ -26,7 +26,8 @@ import {
   X,
 } from 'lucide-react';
 
-import { fetchAiSubjects, sendChatMessage } from '../services/aiService';
+import { sendChatMessage } from '../services/aiService';
+import { useSubjects } from '@/features/exam/hooks/useSubjects';
 import type { Subject } from '../types/ai';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { supabase } from '@/shared/lib/supabase';
@@ -265,18 +266,15 @@ const AIChatPage = () => {
     return user?.email?.trim()?.charAt(0)?.toUpperCase() || 'U';
   }, [user?.email]);
 
+  // The subject list is the app-wide one (IndexedDB backed), not a second
+  // per-screen fetch of the same rows.
   const {
     data: subjects = [],
     isLoading: isSubjectsLoading,
     isError: isSubjectsError,
     refetch: refetchSubjects,
     isFetching: isSubjectsFetching,
-  } = useQuery({
-    queryKey: ['aiSubjects'],
-    queryFn: fetchAiSubjects,
-    staleTime: 1000 * 60 * 60,
-    retry: 2,
-  });
+  } = useSubjects<Subject>();
 
   const subjectById = useMemo(() => {
     return new Map(subjects.map(subject => [subject.id, subject]));

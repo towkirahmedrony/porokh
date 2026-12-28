@@ -3,6 +3,15 @@ import { Database } from '@/shared/types/supabase';
 
 type Profile = Database['public']['Tables']['profiles']['Row'];
 
+type RoleRpcClient = {
+  rpc(
+    fn: 'get_my_role_and_permissions'
+  ): Promise<{ data: unknown; error: { message?: string } | null }>;
+};
+
+/** The RPC is newer than the committed Supabase type snapshot. */
+const roleRpc = supabase as unknown as RoleRpcClient;
+
 export const authService = {
   // Supabase থেকে সরাসরি প্রোফাইল আনবে
   async getUserProfile(): Promise<Profile | null> {
@@ -23,52 +32,35 @@ export const authService = {
     return data;
   },
 
-  // user_roles এবং permissions টেবিল থেকে সরাসরি ডেটা আনবে
+  // Own role and permission actions in one read.
+  //
+  // This used to be three sequential requests (auth user, own user_roles row,
+  // then the role's permissions). `get_my_role_and_permissions()` answers both
+  // for the caller only — the user id comes from auth.uid() inside the
+  // database, never from an argument — and keeps the old defaults: no role row
+  // means "student", and an unknown role grants no permissions.
   async getRoleAndPermissions(): Promise<{ role: string; permissions: string[] }> {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data, error } = await roleRpc.rpc('get_my_role_and_permissions');
 
-      if (!user) {
-         return { role: 'student', permissions: [] };
+      if (error) {
+        console.error('Error fetching role/permissions from Supabase:', error.message ?? error);
+        return { role: 'student', permissions: [] };
       }
 
-      // ১. user_roles টেবিল থেকে ইউজারের রোল নিয়ে আসা
-      const { data: roleData } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id)
-        .eq('is_active', true)
-        .maybeSingle();
+      const row = (Array.isArray(data) ? data[0] : data) as
+        | { role?: unknown; permissions?: unknown }
+        | null
+        | undefined;
 
-      const userRole = roleData?.role || 'student';
-
-      // ২. role_permissions টেবিল থেকে ওই রোলের সব পারমিশন নিয়ে আসা (Foreign Key Join)
-      const { data: permData, error: permError } = await supabase
-        .from('role_permissions')
-        .select(`
-          permissions (
-            action
+      const role = typeof row?.role === 'string' && row.role ? row.role : 'student';
+      const permissions = Array.isArray(row?.permissions)
+        ? row.permissions.filter(
+            (action): action is string => typeof action === 'string' && action.length > 0
           )
-        `)
-        .eq('role', userRole);
+        : [];
 
-      let permissions: string[] = [];
-      
-      if (permData && !permError) {
-        // Safe mapping to handle both array and object returns from Supabase joins
-        permissions = permData.flatMap((item: any) => {
-          const perms = item.permissions;
-          if (!perms) return [];
-          if (Array.isArray(perms)) return perms.map((p: any) => p.action);
-          return [perms.action];
-        }).filter((action: string | undefined): action is string => Boolean(action));
-      }
-
-      return { 
-        role: userRole, 
-        permissions 
-      };
-      
+      return { role, permissions };
     } catch (error) {
       console.error('Error fetching role/permissions from Supabase:', error);
       return { role: 'student', permissions: [] };

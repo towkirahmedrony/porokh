@@ -10,6 +10,10 @@ import { supabase } from './supabase';
  * reference changes — not merely `max(updated_at)`. If the function has not
  * been deployed yet (`PGRST202` / missing function) the helper returns `null`,
  * which callers interpret as "version unknown → revalidate the data".
+ *
+ * Versions requested in the same tick are sent as one `get_content_versions`
+ * call, so a cold start that touches several collections pays one round trip
+ * instead of one per collection.
  */
 export type ContentEntity =
   | 'subjects'
@@ -23,14 +27,14 @@ export type ContentVersionLookup = (
   entity: ContentEntity
 ) => Promise<string | null>;
 
-type VersionRpcClient = {
+type VersionsRpcClient = {
   rpc(
-    fn: 'get_content_version',
-    args: { p_entity: string }
+    fn: 'get_content_versions',
+    args: { p_entities: string[] }
   ): Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
 };
 
-const versionRpc = supabase as unknown as VersionRpcClient;
+const versionsRpc = supabase as unknown as VersionsRpcClient;
 
 const asVersion = (value: unknown): string | null => {
   if (typeof value === 'string' && value.length > 0) return value;
@@ -48,18 +52,57 @@ const asVersion = (value: unknown): string | null => {
   return null;
 };
 
+type Waiter = (version: string | null) => void;
+
+const waiting = new Map<ContentEntity, Waiter[]>();
+let flushScheduled = false;
+
+const resolveAll = (entities: ContentEntity[], versions: Map<string, string | null>) => {
+  for (const entity of entities) {
+    const waiters = waiting.get(entity) ?? [];
+    waiting.delete(entity);
+    const version = versions.get(entity) ?? null;
+    for (const resolve of waiters) resolve(version);
+  }
+};
+
+const flush = async (): Promise<void> => {
+  flushScheduled = false;
+  const entities = [...waiting.keys()];
+  if (entities.length === 0) return;
+
+  try {
+    const { data, error } = await versionsRpc.rpc('get_content_versions', {
+      p_entities: entities,
+    });
+    const versions = new Map<string, string | null>();
+    if (!error && Array.isArray(data)) {
+      for (const row of data as Array<{ entity?: unknown; version?: unknown }>) {
+        if (typeof row?.entity === 'string') {
+          versions.set(row.entity, asVersion(row.version ?? null));
+        }
+      }
+    }
+    resolveAll(entities, versions);
+  } catch {
+    resolveAll(entities, new Map());
+  }
+};
+
 /**
  * Returns the current version token for one entity, or `null` when the RPC is
  * not deployed / the request failed (degrade to an unconditional fetch).
  */
-export const fetchContentVersion: ContentVersionLookup = async (entity) => {
-  try {
-    const { data, error } = await versionRpc.rpc('get_content_version', {
-      p_entity: entity,
-    });
-    if (error) return null;
-    return asVersion(data);
-  } catch {
-    return null;
-  }
-};
+export const fetchContentVersion: ContentVersionLookup = (entity) =>
+  new Promise<string | null>((resolve) => {
+    const waiters = waiting.get(entity);
+    if (waiters) {
+      waiters.push(resolve);
+      return;
+    }
+    waiting.set(entity, [resolve]);
+    if (!flushScheduled) {
+      flushScheduled = true;
+      void Promise.resolve().then(flush);
+    }
+  });
