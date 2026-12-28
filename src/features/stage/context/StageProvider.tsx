@@ -14,6 +14,7 @@ import type { StudyGoal } from '@/shared/lib/academic';
 import { STORAGE_KEYS } from '@/shared/constants/storageKeys';
 import { StorageUtils } from '@/shared/utils/storage';
 import { stageService } from '../services/stageService';
+import { createThrottle } from '@/shared/lib/throttle';
 import type { StageContextValue, StageResponse, StageState } from '../types/stage';
 import {
   EMPTY_STAGE_STATE,
@@ -26,6 +27,13 @@ const StageContext = createContext<StageContextValue | null>(null);
 
 const stageCacheKey = (userId: string) =>
   `${STORAGE_KEYS.STAGE_CACHE_PREFIX}${userId}` as const;
+
+/**
+ * A resume may re-read the stage at most this often. The cached answer is on
+ * screen the whole time, so a quick app switch back and forth never needs a
+ * second network round trip.
+ */
+export const STAGE_RESUME_THROTTLE_MS = 60 * 1000;
 
 /**
  * Single source of truth for the student's stage.
@@ -43,6 +51,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
   const requestRef = useRef<string | null>(null);
   const ownerRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+  const resumeThrottleRef = useRef(createThrottle(STAGE_RESUME_THROTTLE_MS));
 
   useEffect(() => {
     mountedRef.current = true;
@@ -68,6 +77,9 @@ export function StageProvider({ children }: { children: ReactNode }) {
     }
 
     ownerRef.current = userId;
+    // A different account starts its own clock: the previous account's last
+    // read must never hold back the new account's first refresh.
+    resumeThrottleRef.current.reset();
     const cached = readCachedStageState(StorageUtils.get<unknown>(stageCacheKey(userId)));
 
     setState(
@@ -83,6 +95,9 @@ export function StageProvider({ children }: { children: ReactNode }) {
     if (requestRef.current === userId) return;
 
     requestRef.current = userId;
+    // An explicit or start-up refresh counts as the last read, so a resume right
+    // after it does not fetch the same answer again.
+    resumeThrottleRef.current.mark();
     setState((prev) => ({ ...prev, status: prev.stage ? prev.status : 'loading' }));
 
     try {
@@ -111,7 +126,9 @@ export function StageProvider({ children }: { children: ReactNode }) {
     let remove: (() => void) | undefined;
 
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) void refresh();
+      if (!isActive) return;
+      if (!resumeThrottleRef.current.allow()) return;
+      void refresh();
     }).then((handle) => {
       if (disposed) void handle.remove();
       else remove = () => void handle.remove();

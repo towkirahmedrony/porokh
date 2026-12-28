@@ -143,6 +143,7 @@ export function applyCachedProfile(
     onboarding_completed_at: cached.onboarding_completed_at,
     total_xp: cached.total_xp ?? 0,
     total_score: cached.total_xp ?? 0,
+    current_streak: cached.current_streak ?? 0,
   };
 }
 

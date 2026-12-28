@@ -110,7 +110,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const { data: profile, error } = await supabase
         .from('profiles')
         .select(
-          'id, username, full_name, avatar_url, institution, total_xp, language_preference, group, study_goal, hsc_batch, hsc_group, admission_targets, other_admission_target, onboarding_completed_at'
+          'id, username, full_name, avatar_url, institution, total_xp, current_streak, language_preference, group, study_goal, hsc_batch, hsc_group, admission_targets, other_admission_target, onboarding_completed_at'
         )
         .eq('id', authUser.id)
         .single();
@@ -150,7 +150,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           other_admission_target: profile.other_admission_target ?? null,
           onboarding_completed_at: profile.onboarding_completed_at ?? null,
           total_xp: profile.total_xp ?? 0,
-          total_score: profile.total_xp ?? 0
+          total_score: profile.total_xp ?? 0,
+          current_streak: profile.current_streak ?? 0
         } as AppUser;
       });
       setProfileStatus('ready');

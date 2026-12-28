@@ -7,6 +7,8 @@ import { User as SupabaseUser, Session } from '@supabase/supabase-js';
 export interface AppUser extends SupabaseUser {
   total_score?: number;
   total_xp?: number;
+  /** Server-maintained streak; the home header prints it without its own read. */
+  current_streak?: number;
   full_name?: string | null;
   username?: string | null;
   avatar_url?: string | null;

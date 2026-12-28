@@ -54,7 +54,9 @@ const Header: React.FC = () => {
       return data;
     },
     enabled: !!user?.id && isDashboardHome,
-    staleTime: 0,
+    // The streak comes from the profile row the app already read, so this
+    // request is only the XP figure; it no longer refetches on every focus.
+    staleTime: 60 * 1000,
   });
 
   // One badge number from one store: the inbox provider owns the count and
@@ -66,7 +68,10 @@ const Header: React.FC = () => {
   const unreadCount = notificationUnreadCount + noticeUnreadCount;
 
   const currentStreak =
-    profileData?.current_streak ?? user?.user_metadata?.current_streak ?? 0;
+    user?.current_streak ??
+    profileData?.current_streak ??
+    user?.user_metadata?.current_streak ??
+    0;
 
   const xp = profileData?.total_xp ?? user?.user_metadata?.total_xp ?? 0;
 

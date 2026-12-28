@@ -93,6 +93,9 @@ export const useHomeGrids = () => {
     },
     staleTime: 1000 * 60 * 2,
     gcTime: 1000 * 60 * 60,
+    // React Query only refetches on focus when the query is stale, so focusing
+    // the window inside this two minute window never costs a request; after it,
+    // the ordinary focus revalidation still runs.
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     retry: 2,

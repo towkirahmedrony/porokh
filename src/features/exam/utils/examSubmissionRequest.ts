@@ -14,6 +14,9 @@ import {
  */
 const refreshStudyProgress = (): void => {
   void queryClient.invalidateQueries({ queryKey: ['streak', 'stats'] });
+  // The header's XP figure is a short-lived query now, so it is told the
+  // answer changed instead of relying on a refetch on every focus.
+  void queryClient.invalidateQueries({ queryKey: ['profile', 'stats'] });
   void queryClient.invalidateQueries({ queryKey: ['notifications'] });
 };
 

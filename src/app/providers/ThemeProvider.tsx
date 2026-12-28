@@ -228,7 +228,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const res = await apiClient.get('/app-builder/theme-config');
       return (res.data?.data?.value ?? res.data?.data ?? null) as GlobalThemeConfig | null;
     },
-    staleTime: 1000 * 15,
+    // The theme row is admin-edited, not user data: polling it every few
+    // seconds only burned requests. Ten minutes keeps an admin change visible
+    // on the next focus without a constant poll.
+    staleTime: 10 * 60 * 1000,
     refetchOnWindowFocus: true,
   });
 

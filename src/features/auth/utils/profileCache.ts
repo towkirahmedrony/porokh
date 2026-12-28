@@ -24,6 +24,7 @@ export interface CachedProfileFields {
   avatar_url: string | null;
   institution: string | null;
   total_xp: number | null;
+  current_streak: number | null;
   language_preference: string | null;
   group: string | null;
   study_goal: string | null;
@@ -70,6 +71,7 @@ export const normalizeCachedProfile = (
   avatar_url: toNullableString(input.avatar_url),
   institution: toNullableString(input.institution),
   total_xp: toNullableNumber(input.total_xp),
+  current_streak: toNullableNumber(input.current_streak),
   language_preference: toNullableString(input.language_preference),
   group: toNullableString(input.group),
   study_goal: toNullableString(input.study_goal),

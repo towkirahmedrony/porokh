@@ -1,11 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/shared/lib/supabase';
+import { useAppVisibility } from '@/shared/hooks/useAppVisibility';
+import {
+  LIVE_EXAM_STALE_MS,
+  liveExamRefetchInterval,
+} from '../utils/liveExamPoll';
 
 /**
  * এখন কোনো published এক্সাম লাইভ আছে কিনা (start_time <= now <= end_time)।
- * প্রতি ১ মিনিটে রিচেক করে, তাই এক্সাম শুরু/শেষে হোমের নোটিস নিজে থেকে আসে/চলে যায়।
+ * Checks every three minutes while the app is in front and stops while it is
+ * hidden, so a backgrounded app stops polling; coming back to the front resumes
+ * the interval and refetches a stale answer immediately.
  */
 export const useLiveExamActive = () => {
+  const visible = useAppVisibility();
+
   const query = useQuery({
     queryKey: ['live_exam_active'],
     queryFn: async (): Promise<boolean> => {
@@ -23,8 +32,9 @@ export const useLiveExamActive = () => {
 
       return (data?.length ?? 0) > 0;
     },
-    staleTime: 30 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: LIVE_EXAM_STALE_MS,
+    refetchInterval: liveExamRefetchInterval(visible),
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: 1,
   });
