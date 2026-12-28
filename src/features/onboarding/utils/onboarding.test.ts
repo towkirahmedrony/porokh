@@ -31,7 +31,7 @@ test('the payload normalizes the name, the username and the batch', () => {
     p_hsc_batch: '2026',
     p_hsc_group: 'science',
     p_admission_targets: ['engineering'],
-    p_other_admission_target: null,
+    p_other_admission_target: undefined,
   });
 });
 
@@ -56,7 +56,7 @@ test('the other admission target is only saved when Other is selected', () => {
     ...draft,
     otherAdmissionTarget: 'Pharmacy',
   });
-  assert.equal(withoutOther.p_other_admission_target, null);
+  assert.equal(withoutOther.p_other_admission_target, undefined);
 
   const withOther = buildCompleteOnboardingParams({
     ...draft,

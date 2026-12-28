@@ -78,8 +78,8 @@ export const fetchNotificationPage = async (
 
   const { data, error } = await supabase.rpc('get_my_notifications', {
     p_limit: limit,
-    p_before: cursor?.createdAt ?? null,
-    p_before_id: cursor?.id ?? null,
+    p_before: cursor?.createdAt ?? undefined,
+    p_before_id: cursor?.id ?? undefined,
   });
 
   if (error) {

@@ -34,7 +34,7 @@ export type CompleteOnboardingParams = {
   p_hsc_batch: string;
   p_hsc_group: string;
   p_admission_targets: string[];
-  p_other_admission_target: string | null;
+  p_other_admission_target: string | undefined;
 };
 
 export const EMPTY_ONBOARDING_DRAFT: OnboardingDraft = {

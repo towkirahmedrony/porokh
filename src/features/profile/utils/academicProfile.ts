@@ -133,7 +133,7 @@ export interface AcademicProfileRpcParams {
   p_hsc_batch: string;
   p_hsc_group: string;
   p_admission_targets: string[];
-  p_other_admission_target: string | null;
+  p_other_admission_target: string | undefined;
 }
 
 /** RPC payload shared by registration onboarding and the later edit page. */
@@ -148,6 +148,6 @@ export const buildAcademicProfileRpcParams = (
     p_hsc_group: values.hscGroup,
     p_admission_targets: targets,
     p_other_admission_target:
-      hasOtherAdmissionTarget(targets) && other ? other : null,
+      hasOtherAdmissionTarget(targets) && other ? other : undefined,
   };
 };
