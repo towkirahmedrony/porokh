@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft, Play, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import UniversityLogo from '@/features/admission/components/UniversityLogo';
+import { useAdmissionHubCatalog } from '@/features/admission/hooks/useAdmissionHub';
 import { usePastPaperCatalog } from '../hooks/usePastPaperCatalog';
 import { findPastPaperUnit } from '../services/questionBankPastPaperService';
 import { fetchMyAttemptedPapers } from '../services/questionBankAttemptService';
@@ -52,6 +53,24 @@ export default function QuestionBankUnitPapers() {
   });
 
   const badges: Record<string, PastPaperAttemptBadge> = badgesQuery.data ?? {};
+
+  // The question-bank catalog has no slug, so the unit's admission page is
+  // reached through the shared hub catalog, matched by id then code. The
+  // button only appears once that mapping resolves to a unit that actually
+  // has model tests - never a guessed or empty destination.
+  const { data: hubCatalog } = useAdmissionHubCatalog(Boolean(institution && unit));
+  const modelTestHref = useMemo(() => {
+    if (!institution || !unit || !hubCatalog) return null;
+    const university = hubCatalog.find((item) => item.id === institution.id);
+    const admissionUnit =
+      university?.units.find((item) => item.id === unit.id) ??
+      university?.units.find((item) => item.code === unit.code);
+    if (!university || !admissionUnit || admissionUnit.modelTestCount <= 0 || !admissionUnit.isAvailable) {
+      return null;
+    }
+    return `/admission/${encodeURIComponent(university.slug)}/${encodeURIComponent(admissionUnit.code)}`;
+  }, [hubCatalog, institution, unit]);
+
   const totalQuestions = (unit?.papers ?? []).reduce(
     (sum, paper) => sum + paper.questionCount,
     0
@@ -66,7 +85,7 @@ export default function QuestionBankUnitPapers() {
   };
 
   return (
-    <div className="min-h-full bg-app pb-24">
+    <div className={`min-h-full bg-app ${modelTestHref ? 'pb-40' : 'pb-24'}`}>
       <div className="mx-auto w-full max-w-3xl px-3 pt-1">
         <div className="flex items-center gap-1">
           <button
@@ -197,6 +216,16 @@ export default function QuestionBankUnitPapers() {
           </>
         )}
       </div>
+
+      {modelTestHref ? (
+        <Link
+          to={modelTestHref}
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-40 inline-flex h-12 min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-[13.5px] font-bold text-primary-foreground shadow-lg transition-colors duration-200 hover:bg-primary/90 active:scale-95 active:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none md:bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:right-6"
+        >
+          <Play className="h-[18px] w-[18px]" aria-hidden="true" />
+          <span className="font-bengali leading-relaxed">{t('nav.modelTest')}</span>
+        </Link>
+      ) : null}
     </div>
   );
 }
