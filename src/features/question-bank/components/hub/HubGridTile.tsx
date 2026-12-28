@@ -40,7 +40,7 @@ export function HubGridTile({
   return (
     <Link
       to={href}
-      className={`!no-underline [text-decoration-line:none!important] relative flex min-h-[148px] touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-[26px] border px-2.5 py-3.5 text-center transition-[transform,border-color] duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none ${style.card}`}
+      className={`!no-underline [text-decoration-line:none!important] relative flex h-full min-h-[148px] touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-[26px] border px-2.5 py-3.5 text-center transition-[transform,border-color] duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none ${style.card}`}
     >
       <span
         aria-hidden="true"
@@ -59,7 +59,7 @@ export function HubGridTile({
         )}
       </span>
 
-      <span className="relative mt-2 line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-[12.5px] font-extrabold leading-relaxed text-text-primary">
+      <span className="relative mt-2 min-h-[calc(3.25em+0.25rem)] w-full line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-[12.5px] font-extrabold leading-relaxed text-text-primary">
         {label}
       </span>
 

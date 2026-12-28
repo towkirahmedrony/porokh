@@ -65,7 +65,7 @@ export function HubLogoTile({
         )}
       </span>
 
-      <span className="relative mt-2 line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-[13px] font-extrabold leading-relaxed text-text-primary">
+      <span className="relative mt-2 min-h-[calc(3.25em+0.25rem)] w-full line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-[13px] font-extrabold leading-relaxed text-text-primary">
         {label}
       </span>
 
@@ -83,7 +83,7 @@ export function HubLogoTile({
     </>
   );
 
-  const className = `relative flex min-h-[164px] touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-[26px] border px-3 py-4 text-center transition-[transform,border-color] duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none ${
+  const className = `relative flex h-full min-h-[164px] touch-manipulation select-none flex-col items-center justify-center overflow-hidden rounded-[26px] border px-3 py-4 text-center transition-[transform,border-color] duration-150 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none ${
     selected ? 'border-primary ring-2 ring-primary' : style.card
   }`;
 
