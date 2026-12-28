@@ -151,21 +151,16 @@ const ForgotPassword: React.FC = () => {
           ? 'auth.forgot.doneTitle'
           : 'auth.forgotPassword';
 
-  const subtitle =
-    step === 'code'
-      ? t('auth.verify.sentTo', { email })
-      : step === 'password'
-        ? t('auth.pw.recoverySubtitle')
-        : step === 'done'
-          ? t('auth.forgot.resetSuccess')
-          : t('auth.forgot.description');
-
   return (
     <div className="min-h-screen flex flex-col bg-app text-text-primary p-4 justify-center items-center">
       <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold mb-3 text-text-primary">{t(titleKey)}</h1>
-          <p className="text-text-secondary text-sm leading-relaxed px-4">{subtitle}</p>
+        <div className="text-center mb-6">
+          <h1 className="text-2xl font-bold text-text-primary">{t(titleKey)}</h1>
+          {step === 'code' && (
+            <p className="mt-2 text-sm text-text-secondary">
+              {t('auth.verify.sentTo', { email })}
+            </p>
+          )}
         </div>
 
         {message && (
@@ -234,9 +229,6 @@ const ForgotPassword: React.FC = () => {
               disabled={isLoading}
               required
             />
-            <p className="text-xs text-text-secondary text-center">
-              {t('auth.code.linkHint')}
-            </p>
             <button type="submit" disabled={isLoading || code.length !== 6} className={primaryButtonClasses}>
               {isLoading ? t('auth.code.verifying') : t('auth.code.verify')}
             </button>

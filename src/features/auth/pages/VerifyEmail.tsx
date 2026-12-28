@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Loader2, MailCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 
 import { supabase } from '@/shared/lib/supabase';
 import { useAuth } from '../hooks/useAuth';
@@ -160,11 +160,7 @@ export default function VerifyEmail() {
   return (
     <div className="min-h-screen w-full bg-app px-4 py-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-[400px] flex-col justify-center">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <MailCheck className="h-8 w-8 text-primary" aria-hidden="true" />
-          </div>
-
+        <div className="mb-6 flex flex-col items-center text-center">
           <h1 className="text-2xl font-bold tracking-tight text-text-primary">
             {t('auth.verify.title')}
           </h1>
@@ -182,11 +178,6 @@ export default function VerifyEmail() {
 
         {email && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-border-color bg-surface px-4 py-3 text-sm leading-6 text-text-secondary">
-              <p>{t('auth.verify.openLink')}</p>
-              <p className="mt-1">{t('auth.verify.spam')}</p>
-            </div>
-
             {feedback && (
               <div
                 role={feedback.tone === 'error' ? 'alert' : 'status'}
@@ -241,6 +232,8 @@ export default function VerifyEmail() {
             >
               {resendLabel}
             </button>
+
+            <p className="text-center text-xs text-text-secondary">{t('auth.verify.spam')}</p>
           </div>
         )}
 
