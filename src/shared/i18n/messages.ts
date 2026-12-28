@@ -1334,8 +1334,7 @@ const bn = {
     'পাসওয়ার্ড নিশ্চিত করো',
   'auth.field.emailWord':
     'ইমেইল',
-  'auth.forgotPassword':
-    'পাসওয়ার্ড ভুলে গেছেন?',
+  'auth.forgotPassword': 'পাসওয়ার্ড ভুলে গেছ?',
   'auth.showPassword':
     'পাসওয়ার্ড দেখো',
   'auth.hidePassword':
@@ -1715,8 +1714,7 @@ const bn = {
   'auth.error.resetFailed':
     'পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে। সঠিক তথ্য দাও।',
 
-  'auth.banner.title':
-    'আত্মবিশ্বাসের সাথে পরীক্ষায় দক্ত হোন।',
+  'auth.banner.title': 'আত্মবিশ্বাসের সাথে পরীক্ষায় দক্ষ হও',
   'auth.banner.body':
     'হাজারো শিক্ষার্থীর সাথে যুক্ত হও—নিজের জ্ঞান যাচাই করো, অগ্রগতি ট্র্যাক করো এবং শিক্ষাগত লক্ষ্য অর্জন করো।',
   'auth.banner.qbankTitle':
