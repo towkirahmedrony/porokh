@@ -103,6 +103,10 @@ type QuestionBankRpcClient = {
     fn: 'get_student_question_bank_answers',
     args: AnswerKeyArgs
   ): Promise<RpcResult>;
+  rpc(
+    fn: 'user_mistake_questions',
+    args: { p_user_id: string }
+  ): Promise<RpcResult>;
 };
 
 type RpcError = { code?: string; message?: string; details?: string; hint?: string };
@@ -131,14 +135,20 @@ async function getUserMeta(questionIds: string[]) {
 
   const [
     { data: bookmarks, error: bookmarksError },
-    { data: wrongAnswers, error: wrongAnswersError },
+    { data: mistakes, error: mistakesError },
   ] = await Promise.all([
     supabase.from('bookmarks').select('question_id').eq('user_id', userId).in('question_id', questionIds),
-    supabase.from('wrong_answers').select('question_id').eq('user_id', userId).in('question_id', questionIds),
+    questionBankRpc.rpc('user_mistake_questions', { p_user_id: userId }),
   ]);
 
   if (bookmarksError) throw bookmarksError;
-  if (wrongAnswersError) throw wrongAnswersError;
+  if (mistakesError) throw mistakesError;
+
+  const mistakeQuestionIds = new Set(
+    (Array.isArray(mistakes) ? mistakes : [])
+      .map((item) => (item as { question_id?: unknown }).question_id)
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+  );
 
   return {
     bookmarkedIds: new Set(
@@ -146,11 +156,7 @@ async function getUserMeta(questionIds: string[]) {
         .map((item) => item.question_id)
         .filter((value): value is string => Boolean(value))
     ),
-    wrongIds: new Set(
-      (wrongAnswers ?? [])
-        .map((item) => item.question_id)
-        .filter((value): value is string => Boolean(value))
-    ),
+    wrongIds: new Set(questionIds.filter((id) => mistakeQuestionIds.has(id))),
   };
 }
 

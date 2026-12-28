@@ -539,6 +539,61 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => window.removeEventListener('online', handleOnline);
   }, [refreshProfile]);
 
+  /** Presence ping on login; the backend throttles the write itself. */
+  useEffect(() => {
+    const token = sessionRef.current?.access_token;
+    if (!token) return;
+    void fetch(buildApiUrl('/auth/touch'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    }).catch(() => undefined);
+  }, [session?.user?.id]);
+
+  /**
+   * Presence ping on app resume. The backend throttles the profile write to at
+   * most once every five minutes, so a burst of visibility events is harmless.
+   */
+  useEffect(() => {
+    let lastPing = 0;
+    const ping = () => {
+      const current = sessionRef.current;
+      if (!current?.access_token) return;
+      const now = Date.now();
+      if (now - lastPing < 5 * 60 * 1000) return;
+      lastPing = now;
+      void fetch(buildApiUrl('/auth/touch'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${current.access_token}`,
+          'Content-Type': 'application/json',
+        },
+      }).catch(() => undefined);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') ping();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onVisibility);
+
+    const listenerPromise = import('@capacitor/app')
+      .then(({ App }) =>
+        App.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) ping();
+        })
+      )
+      .catch(() => null);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onVisibility);
+      void listenerPromise.then((listener) => listener?.remove());
+    };
+  }, []);
+
   const value = useMemo<AuthContextType>(() => ({
     session,
     user,
