@@ -1,5 +1,3 @@
-import { supabase } from '@/shared/lib/supabase';
-import { fetchPaperQuestionCounts as fetchQuestionCounts } from '@/shared/lib/paperQuestionCounts';
 import type {
   PastPaper,
   PastPaperInstitution,
@@ -17,55 +15,39 @@ import type {
  * source, `exam_papers` (`category = 'admission'`, `is_published`, a unit id),
  * with question counts from `exam_paper_questions`.
  *
- * The reads are plain table selects because both tables are readable by
- * students; questions themselves are not, and the bank never reads them here.
+ * The rows come from one RPC (`get_past_paper_catalog`) instead of four
+ * sequential reads (papers, counts, units, institutions). Its count applies the
+ * same rule as `student_exam_question_counts` (published, active, not deleted),
+ * so a paper can never advertise a number the reader disagrees with. Questions
+ * themselves are never returned; the function only counts them.
  */
 
-const PAPER_SELECT = `
-  id,
-  title,
-  title_en,
-  exam_year_label,
-  exam_session,
-  shift,
-  paper_set,
-  duration_min,
-  total_marks,
-  default_negative_marks,
-  is_premium,
-  created_at,
-  admission_unit_id
-`;
+type CatalogRow = Record<string, unknown>;
 
-const UNIT_SELECT = `
-  id,
-  institution_id,
-  name_bn,
-  name_en,
-  code,
-  display_order
-`;
-
-const INSTITUTION_SELECT = `
-  id,
-  name_bn,
-  name_en,
-  short_name,
-  logo_url,
-  type
-`;
+type CatalogRpcClient = {
+  rpc(
+    fn: 'get_past_paper_catalog'
+  ): Promise<{ data: unknown; error: { message?: string } | null }>;
+};
 
 /**
- * `exam_papers` and `admission_units` are newer than the committed Supabase type
- * snapshot, so they are read through this one narrow helper and every field is
- * mapped below instead of being trusted.
+ * The RPC is newer than the committed Supabase type snapshot, so it is called
+ * through this one narrow helper and every field is mapped below instead of
+ * being trusted.
+ *
+ * The client is imported lazily so the pure tree builder below stays
+ * importable from `node:test` — `supabase.ts` reads `import.meta.env`, which
+ * only exists under Vite.
  */
-const untypedFrom = (table: 'exam_papers' | 'admission_units' | 'institutions'): any =>
-  (supabase as unknown as { from: (name: string) => any }).from(table);
+let defaultClient: Promise<CatalogRpcClient> | null = null;
+const resolveClient = (): Promise<CatalogRpcClient> =>
+  (defaultClient ??= import('@/shared/lib/supabase').then(
+    (module) => module.supabase as unknown as CatalogRpcClient
+  ));
 
-const asRecord = (value: unknown): Record<string, unknown> | null =>
+const asRecord = (value: unknown): CatalogRow | null =>
   value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
+    ? (value as CatalogRow)
     : null;
 
 const asString = (value: unknown): string | null =>
@@ -110,107 +92,44 @@ const comparePapers = (a: PastPaper, b: PastPaper): number => {
   return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
 };
 
-const toPastPaper = (raw: unknown, count: number): PastPaper | null => {
-  const row = asRecord(raw);
-  const id = asString(row?.id);
-  const title = asString(row?.title);
-  if (!row || !id || !title) return null;
+const toPastPaper = (row: CatalogRow): PastPaper | null => {
+  const id = asString(row.paper_id);
+  const title = asString(row.paper_title);
+  if (!id || !title) return null;
 
   return {
     id,
     title,
-    titleEn: asString(row.title_en),
+    titleEn: asString(row.paper_title_en),
     yearLabel:
-      asString(row.exam_year_label) ??
-      asString(row.exam_session) ??
+      asString(row.paper_exam_year_label) ??
+      asString(row.paper_exam_session) ??
       (title.match(/(?:19|20)\d{2}(?:[-–]\d{2})?/)?.[0] ?? null),
-    examSession: asString(row.exam_session),
-    shift: asString(row.shift),
-    paperSet: asString(row.paper_set),
-    durationMin: asNumber(row.duration_min),
-    totalMarks: asNumber(row.total_marks),
-    negativeMarks: asNumber(row.default_negative_marks),
-    isPremium: asBoolean(row.is_premium),
-    questionCount: count,
-    createdAt: asString(row.created_at),
+    examSession: asString(row.paper_exam_session),
+    shift: asString(row.paper_shift),
+    paperSet: asString(row.paper_paper_set),
+    durationMin: asNumber(row.paper_duration_min),
+    totalMarks: asNumber(row.paper_total_marks),
+    negativeMarks: asNumber(row.paper_default_negative_marks),
+    isPremium: asBoolean(row.paper_is_premium),
+    questionCount: asNumber(row.question_count) ?? 0,
+    createdAt: asString(row.paper_created_at),
   };
 };
 
-export async function fetchPastPaperCatalog(): Promise<PastPaperInstitution[]> {
-  const { data: paperRows, error: papersError } = await untypedFrom('exam_papers')
-    .select(PAPER_SELECT)
-    .eq('category', 'admission')
-    .eq('is_published', true)
-    .not('admission_unit_id', 'is', null);
-
-  if (papersError) throw new Error(papersError.message);
-
-  const papers = asArray(paperRows).filter((row) => asRecord(row) !== null);
-  if (papers.length === 0) return [];
-
-  const counts = await fetchQuestionCounts(
-    papers
-      .map((row) => asString(asRecord(row)?.id))
-      .filter((id): id is string => Boolean(id))
-  );
-
-  const unitIdSet = new Set(
-    papers
-      .map((row) => asString(asRecord(row)?.admission_unit_id))
-      .filter((id): id is string => Boolean(id))
-  );
-
-  const unitIds = [...unitIdSet];
-  const { data: unitRows, error: unitsError } = await untypedFrom('admission_units')
-    .select(UNIT_SELECT)
-    .in('id', unitIds);
-  if (unitsError) throw new Error(unitsError.message);
-
-  const unitsById = new Map<string, Record<string, unknown>>();
-  for (const raw of asArray(unitRows)) {
-    const row = asRecord(raw);
-    const id = asString(row?.id);
-    if (row && id) unitsById.set(id, row);
-  }
-
-  const institutionIds = [
-    ...new Set(
-      [...unitsById.values()]
-        .map((unit) => asString(unit.institution_id))
-        .filter((id): id is string => Boolean(id))
-    ),
-  ];
-
-  const { data: institutionRows, error: institutionsError } =
-    await untypedFrom('institutions')
-      .select(INSTITUTION_SELECT)
-      .in('id', institutionIds);
-  if (institutionsError) throw new Error(institutionsError.message);
-
-  const institutionsById = new Map<string, Record<string, unknown>>();
-  for (const raw of asArray(institutionRows)) {
-    const row = asRecord(raw);
-    const id = asString(row?.id);
-    if (row && id) institutionsById.set(id, row);
-  }
-
+/** Build the institution → unit → paper tree from the RPC rows. */
+export function mapPastPaperCatalog(rows: unknown): PastPaperInstitution[] {
   const units = new Map<string, PastPaperUnit>();
   const institutions = new Map<string, PastPaperInstitution>();
 
-  for (const raw of papers) {
+  for (const raw of asArray(rows)) {
     const row = asRecord(raw);
-    const id = asString(row?.id);
-    const unitId = asString(row?.admission_unit_id);
-    if (!row || !id || !unitId) continue;
+    const paperId = asString(row?.paper_id);
+    const unitId = asString(row?.unit_id);
+    const institutionId = asString(row?.institution_id);
+    if (!row || !paperId || !unitId || !institutionId) continue;
 
-    const unitRow = unitsById.get(unitId);
-    const institutionId = asString(unitRow?.institution_id);
-    if (!unitRow || !institutionId) continue;
-
-    const institutionRow = institutionsById.get(institutionId);
-    if (!institutionRow) continue;
-
-    const paper = toPastPaper(row, counts.get(id) ?? 0);
+    const paper = toPastPaper(row);
     if (!paper) continue;
 
     let unit = units.get(unitId);
@@ -218,10 +137,10 @@ export async function fetchPastPaperCatalog(): Promise<PastPaperInstitution[]> {
       unit = {
         id: unitId,
         institutionId,
-        nameBn: asString(unitRow.name_bn) ?? asString(unitRow.code) ?? '',
-        nameEn: asString(unitRow.name_en),
-        code: asString(unitRow.code) ?? '',
-        displayOrder: asNumber(unitRow.display_order),
+        nameBn: asString(row.unit_name_bn) ?? asString(row.unit_code) ?? '',
+        nameEn: asString(row.unit_name_en),
+        code: asString(row.unit_code) ?? '',
+        displayOrder: asNumber(row.unit_display_order),
         papers: [],
       };
       units.set(unitId, unit);
@@ -232,11 +151,11 @@ export async function fetchPastPaperCatalog(): Promise<PastPaperInstitution[]> {
     if (!institution) {
       institution = {
         id: institutionId,
-        nameBn: asString(institutionRow.name_bn) ?? '',
-        nameEn: asString(institutionRow.name_en),
-        shortName: asString(institutionRow.short_name),
-        logoUrl: asString(institutionRow.logo_url),
-        type: asString(institutionRow.type),
+        nameBn: asString(row.institution_name_bn) ?? '',
+        nameEn: asString(row.institution_name_en),
+        shortName: asString(row.institution_short_name),
+        logoUrl: asString(row.institution_logo_url),
+        type: asString(row.institution_type),
         units: [],
       };
       institutions.set(institutionId, institution);
@@ -265,6 +184,15 @@ export async function fetchPastPaperCatalog(): Promise<PastPaperInstitution[]> {
         paperCountOf(b) - paperCountOf(a) ||
         a.nameBn.localeCompare(b.nameBn, 'bn')
     );
+}
+
+export async function fetchPastPaperCatalog(): Promise<PastPaperInstitution[]> {
+  const client = await resolveClient();
+  const { data, error } = await client.rpc('get_past_paper_catalog');
+
+  if (error) throw new Error(error.message ?? 'Past paper catalog failed');
+
+  return mapPastPaperCatalog(data);
 }
 
 export const paperCountOf = (institution: PastPaperInstitution): number =>

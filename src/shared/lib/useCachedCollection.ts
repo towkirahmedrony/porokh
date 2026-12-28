@@ -40,6 +40,9 @@ export interface UseCachedCollectionResult<T> {
  *  - On mount the cached collection is read and shown immediately.
  *  - The network refresh checks the Supabase content version first; if the
  *    version is unchanged the download is skipped entirely.
+ *  - With nothing cached there is no version to compare, so the version is
+ *    read beside the download rather than before it: a cold start waits for
+ *    one round trip, not two.
  *  - When it does fetch, the collection is written back and the cache size
  *    limit is enforced.
  *
@@ -81,26 +84,43 @@ export function useCachedCollection<T>(
     retry: 1,
     queryFn: async (): Promise<T[]> => {
       const cache = cacheRef.current;
-      const version = await fetchContentVersion(entity);
       const existing = await cache.getCollection<T>(cacheKey);
-      if (existing && version && existing.meta.version === version) {
-        return existing.items;
+
+      const store = async (items: T[], version: string | null): Promise<void> => {
+        try {
+          await cache.putCollection({
+            key: cacheKey,
+            scope,
+            entity,
+            items,
+            version,
+            idOf,
+          });
+          await cache.enforceLimit();
+        } catch {
+          // A cache write failure must never break the screen.
+        }
+      };
+
+      if (existing) {
+        const version = await fetchContentVersion(entity);
+        if (version && existing.meta.version === version) {
+          return existing.items;
+        }
+
+        const items = await fetcher();
+        await store(items, version);
+        return items;
       }
 
-      const items = await fetcher();
-      try {
-        await cache.putCollection({
-          key: cacheKey,
-          scope,
-          entity,
-          items,
-          version,
-          idOf,
-        });
-        await cache.enforceLimit();
-      } catch {
-        // A cache write failure must never break the screen.
-      }
+      // Cold cache: the version cannot skip a download that has to happen
+      // anyway, so it is fetched beside the data and still recorded for the
+      // next visit.
+      const [items, version] = await Promise.all([
+        fetcher(),
+        fetchContentVersion(entity),
+      ]);
+      await store(items, version);
       return items;
     },
   });
