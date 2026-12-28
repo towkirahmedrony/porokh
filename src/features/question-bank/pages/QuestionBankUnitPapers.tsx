@@ -55,17 +55,22 @@ export default function QuestionBankUnitPapers() {
   const badges: Record<string, PastPaperAttemptBadge> = badgesQuery.data ?? {};
 
   // The question-bank catalog has no slug, so the unit's admission page is
-  // reached through the shared hub catalog, matched by id then code. The
-  // button only appears once that mapping resolves to a unit that actually
-  // has model tests - never a guessed or empty destination.
+  // reached through the shared hub catalog, matched by id (falling back to
+  // the Bengali name) for the university and by id then code for the unit.
+  // The button shows for every unit that resolves in the hub catalog,
+  // including units whose model-test list is currently empty - the
+  // admission page renders its own empty state for those. An unresolved
+  // mapping never produces a guessed link.
   const { data: hubCatalog } = useAdmissionHubCatalog(Boolean(institution && unit));
   const modelTestHref = useMemo(() => {
     if (!institution || !unit || !hubCatalog) return null;
-    const university = hubCatalog.find((item) => item.id === institution.id);
+    const university = hubCatalog.find(
+      (item) => item.id === institution.id || item.nameBn === institution.nameBn
+    );
     const admissionUnit =
       university?.units.find((item) => item.id === unit.id) ??
       university?.units.find((item) => item.code === unit.code);
-    if (!university || !admissionUnit || admissionUnit.modelTestCount <= 0 || !admissionUnit.isAvailable) {
+    if (!university || !admissionUnit) {
       return null;
     }
     return `/admission/${encodeURIComponent(university.slug)}/${encodeURIComponent(admissionUnit.code)}`;
