@@ -104,8 +104,8 @@ type QuestionBankRpcClient = {
     args: AnswerKeyArgs
   ): Promise<RpcResult>;
   rpc(
-    fn: 'user_mistake_questions',
-    args: { p_user_id: string }
+    fn: 'get_my_mistake_question_ids',
+    args: { p_question_ids: string[] }
   ): Promise<RpcResult>;
 };
 
@@ -127,6 +127,28 @@ async function getCurrentUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
+/**
+ * Which of these questions are in the student's mistake pool.
+ *
+ * The mistake badge is decoration on a card: a failed lookup must never stop
+ * the question list from rendering, so every failure reads as "no mistakes".
+ * The read goes through `get_my_mistake_question_ids`, the one mistake entry
+ * point a student may call — `user_mistake_questions` is service_role only.
+ */
+async function getMistakeIds(questionIds: string[]): Promise<Set<string>> {
+  if (questionIds.length === 0) return new Set<string>();
+
+  try {
+    const { data, error } = await questionBankRpc.rpc('get_my_mistake_question_ids', {
+      p_question_ids: questionIds,
+    });
+    if (error) return new Set<string>();
+    return new Set(asArray(data).filter((value): value is string => typeof value === 'string'));
+  } catch {
+    return new Set<string>();
+  }
+}
+
 async function getUserMeta(questionIds: string[]) {
   const userId = await getCurrentUserId();
   if (!userId || questionIds.length === 0) {
@@ -135,20 +157,13 @@ async function getUserMeta(questionIds: string[]) {
 
   const [
     { data: bookmarks, error: bookmarksError },
-    { data: mistakes, error: mistakesError },
+    wrongIds,
   ] = await Promise.all([
     supabase.from('bookmarks').select('question_id').eq('user_id', userId).in('question_id', questionIds),
-    questionBankRpc.rpc('user_mistake_questions', { p_user_id: userId }),
+    getMistakeIds(questionIds),
   ]);
 
   if (bookmarksError) throw bookmarksError;
-  if (mistakesError) throw mistakesError;
-
-  const mistakeQuestionIds = new Set(
-    (Array.isArray(mistakes) ? mistakes : [])
-      .map((item) => (item as { question_id?: unknown }).question_id)
-      .filter((value): value is string => typeof value === 'string' && value.length > 0)
-  );
 
   return {
     bookmarkedIds: new Set(
@@ -156,7 +171,7 @@ async function getUserMeta(questionIds: string[]) {
         .map((item) => item.question_id)
         .filter((value): value is string => Boolean(value))
     ),
-    wrongIds: new Set(questionIds.filter((id) => mistakeQuestionIds.has(id))),
+    wrongIds,
   };
 }
 
