@@ -1295,111 +1295,187 @@ const bn = {
   'premium.back_home': 'হোমে ফিরুন',
 
   // ---------------------------------- Auth ----------------------------------
-  'auth.brandTagline': 'সফলতার পথে, তোমার সাথে',
-  'auth.noAccount': 'অ্যাকাউন্ট নেই?',
-  'auth.hasAccount': 'আগে থেকে অ্যাকাউন্ট আছে?',
-  'auth.login': 'লগ ইন',
-  'auth.loginCta': 'লগ ইন করুন',
-  'auth.loggingIn': 'লগ ইন হচ্ছে...',
-  'auth.signUp': 'সাইন আপ',
-  'auth.signingUp': 'সাইন আপ...',
-  'auth.or': 'অথবা',
-  'auth.back': 'ফিরে যান',
-  'auth.referralCodeActive': 'রেফারেল কোড অ্যাক্টিভ: {code}',
+  'auth.brandTagline':
+    'সফলতার পথে, তোমার সাথে',
+  'auth.noAccount':
+    'অ্যাকাউন্ট নেই?',
+  'auth.hasAccount':
+    'আগে থেকে অ্যাকাউন্ট আছে?',
+  'auth.login':
+    'লগ ইন',
+  'auth.loginCta':
+    'লগ ইন করো',
+  'auth.loggingIn':
+    'লগ ইন হচ্ছে...',
+  'auth.signUp':
+    'সাইন আপ',
+  'auth.signingUp':
+    'সাইন আপ...',
+  'auth.or':
+    'অথবা',
+  'auth.back':
+    'ফিরে যাও',
+  'auth.referralCodeActive':
+    'রেফারেল কোড অ্যাক্টিভ: {code}',
 
-  'auth.field.emailOrUsername': 'ইমেইল বা ইউজারনেম',
-  'auth.field.password': 'পাসওয়ার্ড',
-  'auth.field.emailAddress': 'ইমেইল ঠিকানা',
-  'auth.field.fullName': 'পুরো নাম',
-  'auth.field.username': 'ইউজারনেম',
-  'auth.field.email': 'ইমেইল অ্যাড্রেস',
-  'auth.field.confirmPassword': 'পাসওয়ার্ড নিশ্চিত করুন',
-  'auth.field.emailWord': 'ইমেইল',
-  'auth.forgotPassword': 'পাসওয়ার্ড ভুলে গেছেন?',
-  'auth.showPassword': 'পাসওয়ার্ড দেখুন',
-  'auth.hidePassword': 'পাসওয়ার্ড লুকান',
-  'auth.showPasswordAlt': 'পাসওয়ার্ড দেখান',
+  'auth.field.emailOrUsername':
+    'ইমেইল বা ইউজারনেম',
+  'auth.field.password':
+    'পাসওয়ার্ড',
+  'auth.field.emailAddress':
+    'ইমেইল ঠিকানা',
+  'auth.field.fullName':
+    'পুরো নাম',
+  'auth.field.username':
+    'ইউজারনেম',
+  'auth.field.email':
+    'ইমেইল অ্যাড্রেস',
+  'auth.field.confirmPassword':
+    'পাসওয়ার্ড নিশ্চিত করো',
+  'auth.field.emailWord':
+    'ইমেইল',
+  'auth.forgotPassword':
+    'পাসওয়ার্ড ভুলে গেছেন?',
+  'auth.showPassword':
+    'পাসওয়ার্ড দেখো',
+  'auth.hidePassword':
+    'পাসওয়ার্ড লুকান',
+  'auth.showPasswordAlt':
+    'পাসওয়ার্ড দেখান',
 
-  'auth.login.invalidCredentials': 'ভুল ইমেইল/ইউজারনেম বা পাসওয়ার্ড।',
+  'auth.login.invalidCredentials':
+    'ভুল ইমেইল/ইউজারনেম বা পাসওয়ার্ড।',
   'auth.login.emailNotVerified':
-    'আপনার ইমেইল এখনো ভেরিফাই করা হয়নি। ইনবক্স চেক করুন।',
-  'auth.login.failed': 'লগইন করতে সমস্যা হচ্ছে। একটু পর আবার চেষ্টা করুন।',
-  'auth.login.identifierRequired': 'ইমেইল বা ইউজারনেম লিখুন।',
-  'auth.login.passwordRequired': 'পাসওয়ার্ড লিখুন।',
+    'তোমার ইমেইল এখনো ভেরিফাই করা হয়নি। ইনবক্স চেক করো।',
+  'auth.login.failed':
+    'লগইন করতে সমস্যা হচ্ছে। একটু পরে আবার চেষ্টা করো।',
+  'auth.login.identifierRequired':
+    'ইমেইল বা ইউজারনেম লিখুন।',
+  'auth.login.passwordRequired':
+    'পাসওয়ার্ড লিখুন।',
 
-  'auth.google.continue': 'Google দিয়ে চালিয়ে যান',
-  'auth.google.redirecting': 'Google এ নেওয়া হচ্ছে...',
-  'auth.google.cancelled': 'Google login বাতিল হয়েছে। আবার চেষ্টা করুন।',
+  'auth.google.continue':
+    'Google দিয়ে চালিয়ে যাও',
+  'auth.google.redirecting':
+    'Google এ নেওয়া হচ্ছে...',
+  'auth.google.cancelled':
+    'Google login বাতিল হয়েছে। আবার চেষ্টা করো।',
   'auth.google.failed':
-    'Google দিয়ে লগইন করা যাচ্ছে না। একটু পর আবার চেষ্টা করুন।',
+    'Google দিয়ে লগইন করা যাচ্ছে না। একটু পরে আবার চেষ্টা করো।',
 
-  'auth.register.nameRequired': 'পুরো নাম লিখুন।',
-  'auth.register.nameMin': 'পুরো নাম কমপক্ষে ২ অক্ষরের হতে হবে।',
-  'auth.register.nameMax': 'পুরো নাম {max} অক্ষরের বেশি হতে পারবে না।',
-  'auth.register.usernameRequired': 'ইউজারনেম লিখুন।',
-  'auth.register.usernameMin': 'ইউজারনেম কমপক্ষে {min} অক্ষরের হতে হবে।',
-  'auth.register.usernameMax': 'ইউজারনেম {max} অক্ষরের বেশি হতে পারবে না।',
+  'auth.register.nameRequired':
+    'পুরো নাম লিখুন।',
+  'auth.register.nameMin':
+    'পুরো নাম কমপক্ষে ২ অক্ষরের হতে হবে।',
+  'auth.register.nameMax':
+    'পুরো নাম {max} অক্ষরের বেশি হতে পারবে না।',
+  'auth.register.usernameRequired':
+    'ইউজারনেম লিখুন।',
+  'auth.register.usernameMin':
+    'ইউজারনেম কমপক্ষে {min} অক্ষরের হতে হবে।',
+  'auth.register.usernameMax':
+    'ইউজারনেম {max} অক্ষরের বেশি হতে পারবে না।',
   'auth.register.usernameFormat':
     'ইউজারনেমে শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা এবং আন্ডারস্কোর ব্যবহার করা যাবে।',
-  'auth.register.emailRequired': 'ইমেইল অ্যাড্রেস লিখুন।',
-  'auth.register.emailInvalid': 'সঠিক ইমেইল অ্যাড্রেস লিখুন।',
-  'auth.register.passwordMin': 'পাসওয়ার্ড অন্তত {min} অক্ষরের হতে হবে।',
-  'auth.register.passwordMismatch': 'পাসওয়ার্ড দুটি মিলছে না।',
-  'auth.register.usernameTaken': 'এই ইউজারনেমটি আগে থেকেই ব্যবহৃত। অন্য একটি দিন।',
+  'auth.register.emailRequired':
+    'ইমেইল অ্যাড্রেস লিখুন।',
+  'auth.register.emailInvalid':
+    'সঠিক ইমেইল অ্যাড্রেস লিখুন।',
+  'auth.register.passwordMin':
+    'পাসওয়ার্ড অন্তত {min} অক্ষরের হতে হবে।',
+  'auth.register.passwordMismatch':
+    'পাসওয়ার্ড দুটি মিলছে না।',
+  'auth.register.usernameTaken':
+    'এই ইউজারনেমটি আগে থেকেই ব্যবহৃত। অন্য একটা নাও।',
   'auth.register.blocked':
-    'এই তথ্য দিয়ে অ্যাকাউন্ট তৈরি করা যাচ্ছে না। লগ ইন অথবা পাসওয়ার্ড রিসেট চেষ্টা করুন।',
+    'এই তথ্য দিয়ে অ্যাকাউন্ট তৈরি করা যাচ্ছে না। লগ ইন অথবা পাসওয়ার্ড রিসেট চেষ্টা করো।',
   'auth.register.weakPassword':
-    'পাসওয়ার্ডটি যথেষ্ট শক্তিশালী নয়। অন্তত {min} অক্ষর ব্যবহার করুন।',
-  'auth.register.failed': 'অ্যাকাউন্ট তৈরি করতে সমস্যা হচ্ছে। আবার চেষ্টা করুন।',
+    'পাসওয়ার্ডটি যথেষ্ট শক্তিশালী নয়। অন্তত {min} অক্ষর ব্যবহার করো।',
+  'auth.register.failed':
+    'অ্যাকাউন্ট তৈরি করতে সমস্যা হচ্ছে। আবার চেষ্টা করো।',
   'auth.register.rateLimited':
-    'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
-  'auth.register.usernamePlaceholder': 'ইউজারনেম (ছোট হাতের অক্ষর ও সংখ্যা)',
-  'auth.register.passwordPlaceholder': 'পাসওয়ার্ড (অন্তত {min} অক্ষরের)',
+    'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করো।',
+  'auth.register.usernamePlaceholder':
+    'ইউজারনেম (ছোট হাতের অক্ষর ও সংখ্যা)',
+  'auth.register.passwordPlaceholder':
+    'পাসওয়ার্ড (অন্তত {min} অক্ষরের)',
 
-  'auth.verifyEmailTitle': 'ইমেইল চেক করো',
+  'auth.verifyEmailTitle':
+    'ইমেইল চেক করো',
   'auth.verifyEmailSentSuffix':
-    ' এ একটি ভেরিফিকেশন লিংক পাঠানো হয়েছে।',
-  'auth.verifyEmailClickLink': 'লিংকে ক্লিক করে অ্যাকাউন্ট ভেরিফাই করো।',
-  'auth.checkSpamFolder': 'মেইল না পেলে Spam বা Junk ফোল্ডার দেখো।',
-  'auth.welcomeToPorokh': 'পরোখে স্বাগতম',
+    ' এ একটি ভেরিফিকেশন লিংক পাঠাওো হয়েছে।',
+  'auth.verifyEmailClickLink':
+    'লিংকে ক্লিক করে অ্যাকাউন্ট ভেরিফাই করো।',
+  'auth.checkSpamFolder':
+    'মেইল না পেলে Spam বা Junk ফোল্ডার দেখো।',
+  'auth.welcomeToPorokh':
+    'পরোখে স্বাগতম',
 
-  'auth.verify.title': 'ইমেইল ভেরিফাই করো',
-  'auth.verify.sentTo': '{email} এ ৬ ডিজিটের কোড পাঠানো হয়েছে',
-  'auth.verify.openLink': 'ইমেইলের কোডটি নিচে দাও',
-  'auth.verify.spam': 'কোড না পেলে Spam ফোল্ডার দেখো',
-  'auth.verify.resend': 'কোড পাঠাও',
-  'auth.verify.resendIn': 'কোড পাঠাও ({seconds}s)',
-  'auth.verify.resending': 'পাঠানো হচ্ছে...',
-  'auth.verify.resent': 'কোড পাঠানো হয়েছে',
-  'auth.verify.resendFailed': 'কোড পাঠানো যায়নি',
+  'auth.verify.title':
+    'ইমেইল ভেরিফাই করো',
+  'auth.verify.sentTo':
+    '{email} এ ৬ ডিজিটের কোড পাঠাওো হয়েছে',
+  'auth.verify.openLink':
+    'ইমেইলের কোডটি নিচে দাও',
+  'auth.verify.spam':
+    'কোড না পেলে Spam ফোল্ডার দেখো',
+  'auth.verify.resend':
+    'কোড পাঠাও',
+  'auth.verify.resendIn':
+    'কোড পাঠাও ({seconds}s)',
+  'auth.verify.resending':
+    'পাঠাওো হচ্ছে...',
+  'auth.verify.resent':
+    'কোড পাঠাওো হয়েছে',
+  'auth.verify.resendFailed':
+    'কোড পাঠাওো যায়নি',
   'auth.verify.tooMany':
-    'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
-  'auth.verify.alreadyVerified': 'ইমেইলটি ইতিমধ্যে ভেরিফাই করা হয়েছে।',
-  'auth.verify.checking': 'ভেরিফিকেশন চেক করা হচ্ছে...',
+    'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করো।',
+  'auth.verify.alreadyVerified':
+    'ইমেইলটি ইতিমধ্যে ভেরিফাই করা হয়েছে।',
+  'auth.verify.checking':
+    'ভেরিফিকেশন চেক করা হচ্ছে...',
   'auth.verify.notYet':
     'এখনো ভেরিফাই হয়নি। ইমেইলের কোডটি দিয়ে আবার চেষ্টা করো।',
   'auth.verify.loginToContinue':
     'ভেরিফাই হয়ে থাকলে এখন ইমেইল ও পাসওয়ার্ড দিয়ে লগ ইন করো।',
-  'auth.verify.iVerified': 'আমি ভেরিফাই করেছি',
-  'auth.verify.wrongEmail': 'ভুল ইমেইল? ফিরে যান',
+  'auth.verify.iVerified':
+    'আমি ভেরিফাই করেছি',
+  'auth.verify.wrongEmail':
+    'ভুল ইমেইল? ফিরে যাও',
   'auth.verify.missingEmail':
     'ইমেইলের ঠিকানা পাওয়া যায়নি। আবার সাইন আপ করো।',
-  'auth.verify.backToLogin': 'লগ ইন করো',
-  'auth.login.verifyCta': 'ভেরিফিকেশন পেজে যান',
+  'auth.verify.backToLogin':
+    'লগ ইন করো',
+  'auth.login.verifyCta':
+    'ভেরিফিকেশন পেজে যাও',
 
-  'auth.code.title': 'কোড দাও',
-  'auth.code.placeholder': 'কোড',
-  'auth.code.verify': 'যাচাই করো',
-  'auth.code.verifying': 'যাচাই হচ্ছে...',
-  'auth.code.codeRequired': '৬ অঙ্কের কোড দাও',
-  'auth.code.invalid': 'ভুল কোড',
-  'auth.code.expired': 'কোডের মেয়াদ শেষ',
-  'auth.code.tooMany': 'অনেকবার ভুল হয়েছে',
-  'auth.code.resendFailed': 'কোড পাঠানো যায়নি',
-  'auth.code.sendFailed': 'কোড পাঠানো যায়নি',
-  'auth.code.verifyFailed': 'যাচাই করা যায়নি',
-  'auth.code.alreadyVerified': 'ইমেইল আগেই ভেরিফাই করা',
-  'auth.code.accountNotFound': 'অ্যাকাউন্ট পাওয়া যায়নি',
+  'auth.code.title':
+    'কোড দাও',
+  'auth.code.placeholder':
+    'কোড',
+  'auth.code.verify':
+    'যাচাই করো',
+  'auth.code.verifying':
+    'যাচাই হচ্ছে...',
+  'auth.code.codeRequired':
+    '৬ অঙ্কের কোড দাও',
+  'auth.code.invalid':
+    'ভুল কোড',
+  'auth.code.expired':
+    'কোডের মেয়াদ শেষ',
+  'auth.code.tooMany':
+    'অনেকবার ভুল হয়েছে',
+  'auth.code.resendFailed':
+    'কোড পাঠাওো যায়নি',
+  'auth.code.sendFailed':
+    'কোড পাঠাওো যায়নি',
+  'auth.code.verifyFailed':
+    'যাচাই করা যায়নি',
+  'auth.code.alreadyVerified':
+    'ইমেইল আগেই ভেরিফাই করা',
+  'auth.code.accountNotFound':
+    'অ্যাকাউন্ট পাওয়া যায়নি',
 
   'onboarding.stepLabel': 'ধাপ {current}/{total}',
   'onboarding.askGoal': 'তোমার লক্ষ্য নির্বাচন কর:',
@@ -1500,102 +1576,157 @@ const bn = {
   'settings.academicProfile': 'একাডেমিক প্রোফাইল',
   'settings.academicProfileDescription': 'ব্যাচ, বিভাগ আর অ্যাডমিশন লক্ষ্য',
 
-  'auth.verifyEmailRequired': 'ইমেইল ভেরিফিকেশন প্রয়োজন',
-  'auth.verifyEmailIntro': 'এগিয়ে যাওয়ার আগে অনুগ্রহ করে আপনার ',
+  'auth.verifyEmailRequired':
+    'ইমেইল ভেরিফিকেশন প্রয়োজন',
+  'auth.verifyEmailIntro':
+    'এগিয়ে যাওয়ার আগে তোমার ',
   'auth.verifyEmailOutro':
-    ' ইনবক্স চেক করে অ্যাকাউন্টটি ভেরিফাই করুন। ইনবক্সে না পেলে Spam বা Junk ফোল্ডার চেক করুন।',
-  'auth.iHaveVerified': 'আমি ভেরিফাই করেছি',
-  'auth.accessDenied': 'প্রবেশ অনুমোদন নেই',
-  'auth.noPermission': 'এই পৃষ্ঠাটি দেখার অনুমতি আপনার নেই।',
+    ' ইনবক্স চেক করে অ্যাকাউন্টটি ভেরিফাই করো। ইনবক্সে না পেলে Spam বা Junk ফোল্ডার চেক করো।',
+  'auth.iHaveVerified':
+    'আমি ভেরিফাই করেছি',
+  'auth.accessDenied':
+    'প্রবেশ অনুমোদন নেই',
+  'auth.noPermission':
+    'এই পৃষ্ঠাটি দেখার অনুমতি তোমার নেই।',
 
-  'auth.callback.failedTitle': 'গুগল লগইন সম্পন্ন হয়নি',
+  'auth.callback.failedTitle':
+    'গুগল লগইন সম্পন্ন হয়নি',
   'auth.callback.failedBody':
-    'আবার চেষ্টা করুন অথবা ইমেইল দিয়ে লগ ইন করুন।',
-  'auth.callback.backToLogin': 'লগ ইন পেজে ফিরে যান',
-  'auth.callback.completing': 'লগইন সম্পন্ন হচ্ছে...',
+    'আবার চেষ্টা করো অথবা ইমেইল দিয়ে লগ ইন করো।',
+  'auth.callback.backToLogin':
+    'লগ ইন পেজে ফিরে যাও',
+  'auth.callback.completing':
+    'লগইন সম্পন্ন হচ্ছে...',
 
   'auth.forgot.description':
-    'পাসওয়ার্ড রিসেট করতে আপনার অ্যাকাউন্টের ইমেইল ঠিকানা দিন।',
-  'auth.forgot.emailRequired': 'অনুগ্রহ করে আপনার ইমেইল ঠিকানা দিন।',
-  'auth.forgot.sendResetLink': 'রিসেট কোড পাঠান',
-  'auth.forgot.sendingCode': 'কোড পাঠানো হচ্ছে...',
-  'auth.forgot.codeSent': 'কোড পাঠানো হয়েছে',
-  'auth.forgot.enterNewPassword': 'নতুন পাসওয়ার্ড',
-  'auth.forgot.passwordTooShort': 'পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে',
-  'auth.forgot.passwordMismatch': 'পাসওয়ার্ড দুটি মিলছে না',
-  'auth.forgot.resetFailed': 'পাসওয়ার্ড রিসেট হয়নি',
-  'auth.forgot.resetSuccess': 'পাসওয়ার্ড রিসেট হয়েছে',
-  'auth.forgot.doneTitle': 'পাসওয়ার্ড রিসেট হয়েছে',
+    'পাসওয়ার্ড রিসেট করতে তোমার অ্যাকাউন্টের ইমেইল ঠিকানা দাও।',
+  'auth.forgot.emailRequired':
+    'তোমার ইমেইল ঠিকানা দাও।',
+  'auth.forgot.sendResetLink':
+    'রিসেট কোড পাঠাও',
+  'auth.forgot.sendingCode':
+    'কোড পাঠাওো হচ্ছে...',
+  'auth.forgot.codeSent':
+    'কোড পাঠাওো হয়েছে',
+  'auth.forgot.enterNewPassword':
+    'নতুন পাসওয়ার্ড',
+  'auth.forgot.passwordTooShort':
+    'পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে',
+  'auth.forgot.passwordMismatch':
+    'পাসওয়ার্ড দুটি মিলছে না',
+  'auth.forgot.resetFailed':
+    'পাসওয়ার্ড রিসেট হয়নি',
+  'auth.forgot.resetSuccess':
+    'পাসওয়ার্ড রিসেট হয়েছে',
+  'auth.forgot.doneTitle':
+    'পাসওয়ার্ড রিসেট হয়েছে',
   'auth.recovery.publicMessage':
-    'যদি এই ইমেইলটি কোনো অ্যাকাউন্টের সঙ্গে মিলে, তাহলে রিসেটের নির্দেশনা পাঠানো হবে। ইনবক্স বা স্প্যাম ফোল্ডার দেখুন, প্রয়োজনে পরে আবার চেষ্টা করুন।',
+    'যদি এই ইমেইলটি কোনো অ্যাকাউন্টের সঙ্গে মিলে, তাহলে রিসেটের নির্দেশনা পাঠাওো হবে। ইনবক্স বা স্প্যাম ফোল্ডার দেখো, প্রয়োজনে পরে আবার চেষ্টা করো।',
   'auth.recovery.expired':
-    'পাসওয়ার্ড রিসেট লিংকটির মেয়াদ শেষ হয়েছে। নতুন করে রিসেট লিংক পাঠান।',
+    'পাসওয়ার্ড রিসেট লিংকটির মেয়াদ শেষ হয়েছে। নতুন করে রিসেট লিংক পাঠাও।',
   'auth.recovery.invalid':
-    'পাসওয়ার্ড রিসেট লিংকটি সঠিক নয় বা ইতিমধ্যে ব্যবহার করা হয়েছে। নতুন করে রিসেট লিংক পাঠান।',
+    'পাসওয়ার্ড রিসেট লিংকটি সঠিক নয় বা ইতিমধ্যে ব্যবহার করা হয়েছে। নতুন করে রিসেট লিংক পাঠাও।',
 
-  'auth.pw.recoveryTitle': 'নতুন পাসওয়ার্ড সেট করুন',
-  'auth.pw.updateTitle': 'পাসওয়ার্ড আপডেট করুন',
+  'auth.pw.recoveryTitle':
+    'নতুন পাসওয়ার্ড সেট করো',
+  'auth.pw.updateTitle':
+    'পাসওয়ার্ড আপডেট করো',
   'auth.pw.recoverySubtitle':
-    'আপনার অ্যাকাউন্টের জন্য একটি নতুন এবং শক্তিশালী পাসওয়ার্ড দিন।',
+    'তোমার অ্যাকাউন্টের জন্য একটি নতুন এবং শক্তিশালী পাসওয়ার্ড দাও।',
   'auth.pw.updateSubtitle':
-    'নিরাপত্তার স্বার্থে প্রথমে আপনার বর্তমান পাসওয়ার্ডটি দিন।',
-  'auth.pw.backAria': 'আগের পেজে ফিরে যান',
-  'auth.pw.resetTitle': 'পাসওয়ার্ড রিসেট',
-  'auth.pw.changeTitle': 'পাসওয়ার্ড পরিবর্তন',
-  'auth.pw.currentPassword': 'বর্তমান পাসওয়ার্ড',
-  'auth.pw.currentPasswordPlaceholder': 'বর্তমান পাসওয়ার্ড দিন',
-  'auth.pw.hideCurrent': 'বর্তমান পাসওয়ার্ড লুকান',
-  'auth.pw.showCurrent': 'বর্তমান পাসওয়ার্ড দেখুন',
-  'auth.pw.newPassword': 'নতুন পাসওয়ার্ড',
-  'auth.pw.newPasswordPlaceholder': 'নতুন পাসওয়ার্ড দিন, অন্তত {min} অক্ষর',
-  'auth.pw.hideNew': 'নতুন পাসওয়ার্ড লুকান',
-  'auth.pw.showNew': 'নতুন পাসওয়ার্ড দেখুন',
-  'auth.pw.confirmPassword': 'নতুন পাসওয়ার্ড নিশ্চিত করুন',
-  'auth.pw.confirmPasswordPlaceholder': 'আবার নতুন পাসওয়ার্ড দিন',
-  'auth.pw.hideConfirm': 'নিশ্চিতকরণ পাসওয়ার্ড লুকান',
-  'auth.pw.showConfirm': 'নিশ্চিতকরণ পাসওয়ার্ড দেখুন',
-  'auth.pw.saving': 'আপডেট হচ্ছে...',
-  'auth.pw.save': 'পাসওয়ার্ড সেভ করুন',
-  'auth.pw.changeSubmit': 'পাসওয়ার্ড পরিবর্তন করুন',
-  'auth.pw.sendNewResetLink': 'নতুন রিসেট লিংক পাঠান',
-  'auth.pw.successResetTitle': 'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে!',
-  'auth.pw.successChangeTitle': 'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে!',
-  'auth.pw.goToLogin': 'লগইন পেজে যান',
-  'auth.pw.goToDashboard': 'ড্যাশবোর্ডে যান',
+    'নিরাপত্তার স্বার্থে প্রথমে তোমার বর্তমান পাসওয়ার্ডটি দাও।',
+  'auth.pw.backAria':
+    'আগের পেজে ফিরে যাও',
+  'auth.pw.resetTitle':
+    'পাসওয়ার্ড রিসেট',
+  'auth.pw.changeTitle':
+    'পাসওয়ার্ড পরিবর্তন',
+  'auth.pw.currentPassword':
+    'বর্তমান পাসওয়ার্ড',
+  'auth.pw.currentPasswordPlaceholder':
+    'বর্তমান পাসওয়ার্ড দাও',
+  'auth.pw.hideCurrent':
+    'বর্তমান পাসওয়ার্ড লুকান',
+  'auth.pw.showCurrent':
+    'বর্তমান পাসওয়ার্ড দেখো',
+  'auth.pw.newPassword':
+    'নতুন পাসওয়ার্ড',
+  'auth.pw.newPasswordPlaceholder':
+    'নতুন পাসওয়ার্ড দাও, অন্তত {min} অক্ষর',
+  'auth.pw.hideNew':
+    'নতুন পাসওয়ার্ড লুকান',
+  'auth.pw.showNew':
+    'নতুন পাসওয়ার্ড দেখো',
+  'auth.pw.confirmPassword':
+    'নতুন পাসওয়ার্ড নিশ্চিত করো',
+  'auth.pw.confirmPasswordPlaceholder':
+    'আবার নতুন পাসওয়ার্ড দাও',
+  'auth.pw.hideConfirm':
+    'নিশ্চিতকরণ পাসওয়ার্ড লুকান',
+  'auth.pw.showConfirm':
+    'নিশ্চিতকরণ পাসওয়ার্ড দেখো',
+  'auth.pw.saving':
+    'আপডেট হচ্ছে...',
+  'auth.pw.save':
+    'পাসওয়ার্ড সেভ করো',
+  'auth.pw.changeSubmit':
+    'পাসওয়ার্ড পরিবর্তন করো',
+  'auth.pw.sendNewResetLink':
+    'নতুন রিসেট লিংক পাঠাও',
+  'auth.pw.successResetTitle':
+    'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে!',
+  'auth.pw.successChangeTitle':
+    'পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে!',
+  'auth.pw.goToLogin':
+    'লগইন পেজে যাও',
+  'auth.pw.goToDashboard':
+    'ড্যাশবোর্ডে যাও',
   'auth.pw.resetSuccess':
     'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করো।',
-  'auth.pw.changedSuccess': 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।',
-  'auth.pw.currentRequired': 'বর্তমান পাসওয়ার্ড দিতে হবে।',
-  'auth.pw.minCharacters': 'নতুন পাসওয়ার্ড অন্তত {min} অক্ষরের হতে হবে।',
-  'auth.pw.mismatch': 'নতুন পাসওয়ার্ড দুটি মিলছে না। অনুগ্রহ করে চেক করুন।',
+  'auth.pw.changedSuccess':
+    'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।',
+  'auth.pw.currentRequired':
+    'বর্তমান পাসওয়ার্ড দিতে হবে।',
+  'auth.pw.minCharacters':
+    'নতুন পাসওয়ার্ড অন্তত {min} অক্ষরের হতে হবে।',
+  'auth.pw.mismatch':
+    'নতুন পাসওয়ার্ড দুটি মিলছে না। চেক করো।',
   'auth.pw.sameAsCurrent':
     'বর্তমান পাসওয়ার্ড এবং নতুন পাসওয়ার্ড একই হতে পারবে না।',
   'auth.pw.genericError':
-    'পাসওয়ার্ড পরিবর্তন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+    'পাসওয়ার্ড পরিবর্তন করতে সমস্যা হয়েছে। আবার চেষ্টা করো।',
   'auth.pw.mustDiffer':
     'নতুন পাসওয়ার্ডটি আগের পাসওয়ার্ডের থেকে আলাদা হতে হবে।',
   'auth.pw.rateLimited':
-    'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।',
+    'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করো।',
   'auth.pw.networkError':
-    'ইন্টারনেট সংযোগে সমস্যা হয়েছে। সংযোগ চেক করে আবার চেষ্টা করুন।',
+    'ইন্টারনেট সংযোগে সমস্যা হয়েছে। সংযোগ চেক করে আবার চেষ্টা করো।',
   'auth.pw.weakPassword':
-    'পাসওয়ার্ডটি যথেষ্ট শক্তিশালী নয়। অন্তত {min} অক্ষর ব্যবহার করুন।',
+    'পাসওয়ার্ডটি যথেষ্ট শক্তিশালী নয়। অন্তত {min} অক্ষর ব্যবহার করো।',
   'auth.pw.sessionExpired':
-    'সেশনটির মেয়াদ শেষ হয়েছে। আবার পাসওয়ার্ড রিসেট লিংক ব্যবহার করুন।',
-  'auth.pw.userNotFound': 'ইউজারের তথ্য পাওয়া যায়নি। আবার লগইন করো।',
-  'auth.pw.wrongCurrentPassword': 'আপনার বর্তমান পাসওয়ার্ডটি ভুল হয়েছে।',
+    'সেশনটির মেয়াদ শেষ হয়েছে। আবার পাসওয়ার্ড রিসেট লিংক ব্যবহার করো।',
+  'auth.pw.userNotFound':
+    'ইউজারের তথ্য পাওয়া যায়নি। আবার লগইন করো।',
+  'auth.pw.wrongCurrentPassword':
+    'তোমার বর্তমান পাসওয়ার্ডটি ভুল হয়েছে।',
 
   'auth.error.noAccountWithUsername':
     'এই ইউজারনেম দিয়ে কোনো অ্যাকাউন্ট পাওয়া যায়নি।',
-  'auth.error.resetFailed': 'পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে। সঠিক তথ্য দিন।',
+  'auth.error.resetFailed':
+    'পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে। সঠিক তথ্য দাও।',
 
-  'auth.banner.title': 'আত্মবিশ্বাসের সাথে পরীক্ষায় দক্ত হোন।',
+  'auth.banner.title':
+    'আত্মবিশ্বাসের সাথে পরীক্ষায় দক্ত হোন।',
   'auth.banner.body':
-    'হাজারো শিক্ষার্থীর সাথে যুক্ত হও—নিজের জ্ঞান যাচাই করুন, অগ্রগতি ট্র্যাক করুন এবং শিক্ষাগত লক্ষ্য অর্জন করুন।',
-  'auth.banner.qbankTitle': 'সমৃদ্ধ প্রশ্নব্যাংক',
-  'auth.banner.qbankDesc': 'বিষয়ভিত্তিক মক টেস্ট',
-  'auth.banner.leaderboardTitle': 'জাতীয় লিডারবোর্ড',
-  'auth.banner.leaderboardDesc': 'সহপাঠীদের সাথে প্রতিযোগিতা করো',
+    'হাজারো শিক্ষার্থীর সাথে যুক্ত হও—নিজের জ্ঞান যাচাই করো, অগ্রগতি ট্র্যাক করো এবং শিক্ষাগত লক্ষ্য অর্জন করো।',
+  'auth.banner.qbankTitle':
+    'সমৃদ্ধ প্রশ্নব্যাংক',
+  'auth.banner.qbankDesc':
+    'বিষয়ভিত্তিক মক টেস্ট',
+  'auth.banner.leaderboardTitle':
+    'জাতীয় লিডারবোর্ড',
+  'auth.banner.leaderboardDesc':
+    'সহপাঠীদের সাথে প্রতিযোগিতা করো',
 
   // --------------------------------- Exam -----------------------------------
   'exam.modelTestLive': 'মডেল টেস্ট লাইভ',

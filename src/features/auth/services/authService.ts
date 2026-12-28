@@ -99,7 +99,7 @@ export const authService = {
     });
 
     if (resetError) {
-      throw new Error('পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে। সঠিক তথ্য দিন।');
+      throw new Error('পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে। সঠিক তথ্য দাও।');
     }
   }
 };
