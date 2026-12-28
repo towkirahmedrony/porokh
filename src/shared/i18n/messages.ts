@@ -698,6 +698,9 @@ const bn = {
   'admission.noUniversitiesWithUnits': 'এখনো কোনো বিশ্ববিদ্যালয়ে ইউনিট যোগ করা হয়নি।',
   'admission.noUniversitiesWithUnitsHint':
     'ইউনিটভিত্তিক প্রস্তুতি শিগগিরই যোগ করা হবে।',
+  'admission.noModelTestUniversities': 'এখনো কোনো বিশ্ববিদ্যালয়ে মডেল টেস্ট যোগ করা হয়নি।',
+  'admission.noModelTestUniversitiesHint':
+    'মডেল টেস্ট তৈরি হলে সেই বিশ্ববিদ্যালয় এখানে দেখা যাবে।',
   'admission.viewUnits': 'ইউনিট দেখো',
   'admission.unitPapersCount': '{count}টি প্রশ্নপত্র',
   'admission.unitListTitle': 'ইউনিট বেছে নাও',
@@ -2910,6 +2913,9 @@ const en: Record<AppMessageKey, string> = {
   'admission.noUniversitiesWithUnits': 'No university has admission units yet.',
   'admission.noUniversitiesWithUnitsHint':
     'Unit-wise preparation content will be added soon.',
+  'admission.noModelTestUniversities': 'No university has model tests yet.',
+  'admission.noModelTestUniversitiesHint':
+    'Universities will appear here once their model tests are created.',
   'admission.viewUnits': 'View units',
   'admission.unitPapersCount': '{count} papers',
   'admission.unitListTitle': 'Choose a unit',

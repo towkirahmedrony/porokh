@@ -20,6 +20,10 @@ const normalizeSearch = (value: string): string =>
  * The catalog RPC returns every active university with its units and counts in
  * one payload, so the grid never issues a request per card. Search covers the
  * Bangla name, English name and the short code (DU, RU, ...).
+ *
+ * This is the Model Test list, so only universities with at least one created
+ * model test (modelTestCount > 0) are shown; universities without any model
+ * test yet are hidden instead of leading to an empty unit list.
  */
 const AdmissionUniversitiesPage: React.FC = () => {
   const { t } = useLanguage();
@@ -27,7 +31,9 @@ const AdmissionUniversitiesPage: React.FC = () => {
   const [search, setSearch] = useState('');
 
   const universities = useMemo(() => {
-    const items = catalogQuery.data ?? [];
+    const items = (catalogQuery.data ?? []).filter(
+      (university) => university.modelTestCount > 0
+    );
     const query = normalizeSearch(search);
     if (!query) return items;
 
@@ -106,6 +112,12 @@ const AdmissionUniversitiesPage: React.FC = () => {
           variant="missing-data"
           title={t('admission.noUniversitiesWithUnits')}
           message={t('admission.noUniversitiesWithUnitsHint')}
+        />
+      ) : universities.length === 0 && !normalizeSearch(search) ? (
+        <AdmissionState
+          variant="missing-data"
+          title={t('admission.noModelTestUniversities')}
+          message={t('admission.noModelTestUniversitiesHint')}
         />
       ) : universities.length === 0 ? (
         <AdmissionState
