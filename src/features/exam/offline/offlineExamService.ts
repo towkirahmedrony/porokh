@@ -543,15 +543,16 @@ export const syncPendingSubmissions = async (
         duplicate: outcome.duplicate,
       });
     } catch (error) {
-      const terminal = isTerminalSyncError(error);
+      const failure = classifySyncError(error);
       const attempts = submission.attempts + 1;
-      const nextAttemptAt = terminal
+      const backoff = syncBackoffMs(attempts);
+      const nextAttemptAt = failure.terminal
         ? null
-        : nowMs + syncBackoffMs(attempts);
+        : nowMs + (failure.retryAfterMs ?? backoff);
 
       await storage.putSubmission({
         ...submission,
-        status: terminal ? 'failed' : 'pending',
+        status: failure.terminal ? 'failed' : 'pending',
         attempts,
         lastAttemptAt: nowMs,
         nextAttemptAt,
@@ -561,7 +562,7 @@ export const syncPendingSubmissions = async (
 
       results.push({
         attemptId: submission.attemptId,
-        outcome: terminal ? 'failed' : 'deferred',
+        outcome: failure.terminal ? 'failed' : 'deferred',
         duplicate: false,
       });
     }
@@ -570,10 +571,58 @@ export const syncPendingSubmissions = async (
   return results;
 };
 
-const isTerminalSyncError = (error: unknown): boolean => {
-  const candidate = error as { response?: { status?: number } };
+/**
+ * How a failed submission sync should be retried.
+ *
+ * `terminal` means "trying the exact same payload again can never succeed":
+ * validation / permission / not-found / conflict errors. Everything that can
+ * clear on its own is retryable:
+ *
+ *  - 401 — the access token expired; a fresh session makes the payload valid;
+ *  - 408 / 425 / 429 — timeout, too-early and rate limit: retry later, honouring
+ *    `Retry-After` when the server sent one;
+ *  - 5xx and transport failures — server-side / network problems.
+ */
+export const classifySyncError = (
+  error: unknown
+): { terminal: boolean; retryAfterMs: number | null } => {
+  const candidate = error as {
+    response?: {
+      status?: number;
+      headers?: Record<string, unknown> | { get?: (name: string) => unknown };
+    };
+  };
   const status = candidate?.response?.status;
-  return typeof status === 'number' && status >= 400 && status < 500;
+  if (typeof status !== 'number') return { terminal: false, retryAfterMs: null };
+  if (status < 400 || status >= 500) return { terminal: false, retryAfterMs: null };
+
+  if (status === 429) {
+    return {
+      terminal: false,
+      retryAfterMs: parseRetryAfterMs(candidate?.response?.headers),
+    };
+  }
+  if (status === 401 || status === 408 || status === 425) {
+    return { terminal: false, retryAfterMs: null };
+  }
+
+  // 400, 403, 404, 409, 422 and any other client error: permanent for this payload.
+  return { terminal: true, retryAfterMs: null };
+};
+
+/** Reads a numeric `Retry-After` header (seconds) as a millisecond delay. */
+const parseRetryAfterMs = (
+  headers: Record<string, unknown> | { get?: (name: string) => unknown } | undefined
+): number | null => {
+  if (!headers) return null;
+  const raw =
+    typeof (headers as { get?: (name: string) => unknown }).get === 'function'
+      ? (headers as { get: (name: string) => unknown }).get('retry-after')
+      : (headers as Record<string, unknown>)['retry-after'] ??
+        (headers as Record<string, unknown>)['Retry-After'];
+  const seconds = Number(typeof raw === 'string' ? raw.trim() : raw);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return Math.min(seconds * 1000, SYNC_BACKOFF_MAX_MS);
 };
 
 const markSubmissionConfirmed = async (

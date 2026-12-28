@@ -374,7 +374,8 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
   return (
     <div ref={pageRef} className="min-h-full bg-app pb-40 md:pb-32">
       <div className="mx-auto w-full max-w-3xl">
-        <header className="flex items-start gap-1 px-3 pt-1">
+        <header className="px-3 pt-1">
+          <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={handleBack}
@@ -384,27 +385,26 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="min-w-0 flex-1 py-1.5">
-            <h1 className="line-clamp-2 text-center font-['Noto_Sans_Bengali'] text-[17px] font-extrabold leading-snug text-text-primary">
-              {heading || (reader.isLoading ? '' : t('questionBank.hub.emptyTitle'))}
-            </h1>
-            <p className="mt-0.5 text-center text-[11.5px] font-semibold text-text-secondary">
-              {subline}
-            </p>
-          </div>
-
           {mode === 'subject' ? (
             <button
               type="button"
               onClick={() => setIsFilterOpen(true)}
               aria-label={t('questionBank.filter')}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               <SlidersHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
-          ) : (
-            <span className="h-11 w-11 shrink-0" aria-hidden="true" />
-          )}
+          ) : null}
+          </div>
+
+          <div className="min-w-0 pt-1">
+            <h1 className="line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-[17px] font-extrabold leading-relaxed text-text-primary">
+              {heading || (reader.isLoading ? '' : t('questionBank.hub.emptyTitle'))}
+            </h1>
+            <p className="mt-0.5 py-0.5 font-bengali text-[11.5px] font-semibold leading-relaxed text-text-secondary">
+              {subline}
+            </p>
+          </div>
         </header>
 
         {mode === 'subject' && (taxonomyLoading || !subject) && reader.isLoading ? (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, Lock, PlayCircle } from 'lucide-react';
+import { CalendarDays, PlayCircle } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import { formatAdmissionCount } from '../lib/admissionLabels';
@@ -15,8 +15,8 @@ const formatMarks = (value: number): string => String(Number(value));
 /**
  * Compact paper/model-test row for the unit hub.
  *
- * Rendering the premium lock here is only a hint; the backend attempt start
- * still enforces quota and premium access, and this component never bypasses
+ * The backend attempt start still owns access and quota checks; on the free
+ * platform every paper is open, and this component never bypasses
  * that check.
  */
 const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
@@ -64,22 +64,16 @@ const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
               </span>
             )}
 
-            {paper.isPremium && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                {t('admission.premium')}
-              </span>
-            )}
           </div>
 
-          <h3 className="mt-1.5 line-clamp-2 font-['Noto_Sans_Bengali'] text-sm font-bold leading-snug text-text-primary">
+          <h3 className="mt-1.5 line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-sm font-bold leading-relaxed text-text-primary">
             {title}
           </h3>
         </div>
       </div>
 
       <div className="mt-2.5 flex items-center justify-between gap-2">
-        <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-text-secondary">
+        <p className="min-w-0 flex-1 truncate py-0.5 font-bengali text-[11px] font-medium leading-relaxed text-text-secondary">
           {meta}
         </p>
 

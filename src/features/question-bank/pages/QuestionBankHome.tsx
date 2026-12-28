@@ -245,15 +245,16 @@ export default function QuestionBankHome() {
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="text-[18px] font-extrabold text-text-primary">
-              {t('questionBank.hub.title')}
-            </h1>
             {busy ? (
-              <span className="ml-auto text-[10.5px] font-medium text-text-secondary">
+              <span className="ml-auto py-0.5 text-[10.5px] font-medium leading-relaxed text-text-secondary">
                 {t('questionBank.loadingMore')}
               </span>
             ) : null}
           </div>
+
+          <h1 className="pt-1 font-bengali text-[18px] font-extrabold leading-relaxed text-text-primary">
+            {t('questionBank.hub.title')}
+          </h1>
 
           <div className="relative mt-2">
             <Search
@@ -506,10 +507,10 @@ function SearchResults({ query, results }: { query: string; results: SearchResul
                   <BookOpen className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bengali text-[13.5px] font-bold text-text-primary">
+                  <span className="block truncate py-0.5 font-bengali text-[13.5px] font-bold leading-relaxed text-text-primary">
                     {result.label}
                   </span>
-                  <span className="mt-0.5 block truncate text-[11px] font-medium text-text-secondary">
+                  <span className="mt-0.5 block truncate py-0.5 font-bengali text-[11px] font-medium leading-relaxed text-text-secondary">
                     {t(KIND_LABEL_KEY[result.kind])} · {result.meta}
                   </span>
                 </span>

@@ -79,11 +79,12 @@ const AdmissionUnitListPage: React.FC = () => {
     <div className="mx-auto w-full max-w-5xl pb-8">
       <AdmissionBreadcrumb items={breadcrumbItems} />
 
-      <header className="mb-3 flex items-center gap-2.5">
+      <header className="mb-3">
+        <div className="flex items-center gap-2.5">
         <Link
           to="/admission"
           aria-label={t('admission.backToAdmission')}
-          className="!no-underline [text-decoration-line:none!important] inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-card-border bg-card-bg text-text-secondary transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          className="!no-underline [text-decoration-line:none!important] inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-card-border bg-card-bg text-text-secondary transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </Link>
@@ -96,7 +97,9 @@ const AdmissionUnitListPage: React.FC = () => {
           imageClassName="h-5 w-5"
         />
 
-        <h1 className="min-w-0 flex-1 truncate font-['Noto_Sans_Bengali'] text-base font-bold leading-[1.55] text-text-primary sm:text-lg">
+        </div>
+
+        <h1 className="mb-3 mt-1 truncate py-0.5 font-['Noto_Sans_Bengali'] text-base font-bold leading-relaxed text-text-primary sm:text-lg">
           {universityName}
         </h1>
       </header>

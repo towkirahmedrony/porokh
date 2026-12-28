@@ -12,7 +12,6 @@ import { matchesHomeGridTargetRules } from '../utils/homeGridTargeting';
 import { useLiveExamActive } from '../hooks/useLiveExamActive';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
-import { PromoBanner } from '@/features/access/components/PromoBanner';
 import { useTheme } from '@/shared/hooks/useTheme';
 import UrgentNoticeStrip from '@/features/notices/components/UrgentNoticeStrip';
 
@@ -119,8 +118,6 @@ const Home: React.FC = memo(() => {
   return (
     <div className="min-h-screen bg-app pb-24">
       <main className="mx-auto w-full max-w-6xl px-3 pt-3">
-        <PromoBanner className="mt-3" />
-
         <UrgentNoticeStrip />
 
         <DynamicBanner

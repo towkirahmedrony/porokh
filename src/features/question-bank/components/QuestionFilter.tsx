@@ -104,11 +104,6 @@ export const QuestionFilter: React.FC<QuestionFilterProps> = ({
               label={t('questionBank.mistakes')}
               onClick={() => onFilterChange('mistakesOnly', !filters.mistakesOnly)}
             />
-            <ToggleChip
-              active={filters.premiumOnly}
-              label={t('questionBank.premium')}
-              onClick={() => onFilterChange('premiumOnly', !filters.premiumOnly)}
-            />
           </div>
         </div>
       }

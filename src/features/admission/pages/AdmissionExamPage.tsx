@@ -504,18 +504,15 @@ const AdmissionExamPage: React.FC = () => {
     }
 
     if (info.kind === 'free_limit') {
-      // apiClient also dispatches `access:error`, which opens the paywall. This
-      // state explains the limit instead of claiming the exam is unavailable.
+      // Kept for older servers that still enforce a daily limit.
       return (
         <div className="mx-auto min-h-screen w-full max-w-4xl bg-app px-4 py-10">
           <AdmissionState
             variant="error"
             title={t('admission.exam.freeLimitTitle')}
             message={t('admission.exam.freeLimitBody')}
-            actionLabel={t('admission.exam.viewPremiumPlan')}
-            onAction={() => navigate('/premium')}
-            secondaryLabel={t('admission.backToAdmission')}
-            onSecondary={() => navigate('/admission')}
+            actionLabel={t('admission.backToAdmission')}
+            onAction={() => navigate('/admission')}
           />
         </div>
       );

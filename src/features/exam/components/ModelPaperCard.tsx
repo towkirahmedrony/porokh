@@ -44,11 +44,6 @@ const ModelPaperCard: React.FC<ModelPaperCardProps> = ({ paper, onOpen }) => {
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLES[availability]}`}>
               {availabilityLabel}
             </span>
-            {paper.is_premium && (
-              <span className="rounded-full bg-badge-bg px-2.5 py-1 text-[11px] font-bold text-badge-text">
-                {t('exam.premiumPaper')}
-              </span>
-            )}
             {subjectName && (
               <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
                 {subjectName}

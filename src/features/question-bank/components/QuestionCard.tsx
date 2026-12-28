@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Bookmark,
@@ -8,7 +7,6 @@ import {
   ChevronDown,
   Eye,
   Flag,
-  Lock,
   X,
 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
@@ -18,7 +16,6 @@ import {
 } from '@/shared/i18n/messages';
 import MathDisplay from '@/shared/components/content/MathDisplay';
 import QuestionText from '@/shared/components/content/QuestionText';
-import { Button } from '@/shared/components/ui/Button';
 import {
   getChapterName,
   getExamBadge,
@@ -78,7 +75,6 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
   institutionShortNames,
   onReport,
 }) {
-  const navigate = useNavigate();
   const { t } = useLanguage();
   const [isSavingBookmark, setIsSavingBookmark] = useState(false);
   const [chosenOptionId, setChosenOptionId] = useState<string | null>(null);
@@ -216,205 +212,185 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
         </div>
       </header>
 
-      {question.isLocked ? (
-        <div className="px-4 pb-4">
-          <div className="rounded-2xl border border-dashed border-border-color bg-surface p-3.5">
-            <p className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-              <Lock className="h-4 w-4 text-accent" aria-hidden="true" />
-              {t('questionBank.lockedPreview')}
-            </p>
-            <p className="mt-1 text-[11px] font-medium leading-relaxed text-text-secondary">
-              {t('questionBank.lockedHint')}
-            </p>
-            <Button
-              className="mt-3 h-10 rounded-xl px-3 text-xs font-bold"
-              onClick={() => navigate('/premium')}
-            >
-              {t('questionBank.viewPremium')}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="px-4 pb-4">
-          <div className="min-w-0 font-bengali text-[14px] font-medium leading-6 text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
-            {questionText ? (
-              <QuestionText text={questionText} />
-            ) : (
-              <p>{t('questionBank.noPreview')}</p>
-            )}
-          </div>
-
-          {question.body.image_url ? (
-            <img
-              src={optimizeQuestionImage(question.body.image_url)}
-              alt={t('questionBank.questionImageAlt')}
-              loading="lazy"
-              decoding="async"
-              className="mt-3 max-h-56 w-auto max-w-full rounded-xl border border-border-color object-contain"
-            />
-          ) : null}
-
-          {sourceChip ? (
-            <div className="mt-2.5">
-              <span className="inline-flex max-w-full items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
-                <span className="min-w-0 truncate whitespace-nowrap">{sourceChip}</span>
-              </span>
-            </div>
-          ) : null}
-
-          {question.options.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {question.options.map((option, optionIndex) => {
-                const optionId = String(option.id);
-                const optionText = getOptionText(option, language);
-                const isAnswer = revealed && hasAnswerKey && correctIds.has(optionId);
-                const isChosen = chosenOptionId !== null && chosenOptionId === optionId;
-                const isWrongChoice = revealed && isChosen && hasAnswerKey && !isAnswer;
-                const isUserCorrect = isAnswer && isChosen;
-                // After the key is out, options that are neither the answer nor
-                // the student's pick step back instead of competing with them.
-                const isMuted =
-                  revealed && hasAnswerKey && !isAnswer && !isWrongChoice;
-
-                return (
-                  <li key={optionId}>
-                    <button
-                      type="button"
-                      disabled={revealed}
-                      aria-pressed={isChosen}
-                      onClick={() => revealAnswer(optionId)}
-                      className={`flex min-h-[48px] w-full items-start gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 text-left text-[13px] leading-6 transition-[background-color,border-color,opacity] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
-                        isAnswer
-                          ? 'border-success-border bg-success-surface text-text-primary'
-                          : isWrongChoice
-                            ? 'border-danger-border bg-danger-surface text-text-primary'
-                            : isChosen
-                              ? 'border-primary/60 bg-primary/5 text-text-primary'
-                              : 'border-border-color bg-surface text-text-primary'
-                      } ${isMuted ? 'opacity-60' : ''}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-colors duration-200 motion-reduce:transition-none ${
-                          isAnswer || isWrongChoice ? 'pk-answer-pop' : ''
-                        } ${
-                          isAnswer
-                            ? 'bg-success-solid text-success-on-solid'
-                            : isWrongChoice
-                              ? 'bg-danger-solid text-danger-on-solid'
-                              : isChosen
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-secondary text-text-secondary'
-                        }`}
-                      >
-                        {isAnswer ? (
-                          <Check size={13} strokeWidth={3} />
-                        ) : isWrongChoice ? (
-                          <X size={13} strokeWidth={3} />
-                        ) : (
-                          OPTION_LABELS[optionIndex] ??
-                          localizeDigits(optionIndex + 1, language)
-                        )}
-                      </span>
-
-                      <div className="min-w-0 flex-1 font-bengali">
-                        {optionText ? (
-                          <MathDisplay content={optionText} />
-                        ) : (
-                          <span className="text-text-secondary">—</span>
-                        )}
-                        {option.image_url ? (
-                          <img
-                            src={optimizeQuestionImage(option.image_url)}
-                            alt=""
-                            loading="lazy"
-                            className="mt-1.5 max-h-32 w-auto max-w-full rounded-lg border border-border-color"
-                          />
-                        ) : null}
-
-                        {isWrongChoice ? (
-                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-danger-ink">
-                            {t('questionBank.yourAnswer')}
-                          </span>
-                        ) : null}
-                        {isAnswer ? (
-                          <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-success-ink">
-                            {isUserCorrect
-                              ? t('questionBank.correctAnswerYours')
-                              : t('questionBank.correctAnswer')}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {isAnswer ? (
-                        <Check
-                          size={16}
-                          className="mt-1 shrink-0 text-success"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                      {isWrongChoice ? (
-                        <X
-                          size={16}
-                          className="mt-1 shrink-0 text-danger"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {!revealed ? (
-            <button
-              type="button"
-              onClick={() => revealAnswer(null)}
-              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-surface px-3 text-[12.5px] font-bold text-primary transition-colors active:bg-surface-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              {t('questionBank.showAnswer')}
-            </button>
+      <div className="px-4 pb-4">
+        <div className="min-w-0 font-bengali text-[14px] font-medium leading-6 text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
+          {questionText ? (
+            <QuestionText text={questionText} />
           ) : (
-            <>
-              {!hasAnswerKey && !isAnswerKeyLoading ? (
-                <p className="mt-3 text-[11px] font-medium leading-relaxed text-text-secondary">
-                  {isAnswerKeyError
-                    ? t('questionBank.answerLoadFailed')
-                    : t('questionBank.answerUnavailable')}
-                </p>
-              ) : null}
+            <p>{t('questionBank.noPreview')}</p>
+          )}
+        </div>
 
-              {explanation ? (
-                <div className="mt-3">
+        {question.body.image_url ? (
+          <img
+            src={optimizeQuestionImage(question.body.image_url)}
+            alt={t('questionBank.questionImageAlt')}
+            loading="lazy"
+            decoding="async"
+            className="mt-3 max-h-56 w-auto max-w-full rounded-xl border border-border-color object-contain"
+          />
+        ) : null}
+
+        {sourceChip ? (
+          <div className="mt-2.5">
+            <span className="inline-flex max-w-full items-center rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-text-secondary">
+              <span className="min-w-0 truncate whitespace-nowrap">{sourceChip}</span>
+            </span>
+          </div>
+        ) : null}
+
+        {question.options.length > 0 && (
+          <ul className="mt-3 space-y-2">
+            {question.options.map((option, optionIndex) => {
+              const optionId = String(option.id);
+              const optionText = getOptionText(option, language);
+              const isAnswer = revealed && hasAnswerKey && correctIds.has(optionId);
+              const isChosen = chosenOptionId !== null && chosenOptionId === optionId;
+              const isWrongChoice = revealed && isChosen && hasAnswerKey && !isAnswer;
+              const isUserCorrect = isAnswer && isChosen;
+              // After the key is out, options that are neither the answer nor
+              // the student's pick step back instead of competing with them.
+              const isMuted =
+                revealed && hasAnswerKey && !isAnswer && !isWrongChoice;
+
+              return (
+                <li key={optionId}>
                   <button
                     type="button"
-                    onClick={() => setExplanationOpen((open) => !open)}
-                    aria-expanded={explanationOpen}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-app px-3 text-left text-[12px] font-semibold text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    disabled={revealed}
+                    aria-pressed={isChosen}
+                    onClick={() => revealAnswer(optionId)}
+                    className={`flex min-h-[48px] w-full items-start gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 text-left text-[13px] leading-6 transition-[background-color,border-color,opacity] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default motion-reduce:transition-none ${
+                      isAnswer
+                        ? 'border-success-border bg-success-surface text-text-primary'
+                        : isWrongChoice
+                          ? 'border-danger-border bg-danger-surface text-text-primary'
+                          : isChosen
+                            ? 'border-primary/60 bg-primary/5 text-text-primary'
+                            : 'border-border-color bg-surface text-text-primary'
+                    } ${isMuted ? 'opacity-60' : ''}`}
                   >
-                    {t('questionBank.explanation')}
-                    <ChevronDown
-                      size={16}
+                    <span
                       aria-hidden="true"
-                      className={`shrink-0 transition-transform motion-reduce:transition-none ${
-                        explanationOpen ? 'rotate-180' : ''
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-colors duration-200 motion-reduce:transition-none ${
+                        isAnswer || isWrongChoice ? 'pk-answer-pop' : ''
+                      } ${
+                        isAnswer
+                          ? 'bg-success-solid text-success-on-solid'
+                          : isWrongChoice
+                            ? 'bg-danger-solid text-danger-on-solid'
+                            : isChosen
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-secondary text-text-secondary'
                       }`}
-                    />
-                  </button>
+                    >
+                      {isAnswer ? (
+                        <Check size={13} strokeWidth={3} />
+                      ) : isWrongChoice ? (
+                        <X size={13} strokeWidth={3} />
+                      ) : (
+                        OPTION_LABELS[optionIndex] ??
+                        localizeDigits(optionIndex + 1, language)
+                      )}
+                    </span>
 
-                  {explanationOpen ? (
-                    <div className="mt-2 rounded-xl bg-surface px-3 py-2.5 font-bengali text-[13px] leading-6 text-text-primary">
-                      <MathDisplay content={explanation} className="whitespace-pre-line" />
+                    <div className="min-w-0 flex-1 font-bengali">
+                      {optionText ? (
+                        <MathDisplay content={optionText} />
+                      ) : (
+                        <span className="text-text-secondary">—</span>
+                      )}
+                      {option.image_url ? (
+                        <img
+                          src={optimizeQuestionImage(option.image_url)}
+                          alt=""
+                          loading="lazy"
+                          className="mt-1.5 max-h-32 w-auto max-w-full rounded-lg border border-border-color"
+                        />
+                      ) : null}
+
+                      {isWrongChoice ? (
+                        <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-danger-ink">
+                          {t('questionBank.yourAnswer')}
+                        </span>
+                      ) : null}
+                      {isAnswer ? (
+                        <span className="mt-0.5 block text-[10px] font-semibold leading-4 text-success-ink">
+                          {isUserCorrect
+                            ? t('questionBank.correctAnswerYours')
+                            : t('questionBank.correctAnswer')}
+                        </span>
+                      ) : null}
                     </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </>
-          )}
-        </div>
-      )}
+
+                    {isAnswer ? (
+                      <Check
+                        size={16}
+                        className="mt-1 shrink-0 text-success"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    {isWrongChoice ? (
+                      <X
+                        size={16}
+                        className="mt-1 shrink-0 text-danger"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {!revealed ? (
+          <button
+            type="button"
+            onClick={() => revealAnswer(null)}
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-surface px-3 text-[12.5px] font-bold text-primary transition-colors active:bg-surface-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            {t('questionBank.showAnswer')}
+          </button>
+        ) : (
+          <>
+            {!hasAnswerKey && !isAnswerKeyLoading ? (
+              <p className="mt-3 text-[11px] font-medium leading-relaxed text-text-secondary">
+                {isAnswerKeyError
+                  ? t('questionBank.answerLoadFailed')
+                  : t('questionBank.answerUnavailable')}
+              </p>
+            ) : null}
+
+            {explanation ? (
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => setExplanationOpen((open) => !open)}
+                  aria-expanded={explanationOpen}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-app px-3 text-left text-[12px] font-semibold text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                >
+                  {t('questionBank.explanation')}
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className={`shrink-0 transition-transform motion-reduce:transition-none ${
+                      explanationOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {explanationOpen ? (
+                  <div className="mt-2 rounded-xl bg-surface px-3 py-2.5 font-bengali text-[13px] leading-6 text-text-primary">
+                    <MathDisplay content={explanation} className="whitespace-pre-line" />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </article>
   );
 });

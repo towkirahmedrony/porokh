@@ -88,23 +88,8 @@ export default function QuestionBankUnitPapers() {
             />
           ) : null}
 
-          <div className="min-w-0 flex-1 py-1.5">
-            <h1 className="truncate font-bengali text-[16px] font-extrabold text-text-primary">
-              {unit
-                ? language === 'en'
-                  ? unit.nameEn || unit.nameBn
-                  : unit.nameBn
-                : t('questionBank.hub.units')}
-            </h1>
-            {institution ? (
-              <p className="truncate text-[11px] font-semibold text-text-secondary">
-                {institution.nameBn}
-              </p>
-            ) : null}
-          </div>
-
           {unit && unit.papers.length > 0 ? (
-            <span className="shrink-0 text-right text-[10.5px] font-bold leading-4 text-text-secondary">
+            <span className="ml-auto min-w-0 py-0.5 text-right font-bengali text-[10.5px] font-bold leading-relaxed text-text-secondary">
               <span className="block">
                 {t('questionBank.hub.paperMeta', {
                   count: localizeDigits(unit.papers.length, language),
@@ -116,6 +101,21 @@ export default function QuestionBankUnitPapers() {
                 })}
               </span>
             </span>
+          ) : null}
+        </div>
+
+        <div className="min-w-0 pt-1">
+          <h1 className="truncate py-0.5 font-bengali text-[16px] font-extrabold leading-relaxed text-text-primary">
+            {unit
+              ? language === 'en'
+                ? unit.nameEn || unit.nameBn
+                : unit.nameBn
+              : t('questionBank.hub.units')}
+          </h1>
+          {institution ? (
+            <p className="truncate py-0.5 font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
+              {institution.nameBn}
+            </p>
           ) : null}
         </div>
 

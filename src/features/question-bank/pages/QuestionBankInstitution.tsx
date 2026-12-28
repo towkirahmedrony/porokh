@@ -62,14 +62,15 @@ export default function QuestionBankInstitution() {
             />
           ) : null}
 
-          <h1 className="min-w-0 flex-1 py-1.5 font-bengali text-[16px] font-extrabold leading-snug text-text-primary">
-            <span className="line-clamp-2">
+        </div>
+
+        <h1 className="pt-1 font-bengali text-[16px] font-extrabold leading-relaxed text-text-primary">
+          <span className="line-clamp-2 pb-0.5 pt-0.5">
               {institution
                 ? t('questionBank.hub.institutionTitle', { name })
                 : t('questionBank.hub.units')}
-            </span>
-          </h1>
-        </div>
+          </span>
+        </h1>
 
         {isError ? (
           <div role="alert" className="mt-4 rounded-2xl border border-border-color bg-card-bg px-4 py-6 text-center">

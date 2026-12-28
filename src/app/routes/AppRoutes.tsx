@@ -38,7 +38,6 @@ import {
 // is prefetched shortly after mount to keep the tab feeling instant.
 const Progress = lazy(() => import('@/features/progress/pages/Progress'));
 const Streak = lazy(() => import('@/features/dashboard/pages/Streak'));
-const Marketplace = lazy(() => import('@/features/economy/pages/Marketplace'));
 const Login = lazy(() => import('@/features/auth/pages/Login'));
 const Register = lazy(() => import('@/features/auth/pages/Register'));
 const VerifyEmail = lazy(() => import('@/features/auth/pages/VerifyEmail'));
@@ -126,10 +125,6 @@ const PrivacyPolicy = lazy(() => import('@/features/legal/pages/PrivacyPolicy'))
 const TermsConditions = lazy(() => import('@/features/legal/pages/TermsConditions'));
 const CookiePolicy = lazy(() => import('@/features/legal/pages/CookiePolicy'));
 const DataDeletion = lazy(() => import('@/features/legal/pages/DataDeletion'));
-
-// Subscription Pages (Lazy Loaded)
-const Plans = lazy(() => import('@/features/subscription/pages/Plans'));
-const Checkout = lazy(() => import('@/features/subscription/pages/Checkout'));
 
 // Group & Squad Pages (Lazy Loaded)
 const GroupsHub = lazy(() => import('@/features/groups/pages/GroupsHub'));
@@ -528,15 +523,6 @@ const AppRoutes: React.FC = () => {
         />
 
         <Route
-          path="/premium/checkout/:planId"
-          element={
-            <PermissionGuard>
-              <Checkout />
-            </PermissionGuard>
-          }
-        />
-
-        <Route
           path="/notifications"
           element={
             <PermissionGuard>
@@ -637,7 +623,6 @@ const AppRoutes: React.FC = () => {
           <Route path="/dashboard/home" element={<Home />} />
           <Route path="/dashboard/streak" element={<Streak />} />
           <Route path="/dashboard/leaderboard" element={<Leaderboard />} />
-          <Route path="/dashboard/marketplace" element={<Marketplace />} />
           <Route path="/progress" element={<Progress />} />
 
           <Route path="/quests" element={<Placeholder title={t('placeholder.quests')} />} />
@@ -648,9 +633,6 @@ const AppRoutes: React.FC = () => {
           {/* User Profile & Economy */}
           <Route path="/profile" element={<UserProfile />} />
           <Route path="/referral" element={<Referral />} />
-
-          {/* Premium Showcase */}
-          <Route path="/premium" element={<Plans />} />
 
           {/* Group & Social */}
           <Route path="/groups" element={<GroupsHub />} />

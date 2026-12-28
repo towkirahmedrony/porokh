@@ -133,7 +133,6 @@ export default function QuestionBank() {
       filters.year,
       filters.bookmarkedOnly ? 'bookmarked' : '',
       filters.mistakesOnly ? 'mistakes' : '',
-      filters.premiumOnly ? 'premium' : '',
     ].filter(Boolean).length;
   }, [filters]);
 
@@ -520,9 +519,6 @@ export default function QuestionBank() {
                   )}
                   {filters.mistakesOnly && (
                     <InfoBadge>{t('questionBank.mistakesFilter')}</InfoBadge>
-                  )}
-                  {filters.premiumOnly && (
-                    <InfoBadge>{t('questionBank.premium')}</InfoBadge>
                   )}
                 </div>
 

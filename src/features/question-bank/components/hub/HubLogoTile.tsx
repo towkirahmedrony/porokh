@@ -65,19 +65,19 @@ export function HubLogoTile({
         )}
       </span>
 
-      <span className="relative mt-2 line-clamp-2 font-['Noto_Sans_Bengali'] text-[13px] font-extrabold leading-snug text-text-primary">
+      <span className="relative mt-2 line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-[13px] font-extrabold leading-relaxed text-text-primary">
         {label}
       </span>
 
       {shortName && (
         <span
-          className={`relative mt-1.5 max-w-full truncate rounded-md px-2 py-0.5 text-[10px] font-bold text-text-primary/75 ${style.chip}`}
+          className={`relative mt-1.5 max-w-full truncate rounded-md px-2 py-1 font-bengali text-[10px] font-bold leading-relaxed text-text-primary/75 ${style.chip}`}
         >
           {shortName}
         </span>
       )}
 
-      <span className="relative mt-1 max-w-full truncate font-bengali text-[11.5px] font-semibold text-text-secondary">
+      <span className="relative mt-1 max-w-full truncate py-0.5 font-bengali text-[11.5px] font-semibold leading-relaxed text-text-secondary">
         {meta}
       </span>
     </>

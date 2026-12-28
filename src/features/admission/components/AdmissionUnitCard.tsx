@@ -60,11 +60,11 @@ const AdmissionUnitCard: React.FC<AdmissionUnitCardProps> = ({
         />
       </span>
 
-      <span className="mt-2 line-clamp-2 w-full break-words font-bengali text-[13px] font-bold text-text-primary">
+      <span className="mt-2 line-clamp-2 w-full break-words pb-0.5 pt-0.5 font-bengali text-[13px] font-bold leading-relaxed text-text-primary">
         {name}
       </span>
 
-      <span className="mt-1 min-h-[1.55em] font-bengali text-[11px] font-medium text-text-secondary">
+      <span className="mt-1 min-h-[1.625em] font-bengali text-[11px] font-medium leading-relaxed text-text-secondary">
         {unit.isAvailable ? countLine : t('admission.hub.comingSoon')}
       </span>
     </>

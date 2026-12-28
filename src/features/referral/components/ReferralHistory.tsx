@@ -71,9 +71,6 @@ export const ReferralHistory: React.FC<HistoryProps> = ({ history, isLoading }) 
               </div>
 
               <div className="text-right flex flex-col items-end gap-1">
-                <span className={`flex items-center gap-1 text-sm font-semibold ${isActive ? 'text-green-600' : 'text-text-secondary'}`}>
-                  +{localizeDigits(item.bonus_amount, language)} <span className="text-[10px] font-normal">{t('referral.coins')}</span>
-                </span>
                 {isActive ? (
                   <span className="flex items-center gap-1 text-[9px] text-green-600/80 font-medium px-1 rounded bg-green-600/10">
                     <CheckCircle2 size={8} /> {t('referral.completed')}

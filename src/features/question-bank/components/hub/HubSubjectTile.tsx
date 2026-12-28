@@ -57,14 +57,14 @@ export function HubSubjectTile({
           <Icon size={28} className={accent.ink} />
         </span>
 
-        <span className="relative mt-3 min-h-[2.7em] w-full font-bengali text-[15px] font-semibold leading-[1.35] text-text-primary line-clamp-2 [text-wrap:balance]">
+        <span className="relative mt-3 min-h-[3.25em] w-full pb-0.5 pt-0.5 font-bengali text-[15px] font-semibold leading-relaxed text-text-primary line-clamp-2 [text-wrap:balance]">
           {label}
         </span>
 
         {/* Bengali numerals and the ti-kar need the Bengali face and a line box
             tall enough for their matras; a Latin stack with tabular figures and
             a 1rem line height squashed them into unreadable strokes. */}
-        <span className="relative mt-1.5 block font-bengali text-[12.5px] font-semibold text-text-secondary">
+        <span className="relative mt-1.5 block font-bengali text-[12.5px] font-semibold leading-relaxed text-text-secondary">
           {meta}
         </span>
       </Link>

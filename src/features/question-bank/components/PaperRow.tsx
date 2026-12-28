@@ -58,22 +58,22 @@ export function PaperRow({
         {paper.yearLabel ? (
           <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-bold text-text-secondary">
             <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">
+            <span className="leading-relaxed truncate">
               {localizeDigits(paper.yearLabel, language)}
             </span>
           </span>
         ) : null}
 
-        <span className="mt-1.5 block font-['Noto_Sans_Bengali'] text-[14px] font-extrabold leading-snug text-text-primary">
+        <span className="mt-1.5 block font-['Noto_Sans_Bengali'] text-[14px] font-extrabold leading-relaxed text-text-primary">
           {language === 'en' ? paper.titleEn || paper.title : paper.title}
         </span>
 
-        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-text-secondary">
+        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-bengali text-[11px] font-medium leading-relaxed text-text-secondary">
           {chips}
         </span>
 
         {badge && badge.attempts > 0 ? (
-          <span className="mt-2 inline-flex max-w-full items-center rounded-full bg-primary/[0.10] px-2 py-0.5 text-[10.5px] font-bold text-primary">
+          <span className="mt-2 inline-flex max-w-full items-center rounded-full bg-primary/[0.10] px-2 py-1 font-bengali text-[10.5px] font-bold leading-relaxed text-primary">
             {t('questionBank.attemptBadge', {
               attempts: localizeDigits(String(badge.attempts), language),
               score: localizeDigits(formatScore(badge.bestScore), language),

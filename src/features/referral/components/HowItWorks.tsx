@@ -1,15 +1,11 @@
 import React from 'react';
 import { Send, UserPlus, Gift } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
-import { localizeDigits } from '@/shared/i18n/messages';
 
-interface HowItWorksProps {
-  referrerBonus: number;
-  refereeBonus: number;
-}
-
-export const HowItWorks: React.FC<HowItWorksProps> = ({ referrerBonus, refereeBonus }) => {
-  const { language, t } = useLanguage();
+// Free platform: referrals no longer carry a coin reward, so the steps explain
+// only how the invite works.
+export const HowItWorks: React.FC = () => {
+  const { t } = useLanguage();
   const steps = [
     {
       icon: <Send className="w-5 h-5" />,
@@ -24,10 +20,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ referrerBonus, refereeBo
     {
       icon: <Gift className="w-5 h-5" />,
       title: t('referral.step3Title'),
-      description: t('referral.step3Desc', {
-        referrer: localizeDigits(referrerBonus, language),
-        referee: localizeDigits(refereeBonus, language),
-      }),
+      description: t('referral.step3Desc'),
     },
   ];
 

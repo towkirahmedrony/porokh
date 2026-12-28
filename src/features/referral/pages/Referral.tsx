@@ -9,19 +9,6 @@ import { HowItWorks } from '../components/HowItWorks';
 import { ReferralStatsOverview } from '../components/ReferralStatsOverview';
 import { referralService } from '../services/referralService';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { supabase } from '@/shared/lib/supabase';
-
-// ডাটাবেজ থেকে ডায়নামিক কয়েন রুলস লোড করা
-const fetchXPRules = async () => {
-  const { data, error } = await supabase
-    .from('app_configs')
-    .select('value')
-    .eq('key', 'xp_rules')
-    .single();
-    
-  if (error) return { signup_bonus: 50, referral_bonus_referrer: 200, referral_bonus_referee: 100 }; // Fallback
-  return data.value as { signup_bonus: number, referral_bonus_referrer: number, referral_bonus_referee: number };
-};
 
 const ReferralPage: React.FC = () => {
   const { t } = useLanguage();
@@ -38,14 +25,6 @@ const ReferralPage: React.FC = () => {
     queryFn: () => referralService.getHistory(user!.id),
     enabled: !!user?.id,
   });
-
-  const { data: xpRules } = useQuery({
-    queryKey: ['xpRules'],
-    queryFn: fetchXPRules,
-  });
-
-  const referrerBonus = xpRules?.referral_bonus_referrer || 200;
-  const refereeBonus = xpRules?.referral_bonus_referee || 100;
 
   return (
     <div className="max-w-5xl mx-auto p-3 md:p-6 space-y-5 pb-24 bg-app text-text-primary min-h-screen">
@@ -65,19 +44,14 @@ const ReferralPage: React.FC = () => {
           <ReferralHero 
             code={stats?.referralCode || ''} 
             isLoading={isLoadingStats}
-            refereeBonus={refereeBonus}
           />
           
           <ReferralStatsOverview 
-            totalEarned={stats?.totalEarned || 0} 
             totalReferrals={stats?.totalReferrals || 0}
             isLoading={isLoadingStats}
           />
 
-          <HowItWorks 
-            referrerBonus={referrerBonus} 
-            refereeBonus={refereeBonus} 
-          />
+          <HowItWorks />
           
           <ReferralHistory history={history} isLoading={isLoadingHistory} />
         </div>

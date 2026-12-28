@@ -105,7 +105,8 @@ const AdmissionUnitPage: React.FC = () => {
     <div className="mx-auto w-full max-w-5xl">
       <AdmissionBreadcrumb items={breadcrumbItems} />
 
-      <header className="flex items-center gap-2.5">
+      <header>
+        <div className="flex items-center gap-2.5">
         <Link
           to={`/admission/${encodeURIComponent(content.university.slug)}`}
           aria-label={t('admission.back')}
@@ -122,27 +123,28 @@ const AdmissionUnitPage: React.FC = () => {
           imageClassName="h-5 w-5"
         />
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-['Noto_Sans_Bengali'] text-[11px] leading-[1.55] text-text-secondary">
-            {universityName}
-          </p>
-          <div className="flex items-center gap-1.5">
-            <h1 className="min-w-0 truncate font-['Noto_Sans_Bengali'] text-base font-bold leading-[1.55] text-text-primary">
-              {unitName}
-            </h1>
-            <span className="shrink-0 rounded-md bg-badge-bg px-1.5 py-0.5 text-[10px] font-bold uppercase text-badge-text">
-              {content.unit.code}
-            </span>
-          </div>
-        </div>
-
         {content.modelTests.length > 0 && (
-          <span className="shrink-0 text-[11px] font-semibold text-text-secondary">
+          <span className="ml-auto min-w-0 py-0.5 text-right font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
             {t('admission.hub.modelTestCount', {
               count: formatAdmissionCount(content.modelTests.length, language),
             })}
           </span>
         )}
+        </div>
+
+        <div className="min-w-0 pt-1">
+          <p className="truncate py-0.5 font-bengali text-[11px] leading-relaxed text-text-secondary">
+            {universityName}
+          </p>
+          <div className="flex items-center gap-1.5">
+            <h1 className="min-w-0 truncate py-0.5 font-['Noto_Sans_Bengali'] text-base font-bold leading-relaxed text-text-primary">
+              {unitName}
+            </h1>
+            <span className="shrink-0 rounded-md bg-badge-bg px-1.5 py-1 font-bengali text-[10px] font-bold uppercase leading-relaxed text-badge-text">
+              {content.unit.code}
+            </span>
+          </div>
+        </div>
       </header>
 
       {/* Native only: the component itself renders nothing on the website. */}

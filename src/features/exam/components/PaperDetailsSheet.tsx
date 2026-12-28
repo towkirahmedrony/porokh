@@ -3,14 +3,12 @@ import { createPortal } from 'react-dom';
 import {
   BookOpen,
   Clock3,
-  Crown,
   FileText,
   ListChecks,
   Loader2,
   MinusCircle,
   X,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { useBackInterceptor } from '@/app/navigation/useBackInterceptor';
 import { pickLang } from '@/shared/i18n/localize';
@@ -35,7 +33,6 @@ const PaperDetailsSheet: React.FC<PaperDetailsSheetProps> = ({
   onStart,
 }) => {
   const { t, language } = useLanguage();
-  const navigate = useNavigate();
   // `examsLeft` is `max(0, daily limit - today's usage)` derived from the
   // database-backed access payload (see useAccess), never a local constant.
   const { isPremium, unlimitedExam, examsLeft } = useAccess();
@@ -47,8 +44,6 @@ const PaperDetailsSheet: React.FC<PaperDetailsSheetProps> = ({
 
   const availability = getModelPaperAvailability(paper);
   const isAvailable = availability === 'available';
-  const isLocked = Boolean(paper.is_premium) && !isPremium;
-
   const availabilityLabel =
     availability === 'available'
       ? t('exam.availability.available')
@@ -71,12 +66,6 @@ const PaperDetailsSheet: React.FC<PaperDetailsSheetProps> = ({
     : rawInstructions;
 
   const handlePrimary = () => {
-    if (isLocked) {
-      onClose();
-      navigate('/premium');
-      return;
-    }
-
     onStart(paper);
   };
 
@@ -117,11 +106,6 @@ const PaperDetailsSheet: React.FC<PaperDetailsSheetProps> = ({
             <span className="rounded-full bg-badge-bg px-2.5 py-1 text-[11px] font-bold text-badge-text">
               {availabilityLabel}
             </span>
-            {paper.is_premium && (
-              <span className="rounded-full bg-badge-bg px-2.5 py-1 text-[11px] font-bold text-badge-text">
-                {t('exam.premiumPaper')}
-              </span>
-            )}
             {subjectName && (
               <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
                 {subjectName}
@@ -221,14 +205,8 @@ const PaperDetailsSheet: React.FC<PaperDetailsSheetProps> = ({
         >
           {isStarting ? (
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          ) : isLocked ? (
-            <Crown className="h-5 w-5" aria-hidden="true" />
           ) : null}
-          {isStarting
-            ? t('exam.starting')
-            : isLocked
-              ? t('exam.unlockPremium')
-              : t('exam.startExam')}
+          {isStarting ? t('exam.starting') : t('exam.startExam')}
         </button>
       </div>
     </div>,

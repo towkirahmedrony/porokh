@@ -80,3 +80,6 @@ release.keystore
 .capgo_key_v2
 .capgo_key_v2.pub
 .capgo_key*
+
+# Build output — produced by `npm run build`; never commit it
+/dist

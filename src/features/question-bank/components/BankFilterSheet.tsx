@@ -204,7 +204,6 @@ export function BankFilterSheet({
                 [
                   ['bookmarkedOnly', t('questionBank.saved')],
                   ['mistakesOnly', t('questionBank.mistakes')],
-                  ['premiumOnly', t('questionBank.premium')],
                 ] as const
               ).map(([key, label]) => {
                 const active = filters[key];

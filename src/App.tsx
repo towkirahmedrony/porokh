@@ -8,7 +8,6 @@ import { InboxProvider } from '@/features/notifications/inbox/InboxProvider';
 // Layout & Guards
 import { SystemGuard } from '@/shared/components/layout/SystemGuard';
 import { LanguageProvider } from '@/shared/i18n/LanguageProvider';
-import { PaywallProvider } from '@/features/access/context/PaywallProvider';
 import { PasswordRecoveryRedirect } from '@/features/auth/components/PasswordRecoveryRedirect';
 import { NativeAuthCallback } from '@/features/auth/components/NativeAuthCallback';
 import { UpdateProvider } from '@/features/app-update/UpdateProvider';
@@ -35,7 +34,9 @@ const App: React.FC = () => (
       {/* Single owner of Android hardware/gesture Back for the whole app. */}
       <AndroidBackButton />
       <UpdateProvider>
-        <PaywallProvider>
+        {/* Free platform: the paywall provider is intentionally not mounted and
+            the commercial lock UI is never rendered. */}
+        <>
           {/* Native push lives above the routes so a tap from a cold start can
               navigate once the router is ready. */}
           <NativePushProvider>
@@ -56,7 +57,7 @@ const App: React.FC = () => (
               </StageProvider>
             </InboxProvider>
           </NativePushProvider>
-        </PaywallProvider>
+        </>
         <UpdateBanner />
       </UpdateProvider>
     </LanguageProvider>

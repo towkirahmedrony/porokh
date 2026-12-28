@@ -126,16 +126,17 @@ export default function QuestionBankSubject() {
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
-          <div className="min-w-0 flex-1 py-1.5">
-            <h1 className="truncate font-bengali text-[16px] font-extrabold text-text-primary">
+        </div>
+
+        <div className="min-w-0 pt-1">
+          <h1 className="truncate py-0.5 font-bengali text-[16px] font-extrabold leading-relaxed text-text-primary">
               {heading}
             </h1>
             {subline ? (
-              <p className="truncate text-[11px] font-semibold text-text-secondary">
+              <p className="truncate py-0.5 font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
                 {subline}
               </p>
             ) : null}
-          </div>
         </div>
 
         {isError ? (
@@ -221,10 +222,10 @@ function ReadRow({
         <Layers className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bengali text-[13.5px] font-bold text-text-primary">
+        <span className="block truncate py-0.5 font-bengali text-[13.5px] font-bold leading-relaxed text-text-primary">
           {title}
         </span>
-        <span className="mt-0.5 block font-bengali text-[11.5px] font-medium text-text-secondary">
+        <span className="mt-0.5 block font-bengali text-[11.5px] font-medium leading-relaxed text-text-secondary">
           {meta}
         </span>
       </span>

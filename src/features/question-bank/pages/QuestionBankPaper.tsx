@@ -180,7 +180,7 @@ export default function QuestionBankPaper() {
   return (
     <div className="min-h-full bg-app pb-24">
       <div className="mx-auto w-full max-w-3xl px-3 pt-1">
-        <div className="flex items-start gap-1">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={handleBack}
@@ -190,16 +190,17 @@ export default function QuestionBankPaper() {
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <div className="min-w-0 flex-1 py-1.5">
-            <h1 className="line-clamp-2 font-bengali text-[17px] font-extrabold leading-snug text-text-primary">
+        </div>
+
+        <div className="min-w-0 pt-1">
+          <h1 className="line-clamp-2 pb-0.5 pt-0.5 font-bengali text-[17px] font-extrabold leading-relaxed text-text-primary">
               {paper ? (language === 'en' ? paper.titleEn || paper.title : paper.title) : ''}
             </h1>
             {institution ? (
-              <p className="mt-0.5 truncate text-[11px] font-semibold text-text-secondary">
+              <p className="mt-0.5 truncate py-0.5 font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
                 {[institution.nameBn, unit?.nameBn].filter(Boolean).join(' · ')}
               </p>
             ) : null}
-          </div>
         </div>
 
         {isPending || !paper ? (

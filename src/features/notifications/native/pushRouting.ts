@@ -28,7 +28,6 @@ const ALLOWED_PREFIXES = [
   '/groups',
   '/group',
   '/progress',
-  '/premium',
   '/referral',
   '/question-bank',
   '/bank',

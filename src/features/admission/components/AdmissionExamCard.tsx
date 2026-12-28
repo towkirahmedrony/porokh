@@ -63,12 +63,6 @@ export const AdmissionExamCard: React.FC<AdmissionExamCardProps> = ({
               {statusLabel}
             </span>
 
-            {exam.isPremium && (
-              <span className="rounded-full bg-badge-bg px-2.5 py-1 text-[11px] font-bold text-badge-text">
-                {t('admission.premium')}
-              </span>
-            )}
-
             {unitName && (
               <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
                 {t('admission.unitLabel')}: {unitName}

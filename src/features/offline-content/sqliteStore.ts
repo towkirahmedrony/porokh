@@ -7,9 +7,24 @@ import type {
 } from './types';
 
 const DB_NAME = 'porokh_offline';
+/**
+ * Schema version of the offline-content database.
+ *
+ * The connection is opened with `DB_VERSION` so Capacitor SQLite keeps its own
+ * version bookkeeping, and `PRAGMA user_version` is kept in sync as the
+ * authoritative record used by the incremental migrations below.
+ *
+ * Adding a schema change:
+ *   1. bump `DB_VERSION` and `SCHEMA_VERSION` together;
+ *   2. add the step to `MIGRATIONS` with its target version, using additive SQL
+ *      (`ALTER TABLE ... ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`) — never drop
+ *      or recreate a table that already holds downloaded papers or attempts;
+ *   3. older app versions that open a newer file fail closed (see `init`).
+ */
 const DB_VERSION = 1;
+const SCHEMA_VERSION = DB_VERSION;
 
-const SCHEMA = `
+const SCHEMA_BASE = `
 CREATE TABLE IF NOT EXISTS downloads (
   unit_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -47,6 +62,11 @@ CREATE TABLE IF NOT EXISTS attempts (
 CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts (user_id);
 `;
 
+/** Ordered, additive migrations. Version 1 is the base schema itself. */
+const MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
+  { version: 1, sql: SCHEMA_BASE },
+];
+
 /**
  * SQLite store for downloaded units on Android.
  *
@@ -71,7 +91,33 @@ export class SqliteContentStore implements OfflineContentStore {
 
     const open = await this.db.isDBOpen();
     if (!open.result) await this.db.open();
-    await this.db.execute(SCHEMA);
+    await this.runMigrations();
+  }
+
+  /**
+   * Applies every migration the open database has not seen yet.
+   *
+   * The existing data is never deleted: every step is additive and the version
+   * is only bumped after the step succeeds. Opening a file written by a newer
+   * app build throws instead of guessing, so an older binary can never corrupt
+   * offline papers it does not understand.
+   */
+  private async runMigrations(): Promise<void> {
+    const db = this.connection();
+    const result = await db.query('PRAGMA user_version;');
+    const current = Number(result.values?.[0]?.user_version ?? 0);
+
+    if (current > SCHEMA_VERSION) {
+      throw new Error(
+        `offline database schema ${current} is newer than supported ${SCHEMA_VERSION}`
+      );
+    }
+
+    for (const migration of MIGRATIONS) {
+      if (migration.version <= current) continue;
+      await db.execute(migration.sql);
+      await db.execute(`PRAGMA user_version = ${migration.version};`);
+    }
   }
 
   private connection(): SQLiteDBConnection {

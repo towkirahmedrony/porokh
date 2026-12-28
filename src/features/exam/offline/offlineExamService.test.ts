@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { MemoryOfflineExamStorage } from './storage.ts';
 import { evaluateActivationGate } from '../../app-update/activationGate.ts';
 import {
+  classifySyncError,
   computeRemainingSeconds,
   isAttemptExpired,
   loadPreparedExamForStart,
@@ -363,4 +364,70 @@ test('the OTA activation gate blocks while offline work is protected', async () 
   assert.ok(decision.reasons.includes('attempt_unresolved'));
   assert.ok(decision.reasons.includes('submission_pending'));
   assert.ok(decision.reasons.includes('pending_answers'));
+});
+
+test('an auth failure during sync is retried, not marked failed', async () => {
+  const storage = new MemoryOfflineExamStorage();
+  await queueOfflineSubmission('u1', 'attempt-1', { q1: 'A' }, ['q1'], storage, NOW);
+
+  let fail = true;
+  const submit = async (): Promise<SubmitOutcome> => {
+    if (fail) {
+      const error = new Error('Unauthorized') as Error & { response?: { status: number } };
+      error.response = { status: 401 };
+      throw error;
+    }
+    return { resultId: 'result-1', duplicate: false };
+  };
+
+  const first = await syncPendingSubmissions('u1', submit, storage, NOW + 1);
+  assert.equal(first[0].outcome, 'deferred');
+  assert.equal((await storage.getSubmission('attempt-1'))?.status, 'pending');
+
+  fail = false;
+  const later = await syncPendingSubmissions('u1', submit, storage, NOW + 60_000);
+  assert.equal(later[0].outcome, 'confirmed');
+});
+
+test('a rate limit respects Retry-After and retries after the server delay', async () => {
+  const storage = new MemoryOfflineExamStorage();
+  await queueOfflineSubmission('u1', 'attempt-1', { q1: 'A' }, ['q1'], storage, NOW);
+
+  let fail = true;
+  const submit = async (): Promise<SubmitOutcome> => {
+    if (fail) {
+      const error = new Error('Too many requests') as Error & {
+        response?: { status: number; headers: Record<string, string> };
+      };
+      error.response = { status: 429, headers: { 'retry-after': '120' } };
+      throw error;
+    }
+    return { resultId: 'result-1', duplicate: false };
+  };
+
+  const first = await syncPendingSubmissions('u1', submit, storage, NOW + 1);
+  assert.equal(first[0].outcome, 'deferred');
+  const pending = await storage.getSubmission('attempt-1');
+  assert.equal(pending?.nextAttemptAt, NOW + 1 + 120_000);
+
+  fail = false;
+  const early = await syncPendingSubmissions('u1', submit, storage, NOW + 30_000);
+  assert.equal(early[0].outcome, 'deferred');
+  const later = await syncPendingSubmissions('u1', submit, storage, NOW + 1 + 120_000);
+  assert.equal(later[0].outcome, 'confirmed');
+});
+
+test('classification matches each status category', () => {
+  const withStatus = (status: number, headers?: Record<string, string>) =>
+    classifySyncError({ response: { status, headers } });
+
+  for (const status of [400, 403, 404, 409, 422]) {
+    assert.equal(withStatus(status).terminal, true, `${status} is terminal`);
+  }
+  for (const status of [401, 408, 425, 429, 500, 503]) {
+    assert.equal(withStatus(status).terminal, false, `${status} is retryable`);
+  }
+  assert.equal(classifySyncError(new Error('network')).terminal, false);
+  assert.equal(withStatus(429, { 'retry-after': '60' }).retryAfterMs, 60_000);
+  assert.equal(withStatus(429).retryAfterMs, null);
 });
