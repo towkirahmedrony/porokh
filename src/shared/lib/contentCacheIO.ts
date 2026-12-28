@@ -1,4 +1,4 @@
-import { getContentCache } from './contentCache';
+import { getContentCache, scopeClearGeneration } from './contentCache';
 import { fetchContentVersion, type ContentEntity } from './contentVersion';
 
 export interface ReadThroughOptions<T> {
@@ -50,8 +50,13 @@ async function runReadThrough<T>(
   options: ReadThroughOptions<T>
 ): Promise<{ items: T[]; fromCache: boolean }> {
   const cache = getContentCache();
+  // If this scope is wiped while the read is in flight (sign-out, account
+  // switch), the rows belong to the account that just left: do not write them
+  // back into the cache the next account will read.
+  const generationAtStart = scopeClearGeneration(options.scope);
 
   const store = async (items: T[], version: string | null): Promise<void> => {
+    if (scopeClearGeneration(options.scope) !== generationAtStart) return;
     try {
       await cache.putCollection({
         key: options.cacheKey,

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   getContentCache,
+  scopeClearGeneration,
   type CachedCollection,
 } from './contentCache';
 import {
@@ -85,8 +86,12 @@ export function useCachedCollection<T>(
     queryFn: async (): Promise<T[]> => {
       const cache = cacheRef.current;
       const existing = await cache.getCollection<T>(cacheKey);
+      // A scope wiped while this read was in flight (sign-out, account switch)
+      // must not get its rows written back.
+      const generationAtStart = scopeClearGeneration(scope);
 
       const store = async (items: T[], version: string | null): Promise<void> => {
+        if (scopeClearGeneration(scope) !== generationAtStart) return;
         try {
           await cache.putCollection({
             key: cacheKey,

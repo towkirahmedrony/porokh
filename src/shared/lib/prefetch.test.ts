@@ -188,3 +188,28 @@ test('data saver and 2G networks hold background work', async () => {
   await flush(50);
   assert.equal(runs, 0);
 });
+
+test('a failed task waits out the retry floor before trying again', async () => {
+  let runs = 0;
+  const task = {
+    key: 'floor',
+    priority: 1 as const,
+    run: async () => {
+      runs += 1;
+      throw new Error('offline');
+    },
+  };
+
+  schedulePrefetch([task], { userId: 'u1' });
+  await flush(50);
+  assert.equal(runs, 1);
+
+  // Waking the queue again (foreground / reconnect) must not retry early.
+  schedulePrefetch([task], { userId: 'u1' });
+  await flush(50);
+  assert.equal(runs, 1);
+  assert.ok(prefetchState().queued.includes('floor'));
+
+  // Leave no retry timer behind for the test runner.
+  cancelPrefetches();
+});

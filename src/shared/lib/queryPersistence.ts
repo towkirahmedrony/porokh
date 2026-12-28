@@ -16,6 +16,12 @@ const HEAVY_CONTENT_ROOTS = new Set([
   'subjects',
   'chapters',
   'curriculum-tree',
+  // Collections that already live in the IndexedDB content cache
+  // (`useCachedCollection` keys them under this root): papers, the question-bank
+  // hub, question lists and facets. Persisting them here too would write the
+  // same heavy payload into the synchronous localStorage snapshot, and would
+  // keep a copy of user-scoped content outside the scope that sign-out clears.
+  'content-cache',
 ]);
 
 export const shouldPersistQuery = (query: {

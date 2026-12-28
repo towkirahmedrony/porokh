@@ -404,10 +404,29 @@ export const getContentCache = (): ContentCache => {
 export const globalScope = 'global';
 export const userScope = (userId: string): string => `user:${userId}`;
 
+/**
+ * How many times a scope has been cleared in this session.
+ *
+ * A read that started before a sign-out must not write its rows back after the
+ * scope was wiped — that is how a previous account's collection would reappear
+ * on a shared device. Readers snapshot this number before the fetch and skip
+ * the write when it moved.
+ */
+const scopeClears = new Map<string, number>();
+
+export const scopeClearGeneration = (scope: string): number =>
+  scopeClears.get(scope) ?? 0;
+
+const noteScopeCleared = (scope: string): void => {
+  scopeClears.set(scope, scopeClearGeneration(scope) + 1);
+};
+
 /** Full logout wipe for a user's cached content scope. */
 export const clearUserContentCache = async (userId: string): Promise<void> => {
+  const scope = userScope(userId);
+  noteScopeCleared(scope);
   try {
-    await getContentCache().deleteScope(userScope(userId));
+    await getContentCache().deleteScope(scope);
   } catch (error) {
     console.warn('Failed to clear user content cache:', error);
   }
