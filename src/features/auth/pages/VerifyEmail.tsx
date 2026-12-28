@@ -48,10 +48,10 @@ const mapVerifyError = (error: unknown): AppMessageKey => {
       case 'INVALID_CODE':
         return 'auth.code.invalid';
       default:
-        return 'auth.code.sendFailed';
+        return 'auth.code.verifyFailed';
     }
   }
-  return 'auth.code.sendFailed';
+  return 'auth.code.verifyFailed';
 };
 
 export default function VerifyEmail() {
@@ -216,7 +216,7 @@ export default function VerifyEmail() {
                 onChange={(event) => setCode(normalizeEmailCodeInput(event.target.value))}
                 placeholder={t('auth.code.placeholder')}
                 aria-label={t('auth.code.placeholder')}
-                className="w-full rounded-xl border border-input-border bg-input-bg px-4 py-3.5 text-center text-2xl font-semibold tracking-[0.5em] text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-60"
+                className="w-full rounded-xl border border-input-border bg-input-bg px-4 py-3.5 text-center text-2xl font-semibold tracking-[0.4em] text-text-primary placeholder:text-lg placeholder:font-normal placeholder:tracking-normal placeholder:text-text-secondary focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-60"
                 disabled={isVerifying}
                 required
               />
@@ -224,7 +224,7 @@ export default function VerifyEmail() {
               <button
                 type="submit"
                 disabled={isVerifying || code.length !== 6}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-lg font-bold text-primary-foreground transition-all duration-200 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-lg font-bold text-primary-foreground transition-colors hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {isVerifying ? (
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />

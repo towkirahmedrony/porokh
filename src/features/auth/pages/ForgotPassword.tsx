@@ -26,7 +26,7 @@ const mapVerifyError = (error: unknown): AppMessageKey => {
     if (error.code === 'TOO_MANY_ATTEMPTS') return 'auth.code.tooMany';
     if (error.code === 'INVALID_CODE') return 'auth.code.invalid';
   }
-  return 'auth.code.sendFailed';
+  return 'auth.code.verifyFailed';
 };
 
 const ForgotPassword: React.FC = () => {
@@ -68,7 +68,6 @@ const ForgotPassword: React.FC = () => {
       setAvailableAt(Date.now() + result.resendAfter * 1000);
       setNow(Date.now());
       setStep('code');
-      setMessage({ type: 'success', key: 'auth.forgot.codeSent' });
     } catch (error) {
       setMessage({ type: 'error', key: mapRequestError(error) });
     } finally {
@@ -144,20 +143,29 @@ const ForgotPassword: React.FC = () => {
     'w-full bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed font-medium py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2';
 
   const titleKey: AppMessageKey =
-    step === 'password'
-      ? 'auth.forgot.enterNewPassword'
-      : step === 'code'
-        ? 'auth.verify.title'
-        : 'auth.forgotPassword';
+    step === 'code'
+      ? 'auth.code.title'
+      : step === 'password'
+        ? 'auth.forgot.enterNewPassword'
+        : step === 'done'
+          ? 'auth.forgot.doneTitle'
+          : 'auth.forgotPassword';
+
+  const subtitle =
+    step === 'code'
+      ? t('auth.verify.sentTo', { email })
+      : step === 'password'
+        ? t('auth.pw.recoverySubtitle')
+        : step === 'done'
+          ? t('auth.forgot.resetSuccess')
+          : t('auth.forgot.description');
 
   return (
     <div className="min-h-screen flex flex-col bg-app text-text-primary p-4 justify-center items-center">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold mb-3 text-text-primary">{t(titleKey)}</h1>
-          <p className="text-text-secondary text-sm leading-relaxed px-4">
-            {step === 'code' ? t('auth.forgot.codeSent') : t('auth.forgot.description')}
-          </p>
+          <p className="text-text-secondary text-sm leading-relaxed px-4">{subtitle}</p>
         </div>
 
         {message && (
@@ -222,7 +230,7 @@ const ForgotPassword: React.FC = () => {
               onChange={(e) => setCode(normalizeEmailCodeInput(e.target.value))}
               placeholder={t('auth.code.placeholder')}
               aria-label={t('auth.code.placeholder')}
-              className={`${inputClasses} text-center text-2xl tracking-[0.5em] font-semibold`}
+              className={`${inputClasses} text-center text-2xl font-semibold tracking-[0.4em] placeholder:text-lg placeholder:font-normal placeholder:tracking-normal`}
               disabled={isLoading}
               required
             />
@@ -275,7 +283,6 @@ const ForgotPassword: React.FC = () => {
 
         {step === 'done' && (
           <div className="space-y-4">
-            <p className="text-center text-sm text-text-secondary">{t('auth.forgot.resetSuccess')}</p>
             <button
               type="button"
               onClick={() => navigate('/auth/login', { replace: true })}

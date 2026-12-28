@@ -1377,7 +1377,7 @@ const bn = {
   'auth.verify.alreadyVerified': 'ইমেইলটি ইতিমধ্যে ভেরিফাই করা হয়েছে।',
   'auth.verify.checking': 'ভেরিফিকেশন চেক করা হচ্ছে...',
   'auth.verify.notYet':
-    'এখনো ভেরিফাই হয়নি। ইমেইলের লিংকটি খুলে আবার চেষ্টা করো।',
+    'এখনো ভেরিফাই হয়নি। ইমেইলের কোডটি দিয়ে আবার চেষ্টা করো।',
   'auth.verify.loginToContinue':
     'ভেরিফাই হয়ে থাকলে এখন ইমেইল ও পাসওয়ার্ড দিয়ে লগ ইন করো।',
   'auth.verify.iVerified': 'আমি ভেরিফাই করেছি',
@@ -1387,6 +1387,7 @@ const bn = {
   'auth.verify.backToLogin': 'লগ ইন করো',
   'auth.login.verifyCta': 'ভেরিফিকেশন পেজে যান',
 
+  'auth.code.title': 'কোড যাচাই করো',
   'auth.code.placeholder': '৬ অঙ্কের কোড',
   'auth.code.verify': 'কোড যাচাই করো',
   'auth.code.verifying': 'যাচাই হচ্ছে...',
@@ -1396,6 +1397,7 @@ const bn = {
   'auth.code.tooMany': 'অনেকবার ভুল কোড দেওয়া হয়েছে। নতুন কোড নাও।',
   'auth.code.resendFailed': 'কোড পাঠানো যাচ্ছে না। আবার চেষ্টা করুন।',
   'auth.code.sendFailed': 'কোড পাঠানো যায়নি। আবার চেষ্টা করুন।',
+  'auth.code.verifyFailed': 'কোড যাচাই করা যায়নি। আবার চেষ্টা করুন।',
   'auth.code.linkHint': 'ইমেইলে থাকা বাটন দিয়েও কাজটি করতে পারো।',
   'auth.code.alreadyVerified': 'ইমেইলটি ইতিমধ্যে ভেরিফাই করা হয়েছে।',
   'auth.code.accountNotFound': 'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।',
@@ -1524,6 +1526,7 @@ const bn = {
   'auth.forgot.passwordMismatch': 'দুটি পাসওয়ার্ড মিলছে না।',
   'auth.forgot.resetFailed': 'পাসওয়ার্ড রিসেট করা যায়নি। আবার চেষ্টা করুন।',
   'auth.forgot.resetSuccess': 'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে। এখন লগ ইন করো।',
+  'auth.forgot.doneTitle': 'পাসওয়ার্ড রিসেট হয়েছে',
   'auth.recovery.publicMessage':
     'যদি এই ইমেইলটি কোনো অ্যাকাউন্টের সঙ্গে মিলে, তাহলে রিসেটের নির্দেশনা পাঠানো হবে। ইনবক্স বা স্প্যাম ফোল্ডার দেখুন, প্রয়োজনে পরে আবার চেষ্টা করুন।',
   'auth.recovery.expired':
@@ -3461,7 +3464,7 @@ const en: Record<AppMessageKey, string> = {
   'auth.verify.alreadyVerified': 'This email is already verified.',
   'auth.verify.checking': 'Checking verification...',
   'auth.verify.notYet':
-    'Not verified yet. Open the link in your email and try again.',
+    'Not verified yet. Enter the code from your email and try again.',
   'auth.verify.loginToContinue':
     'If you already verified it, log in with your email and password.',
   'auth.verify.iVerified': "I've verified it",
@@ -3471,6 +3474,7 @@ const en: Record<AppMessageKey, string> = {
   'auth.verify.backToLogin': 'Log in',
   'auth.login.verifyCta': 'Open the verification page',
 
+  'auth.code.title': 'Enter the code',
   'auth.code.placeholder': '6-digit code',
   'auth.code.verify': 'Verify code',
   'auth.code.verifying': 'Verifying...',
@@ -3480,6 +3484,7 @@ const en: Record<AppMessageKey, string> = {
   'auth.code.tooMany': 'Too many wrong attempts. Request a new code.',
   'auth.code.resendFailed': 'Could not send the code. Please try again.',
   'auth.code.sendFailed': 'Could not send the code. Please try again.',
+  'auth.code.verifyFailed': 'Could not verify the code. Please try again.',
   'auth.code.linkHint': 'You can also use the button in the email.',
   'auth.code.alreadyVerified': 'This email is already verified.',
   'auth.code.accountNotFound': 'No account was found for this email.',
@@ -3605,6 +3610,7 @@ const en: Record<AppMessageKey, string> = {
   'auth.forgot.passwordMismatch': 'The two passwords do not match.',
   'auth.forgot.resetFailed': 'Could not reset the password. Please try again.',
   'auth.forgot.resetSuccess': 'Password reset successful. Log in now.',
+  'auth.forgot.doneTitle': 'Password reset done',
   'auth.recovery.publicMessage':
     'If this email matches an account, reset instructions will be sent to it. Check your inbox and spam folder, and try again later if needed.',
   'auth.recovery.expired':
