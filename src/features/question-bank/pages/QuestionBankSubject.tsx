@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Layers } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import { useStage } from '@/features/stage/hooks/useStage';
 import { resolveBankMode } from '../utils/bankMode';
 import { useBankTaxonomy } from '../hooks/useBankTaxonomy';
-import { fetchQuestionBankFacets } from '../services/questionBankLevelService';
+import { useQuestionBankFacets } from '../hooks/useQuestionBankFacets';
 import { openedListCount } from '../utils/subjectCounts';
 import {
   bankHomeHref,
@@ -58,11 +57,8 @@ export default function QuestionBankSubject() {
     [level, subjectId, chapterId]
   );
 
-  const facetsQuery = useQuery({
-    queryKey: ['question-bank', 'facets', filters],
-    queryFn: () => fetchQuestionBankFacets(filters),
+  const facetsQuery = useQuestionBankFacets(filters, {
     enabled: Boolean(subjectId) && bankMode.mode !== 'neutral',
-    staleTime: 1000 * 60 * 2,
   });
 
   const localize = (value: number) => localizeDigits(String(value), language);

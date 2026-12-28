@@ -20,8 +20,33 @@ export interface ReadThroughOptions<T> {
  * With nothing cached there is no version to compare, so the version is read
  * beside the download instead of before it: the first read waits for one round
  * trip, not two.
+ *
+ * Two callers asking for the same collection at the same time (a screen and its
+ * background prefetch, for example) share one read instead of downloading the
+ * same rows twice.
  */
-export async function readThroughCollection<T>(
+const inFlightReads = new Map<
+  string,
+  Promise<{ items: unknown[]; fromCache: boolean }>
+>();
+
+export function readThroughCollection<T>(
+  options: ReadThroughOptions<T>
+): Promise<{ items: T[]; fromCache: boolean }> {
+  const pending = inFlightReads.get(options.cacheKey);
+  if (pending) return pending as Promise<{ items: T[]; fromCache: boolean }>;
+
+  const run = runReadThrough(options).finally(() => {
+    inFlightReads.delete(options.cacheKey);
+  });
+  inFlightReads.set(
+    options.cacheKey,
+    run as Promise<{ items: unknown[]; fromCache: boolean }>
+  );
+  return run;
+}
+
+async function runReadThrough<T>(
   options: ReadThroughOptions<T>
 ): Promise<{ items: T[]; fromCache: boolean }> {
   const cache = getContentCache();

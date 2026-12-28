@@ -1,6 +1,8 @@
 import apiClient from '@/shared/lib/apiClient';
 import { supabase } from '@/shared/lib/supabase';
 import { fetchPaperQuestionCounts } from '@/shared/lib/paperQuestionCounts';
+import { readThroughCollection } from '@/shared/lib/contentCacheIO';
+import { globalScope } from '@/shared/lib/contentCache';
 import {
   MODEL_TRACKS,
   isModelTrack,
@@ -133,19 +135,16 @@ const unwrap = <T>(payload: unknown): T => {
   return payload as T;
 };
 
-export const modelPaperService = {
-  async getPapers({
-    track,
-    scope,
-    subjectId,
-  }: {
-    track: ModelTrack;
-    scope: ModelPaperScope;
-    subjectId?: string | null;
-  }): Promise<ModelPaperListItem[]> {
-    if (scope === 'subject' && !subjectId) return [];
-
-    let query = supabase
+const fetchModelPapers = async ({
+  track,
+  scope,
+  subjectId,
+}: {
+  track: ModelTrack;
+  scope: ModelPaperScope;
+  subjectId?: string | null;
+}): Promise<ModelPaperListItem[]> => {
+  let query = supabase
       .from('exam_papers')
       .select(MODEL_PAPER_SELECT)
       .eq('category', 'model_test')
@@ -168,6 +167,36 @@ export const modelPaperService = {
       ...paper,
       question_count: counts.get(paper.id) ?? null,
     }));
+};
+
+export const modelPaperService = {
+  /**
+   * Model papers for one track and scope.
+   *
+   * Kept in the on-device content cache under the `papers` content version, so
+   * returning to the list serves the stored rows without a request and a failed
+   * refresh keeps serving the last good copy. The key carries the whole scope,
+   * so one track or subject never answers for another.
+   */
+  async getPapers({
+    track,
+    scope,
+    subjectId,
+  }: {
+    track: ModelTrack;
+    scope: ModelPaperScope;
+    subjectId?: string | null;
+  }): Promise<ModelPaperListItem[]> {
+    if (scope === 'subject' && !subjectId) return [];
+
+    const { items } = await readThroughCollection<ModelPaperListItem>({
+      cacheKey: `global:model-papers:${track}:${scope}:${subjectId ?? 'all'}`,
+      scope: globalScope,
+      entity: 'papers',
+      idOf: (item) => item.id,
+      fetcher: () => fetchModelPapers({ track, scope, subjectId }),
+    });
+    return items;
   },
 
   async getTrackSummary(): Promise<ModelTrackSummaryMap> {

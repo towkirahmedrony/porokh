@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -30,7 +30,7 @@ import { buildNumberedSections, orderByPaperSequence } from '../utils/questionSe
 import { useBankTaxonomy } from '../hooks/useBankTaxonomy';
 import { usePastPaperCatalog } from '../hooks/usePastPaperCatalog';
 import { findPastPaper } from '../services/questionBankPastPaperService';
-import { fetchQuestionBankFacets } from '../services/questionBankLevelService';
+import { useQuestionBankFacets } from '../hooks/useQuestionBankFacets';
 import {
   DEFAULT_QUESTION_BANK_FILTERS,
   type QuestionBankFilterState,
@@ -166,11 +166,8 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
     [level, subjectId, effectiveChapterId, topicId, searchParams]
   );
 
-  const facetsQuery = useQuery({
-    queryKey: ['question-bank', 'facets', filters],
-    queryFn: () => fetchQuestionBankFacets(filters),
+  const facetsQuery = useQuestionBankFacets(filters, {
     enabled: mode === 'subject' && readEnabled,
-    staleTime: 1000 * 60 * 2,
   });
 
   const [isFilterOpen, setIsFilterOpen] = useState(false);

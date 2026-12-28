@@ -1,4 +1,6 @@
 import { supabase } from '@/shared/lib/supabase';
+import { readThroughCollection } from '@/shared/lib/contentCacheIO';
+import { globalScope } from '@/shared/lib/contentCache';
 import type {
   AdmissionBankSubjectFacet,
   AdmissionBankTopicFacet,
@@ -187,7 +189,7 @@ const mapList = <T>(raw: unknown, mapper: (value: unknown) => T | null): T[] =>
     .map(mapper)
     .filter((value): value is T => value !== null);
 
-export async function fetchAdmissionHubCatalog(): Promise<
+async function fetchAdmissionHubCatalogRemote(): Promise<
   AdmissionHubUniversity[]
 > {
   const { data, error } = await hubRpc.rpc('get_admission_hub_catalog');
@@ -195,6 +197,27 @@ export async function fetchAdmissionHubCatalog(): Promise<
 
   const payload = asRecord(data);
   return mapList(payload?.universities, mapUniversity);
+}
+
+/**
+ * Universities and their unit counts for the admission grid.
+ *
+ * The catalog is shared, rarely-changing data, so it is kept in the on-device
+ * content cache and re-read only when the `hub` content version moves: opening
+ * the grid again serves the stored rows without a request, and a failed
+ * refresh keeps serving the last good copy.
+ */
+export async function fetchAdmissionHubCatalog(): Promise<
+  AdmissionHubUniversity[]
+> {
+  const { items } = await readThroughCollection<AdmissionHubUniversity>({
+    cacheKey: 'global:admission-hub:catalog',
+    scope: globalScope,
+    entity: 'hub',
+    idOf: (item) => item.id,
+    fetcher: fetchAdmissionHubCatalogRemote,
+  });
+  return items;
 }
 
 export async function fetchAdmissionUnitHub(

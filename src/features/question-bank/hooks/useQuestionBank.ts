@@ -13,10 +13,8 @@ import {
   getQuestionBankFilters,
   toggleBookmark,
 } from '../services/questionBankService';
-import {
-  emptyQuestionBankFacets,
-  fetchQuestionBankFacets,
-} from '../services/questionBankLevelService';
+import { emptyQuestionBankFacets } from '../services/questionBankLevelService';
+import { useQuestionBankFacets } from './useQuestionBankFacets';
 import {
   dedupeQuestions,
   buildStats,
@@ -220,12 +218,9 @@ export function useQuestionBank() {
    * fetched with the same effective filters as the list so a chip and the list
    * below it can never describe two different sets.
    */
-  const facetsQuery = useQuery({
-    queryKey: ['question-bank', 'facets', effectiveFilters],
-    queryFn: () => fetchQuestionBankFacets(effectiveFilters),
+  const facetsQuery = useQuestionBankFacets(effectiveFilters, {
     enabled: shouldFetchQuestions,
-    staleTime: 1000 * 60 * 2,
-    placeholderData: keepPreviousData,
+    keepPrevious: true,
   });
 
   const answerQuestionIds = useMemo(
