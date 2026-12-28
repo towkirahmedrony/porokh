@@ -9,7 +9,13 @@ import AdmissionUnitCard from '../components/AdmissionUnitCard';
 import UniversityLogo from '../components/UniversityLogo';
 import { useAdmissionHubCatalog } from '../hooks/useAdmissionHub';
 
-/** Admission → University → Unit: the units offered by one university. */
+/**
+ * Admission → University → Unit: the units offered by one university.
+ *
+ * This is the Model Test list, so only units with at least one created model
+ * test (modelTestCount > 0) are shown; units without any model test yet are
+ * hidden instead of leading to an empty unit page.
+ */
 const AdmissionUnitListPage: React.FC = () => {
   const { institutionSlug } = useParams<{ institutionSlug: string }>();
   const navigate = useNavigate();
@@ -18,6 +24,9 @@ const AdmissionUnitListPage: React.FC = () => {
 
   const university =
     catalogQuery.data?.find((entry) => entry.slug === institutionSlug) ?? null;
+
+  const modelTestUnits =
+    university?.units.filter((unit) => unit.modelTestCount > 0) ?? [];
 
   const universityName = university
     ? language === 'en'
@@ -112,9 +121,15 @@ const AdmissionUnitListPage: React.FC = () => {
           actionLabel={t('admission.backToAdmission')}
           onAction={() => navigate('/admission')}
         />
+      ) : modelTestUnits.length === 0 ? (
+        <AdmissionState
+          variant="missing-data"
+          title={t('admission.noModelTestUnits')}
+          message={t('admission.noModelTestUnitsHint')}
+        />
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          {university.units.map((unit) => (
+          {modelTestUnits.map((unit) => (
             <AdmissionUnitCard
               key={unit.id}
               unit={unit}
