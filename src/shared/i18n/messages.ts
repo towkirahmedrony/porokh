@@ -1334,7 +1334,7 @@ const bn = {
     'পাসওয়ার্ড নিশ্চিত করো',
   'auth.field.emailWord':
     'ইমেইল',
-  'auth.forgotPassword': 'পাসওয়ার্ড ভুলে গেছ?',
+  'auth.forgotPassword': 'পাসওয়ার্ড মনে নেই?',
   'auth.showPassword':
     'পাসওয়ার্ড দেখো',
   'auth.hidePassword':
