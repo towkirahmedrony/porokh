@@ -35,7 +35,7 @@ const BottomNav: React.FC = () => {
 
   return (
     <nav 
-      className="md:hidden h-20 border-t border-border-color pb-2 fixed bottom-0 w-full z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] transition-colors duration-500 bg-nav-bg"
+      className="md:hidden h-20 border-t border-border-color pb-2 fixed bottom-0 w-full z-40 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] transition-colors duration-500 bg-nav-bg"
       aria-label={t('nav.bottomLabel')}
     >
       <div className="grid grid-cols-5 h-full relative px-2 items-center">

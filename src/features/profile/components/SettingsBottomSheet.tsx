@@ -53,7 +53,7 @@ export const SettingsBottomSheet: React.FC<SettingsBottomSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 animate-in fade-in duration-200 motion-reduce:animate-none sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 animate-in fade-in duration-200 motion-reduce:animate-none sm:items-center sm:p-4"
       role="presentation"
       onClick={onClose}
     >
@@ -62,8 +62,8 @@ export const SettingsBottomSheet: React.FC<SettingsBottomSheetProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl shadow-xl animate-in slide-in-from-bottom-4 fade-in duration-200 motion-reduce:animate-none sm:rounded-3xl bg-card-bg"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className="max-h-[85vh] max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl shadow-xl animate-in slide-in-from-bottom-4 fade-in duration-200 motion-reduce:animate-none sm:rounded-3xl bg-card-bg"
+        style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mx-auto mt-2 h-1 w-8 rounded-full bg-border-color sm:hidden" aria-hidden="true" />

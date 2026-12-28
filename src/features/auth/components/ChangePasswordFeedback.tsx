@@ -76,7 +76,7 @@ export function ChangePasswordFeedback({
               onClick={onSuccessNavigate}
               className="mt-4 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-all hover:opacity-90 active:scale-[0.98]"
             >
-              {isRecoveryMode ? t('auth.pw.goToLogin') : t('auth.pw.goToDashboard')}
+              {t('auth.pw.goToDashboard')}
             </button>
           </div>
         </div>

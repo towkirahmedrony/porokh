@@ -85,9 +85,20 @@ export async function verifyEmailCode(
 export async function resetPasswordWithToken(
   resetToken: string,
   password: string
-): Promise<void> {
-  await postJson('/auth/password/reset', {
+): Promise<EmailCodeSession> {
+  const payload = await postJson('/auth/password/reset', {
     reset_token: resetToken,
     password,
   });
+  const session = payload.session;
+  if (
+    !session ||
+    typeof session.access_token !== 'string' ||
+    typeof session.refresh_token !== 'string' ||
+    !session.access_token ||
+    !session.refresh_token
+  ) {
+    throw new EmailCodeError(500, 'SESSION_UNAVAILABLE');
+  }
+  return session as EmailCodeSession;
 }

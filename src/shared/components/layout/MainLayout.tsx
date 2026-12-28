@@ -116,7 +116,7 @@ export const MainLayout: React.FC<{ children?: ReactNode }> = ({ children }) => 
           </div>
         </main>
 
-        <div className="fixed bottom-0 left-0 right-0 z-50 bg-nav-bg md:hidden">
+        <div className="fixed bottom-0 left-0 right-0 z-40 bg-nav-bg md:hidden">
           <BottomNav />
         </div>
       </div>

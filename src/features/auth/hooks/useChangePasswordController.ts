@@ -295,6 +295,16 @@ export function useChangePasswordController() {
       setSuccessMessage(
         isRecoveryMode ? "auth.pw.resetSuccess" : "auth.pw.changedSuccess"
       );
+
+      if (isRecoveryMode) {
+        const {
+          data: { session: authenticatedSession },
+        } = await supabase.auth.getSession();
+        if (!authenticatedSession?.access_token || !authenticatedSession.user?.id) {
+          throw new Error("No active session found after password reset.");
+        }
+        navigate(DASHBOARD_HOME_PATH, { replace: true });
+      }
     } catch (submitError: unknown) {
       setError(getUpdatePasswordErrorMessage(submitError));
     } finally {
@@ -311,15 +321,7 @@ export function useChangePasswordController() {
     navigate(isRecoveryMode ? LOGIN_PATH : DASHBOARD_HOME_PATH, { replace: true });
   };
 
-  const handleSuccessNavigate = async () => {
-    if (isRecoveryMode) {
-      // Only this browser needs to sign in again; a global sign-out would also
-      // revoke the user's other active sessions for no security benefit.
-      await supabase.auth.signOut({ scope: "local" });
-      navigate(LOGIN_PATH, { replace: true });
-      return;
-    }
-
+  const handleSuccessNavigate = () => {
     navigate(DASHBOARD_HOME_PATH, { replace: true });
   };
 

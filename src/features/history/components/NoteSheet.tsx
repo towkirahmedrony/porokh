@@ -46,7 +46,7 @@ export const NoteSheet: React.FC<Props> = memo(
           </p>
         </div>
 
-        <div className="flex gap-2 border-t border-border-color px-5 py-3">
+        <div className="flex shrink-0 gap-2 border-t border-border-color px-5 py-3">
           <button
             type="button"
             onClick={onClose}

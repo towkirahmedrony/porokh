@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
+import { supabase } from '@/shared/lib/supabase';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits, type AppMessageKey } from '@/shared/i18n/messages';
 import {
@@ -10,8 +11,10 @@ import {
   resetPasswordWithToken,
   verifyEmailCode,
 } from '../services/emailCodeService';
+import { completePasswordReset } from '../utils/passwordResetCompletion';
+import { DASHBOARD_HOME_PATH } from '../utils/changePasswordUtils';
 
-type Step = 'email' | 'code' | 'password' | 'done';
+type Step = 'email' | 'code' | 'password';
 
 const mapRequestError = (error: unknown): AppMessageKey => {
   if (error instanceof EmailCodeError) {
@@ -111,8 +114,16 @@ const ForgotPassword: React.FC = () => {
     setIsLoading(true);
     setMessage(null);
     try {
-      await resetPasswordWithToken(resetToken, password);
-      setStep('done');
+      await completePasswordReset({
+        resetToken,
+        password,
+        resetPassword: resetPasswordWithToken,
+        auth: supabase.auth,
+      });
+      setResetToken('');
+      setPassword('');
+      setConfirmPassword('');
+      navigate(DASHBOARD_HOME_PATH, { replace: true });
     } catch (error) {
       setMessage({ type: 'error', key: 'auth.forgot.resetFailed' });
     } finally {
@@ -147,9 +158,7 @@ const ForgotPassword: React.FC = () => {
       ? 'auth.code.title'
       : step === 'password'
         ? 'auth.forgot.enterNewPassword'
-        : step === 'done'
-          ? 'auth.forgot.doneTitle'
-          : 'auth.forgotPassword';
+        : 'auth.forgotPassword';
 
   return (
     <div className="min-h-screen flex flex-col bg-app text-text-primary p-4 justify-center items-center">
@@ -273,38 +282,24 @@ const ForgotPassword: React.FC = () => {
           </form>
         )}
 
-        {step === 'done' && (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => navigate('/auth/login', { replace: true })}
-              className={primaryButtonClasses}
-            >
-              {t('auth.pw.goToLogin')}
-            </button>
-          </div>
-        )}
-
-        {step !== 'done' && (
-          <div className="mt-8 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                if (step === 'code' || step === 'password') {
-                  setStep('email');
-                  setCode('');
-                  setMessage(null);
-                } else {
-                  navigate(-1);
-                }
-              }}
-              className="inline-flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors"
-            >
-              <ArrowLeft size={18} />
-              <span>{t('auth.back')}</span>
-            </button>
-          </div>
-        )}
+        <div className="mt-8 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (step === 'code' || step === 'password') {
+                setStep('email');
+                setCode('');
+                setMessage(null);
+              } else {
+                navigate(-1);
+              }
+            }}
+            className="inline-flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors"
+          >
+            <ArrowLeft size={18} />
+            <span>{t('auth.back')}</span>
+          </button>
+        </div>
       </div>
     </div>
   );
