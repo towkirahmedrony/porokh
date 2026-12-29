@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, FileClock, Play, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
+import UnitModePillDock from '@/shared/components/layout/UnitModePillDock';
 import UniversityLogo from '@/features/admission/components/UniversityLogo';
 import { useAdmissionHubCatalog } from '@/features/admission/hooks/useAdmissionHub';
 import { usePastPaperCatalog } from '../hooks/usePastPaperCatalog';
@@ -12,9 +13,6 @@ import { fetchMyAttemptedPapers } from '../services/questionBankAttemptService';
 import { bankHomeHref, bankPaperHref } from '../utils/bankRoutes';
 import { PaperRow } from '../components/PaperRow';
 import type { PastPaperAttemptBadge } from '../types/pastPaper';
-
-const DOCK_ITEM_CLASS =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 font-bengali text-[13px] font-bold leading-relaxed transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 
 /**
  * A unit's past papers, newest first.
@@ -60,23 +58,56 @@ export default function QuestionBankUnitPapers() {
   // The question-bank catalog has no slug, so the unit's admission page is
   // reached through the shared hub catalog, matched by id (falling back to
   // the Bengali name) for the university and by id then code for the unit.
-  // The model-test tab only links once that mapping resolves to an available
-  // unit that actually has model tests - never a guessed or empty
-  // destination.
-  const { data: hubCatalog } = useAdmissionHubCatalog(Boolean(institution && unit));
-  const modelTestHref = useMemo(() => {
-    if (!institution || !unit || !hubCatalog) return null;
-    const university = hubCatalog.find(
-      (item) => item.id === institution.id || item.nameBn === institution.nameBn
-    );
+  // Resolving from unitId too keeps the switcher two-way even for a unit
+  // that has model tests but no published past papers yet.
+  const { data: hubCatalog } = useAdmissionHubCatalog(Boolean(unitId));
+  const hubMatch = useMemo(() => {
+    if (!hubCatalog) return null;
+    const university = institution
+      ? hubCatalog.find(
+          (item) => item.id === institution.id || item.nameBn === institution.nameBn
+        )
+      : hubCatalog.find((item) =>
+          item.units.some((candidate) => candidate.id === unitId)
+        );
     const admissionUnit =
-      university?.units.find((item) => item.id === unit.id) ??
-      university?.units.find((item) => item.code === unit.code);
-    if (!university || !admissionUnit || admissionUnit.modelTestCount <= 0 || !admissionUnit.isAvailable) {
+      university?.units.find((item) => item.id === unitId) ??
+      (unit
+        ? university?.units.find((item) => item.id === unit.id) ??
+          university?.units.find((item) => item.code === unit.code)
+        : undefined);
+    if (
+      !university ||
+      !admissionUnit ||
+      admissionUnit.modelTestCount <= 0 ||
+      !admissionUnit.isAvailable
+    ) {
       return null;
     }
-    return `/admission/${encodeURIComponent(university.slug)}/${encodeURIComponent(admissionUnit.code)}`;
-  }, [hubCatalog, institution, unit]);
+    return { university, admissionUnit };
+  }, [hubCatalog, institution, unit, unitId]);
+
+  const modelTestHref = hubMatch
+    ? `/admission/${encodeURIComponent(hubMatch.university.slug)}/${encodeURIComponent(hubMatch.admissionUnit.code)}`
+    : null;
+
+  const unitDisplayName = unit
+    ? language === 'en'
+      ? unit.nameEn || unit.nameBn
+      : unit.nameBn
+    : hubMatch
+      ? language === 'en'
+        ? hubMatch.admissionUnit.nameEn || hubMatch.admissionUnit.nameBn
+        : hubMatch.admissionUnit.nameBn
+      : t('questionBank.hub.units');
+
+  const institutionDisplayName = institution
+    ? institution.nameBn
+    : hubMatch
+      ? language === 'en'
+        ? hubMatch.university.nameEn || hubMatch.university.nameBn
+        : hubMatch.university.nameBn
+      : null;
 
   const totalQuestions = (unit?.papers ?? []).reduce(
     (sum, paper) => sum + paper.questionCount,
@@ -88,11 +119,19 @@ export default function QuestionBankUnitPapers() {
       navigate(-1);
       return;
     }
-    navigate(institution ? `/question-bank/institution/${institution.id}` : bankHomeHref);
+    if (institution) {
+      navigate(`/question-bank/institution/${institution.id}`);
+      return;
+    }
+    if (hubMatch) {
+      navigate(`/admission/${encodeURIComponent(hubMatch.university.slug)}`);
+      return;
+    }
+    navigate(bankHomeHref);
   };
 
   return (
-    <div className="min-h-full bg-app pb-[calc(96px+env(safe-area-inset-bottom,0px))]">
+    <div className="min-h-full bg-app pb-[calc(104px+env(safe-area-inset-bottom,0px))]">
       <div className="mx-auto w-full max-w-3xl px-3 pt-1">
         <div className="flex items-center gap-1">
           <button
@@ -109,6 +148,14 @@ export default function QuestionBankUnitPapers() {
               logoUrl={institution.logoUrl}
               name={institution.nameBn}
               shortName={institution.shortName}
+              className="h-9 w-9 shrink-0 rounded-xl"
+              imageClassName="h-6 w-6"
+            />
+          ) : hubMatch ? (
+            <UniversityLogo
+              logoUrl={hubMatch.university.logoUrl}
+              name={hubMatch.university.nameBn}
+              shortName={hubMatch.university.shortName}
               className="h-9 w-9 shrink-0 rounded-xl"
               imageClassName="h-6 w-6"
             />
@@ -132,15 +179,11 @@ export default function QuestionBankUnitPapers() {
 
         <div className="min-w-0 pt-1">
           <h1 className="truncate py-0.5 font-bengali text-[16px] font-extrabold leading-relaxed text-text-primary">
-            {unit
-              ? language === 'en'
-                ? unit.nameEn || unit.nameBn
-                : unit.nameBn
-              : t('questionBank.hub.units')}
+            {unitDisplayName}
           </h1>
-          {institution ? (
+          {institutionDisplayName ? (
             <p className="truncate py-0.5 font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
-              {institution.nameBn}
+              {institutionDisplayName}
             </p>
           ) : null}
         </div>
@@ -224,37 +267,11 @@ export default function QuestionBankUnitPapers() {
         )}
       </div>
 
-      <nav
-        aria-label={t('questionBank.unitModeDock')}
-        className="fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-1 rounded-full border border-card-border bg-white/95 p-1 shadow-[0_10px_30px_-8px_rgba(15,23,42,0.18),0_2px_6px_rgba(15,23,42,0.06)] backdrop-blur-md dark:bg-slate-800/95"
-      >
-        <button
-          type="button"
-          aria-current="page"
-          className={`${DOCK_ITEM_CLASS} bg-primary text-primary-foreground`}
-        >
-          <FileClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('admission.hub.tab.papers')}</span>
-        </button>
-
-        {modelTestHref ? (
-          <Link
-            to={modelTestHref}
-            className={`${DOCK_ITEM_CLASS} !no-underline [text-decoration-line:none!important] text-text-secondary hover:text-text-primary active:bg-surface`}
-          >
-            <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('nav.modelTest')}</span>
-          </Link>
-        ) : (
-          <span
-            aria-disabled="true"
-            className={`${DOCK_ITEM_CLASS} cursor-not-allowed text-text-secondary opacity-50`}
-          >
-            <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('nav.modelTest')}</span>
-          </span>
-        )}
-      </nav>
+      <UnitModePillDock
+        active="papers"
+        papersHref={null}
+        modelsHref={modelTestHref}
+      />
     </div>
   );
 }

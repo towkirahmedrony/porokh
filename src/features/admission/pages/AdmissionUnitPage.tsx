@@ -10,6 +10,7 @@ import UniversityLogo from '../components/UniversityLogo';
 import { useAdmissionUnitHub } from '../hooks/useAdmissionHub';
 import { formatAdmissionCount } from '../lib/admissionLabels';
 import UnitDownloadControl from '@/features/offline-content/components/UnitDownloadControl';
+import UnitModePillDock from '@/shared/components/layout/UnitModePillDock';
 
 /**
  * Admission → University → Unit.
@@ -101,8 +102,10 @@ const AdmissionUnitPage: React.FC = () => {
     navigate(`/admission/exam/${encodeURIComponent(examId)}`);
   };
 
+  const pastPapersHref = `/question-bank/unit/${encodeURIComponent(content.unit.id)}`;
+
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl pb-[calc(104px+env(safe-area-inset-bottom,0px))]">
       <AdmissionBreadcrumb items={breadcrumbItems} />
 
       <header>
@@ -176,6 +179,12 @@ const AdmissionUnitPage: React.FC = () => {
           )}
         </section>
       </div>
+
+      <UnitModePillDock
+        active="models"
+        papersHref={pastPapersHref}
+        modelsHref={null}
+      />
     </div>
   );
 };

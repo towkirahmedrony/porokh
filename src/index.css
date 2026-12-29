@@ -264,6 +264,21 @@
   line-height:1.2;
 }
 
+/* Shared floating mode switcher on a unit's Past Questions and Model Test pages. */
+.pk-unit-mode-dock {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.dark .pk-unit-mode-dock {
+  background-color: rgba(30, 41, 59, 0.96);
+  border-color: rgba(226, 232, 240, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
 /* Utilities */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

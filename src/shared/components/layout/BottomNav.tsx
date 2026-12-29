@@ -7,11 +7,12 @@ import { EXAM_TYPES, examListPath } from '@/features/exam/constants/examTypes';
 const NAV_LINK_CONTAINER_CLASS = "w-full h-full flex items-center justify-center";
 
 // Routes that use their own bottom UI instead of the global 5-tab bar.
-// A unit's exam list (QuestionBankUnitPapers) swaps in a floating pill dock.
+// A unit's Past Questions and Model Test pages swap in UnitModePillDock.
 const HIDDEN_BOTTOM_NAV_PATTERNS = [
   /^\/exam\/arena/,
   /^\/question-bank\/unit\/[^/]+\/?$/,
   /^\/question-bank\/university\/[^/]+\/unit\/[^/]+\/?$/,
+  /^\/admission\/[^/]+\/[^/]+\/?$/,
 ];
 
 export const shouldHideBottomNav = (pathname: string): boolean =>
