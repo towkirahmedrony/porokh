@@ -1,5 +1,13 @@
 import React from 'react';
-import { AlertCircle, CalendarDays, Clock3, FileText, PlayCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarDays,
+  ChevronRight,
+  Clock3,
+  FileText,
+  Timer,
+  Trophy,
+} from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import type { AdmissionHubPaper } from '../types/admissionHub';
@@ -12,8 +20,9 @@ interface AdmissionPaperRowProps {
 const formatMarks = (value: number): string => String(Number(value));
 
 /**
- * Compact model-test row for the unit hub, styled like the unit's Past
- * Questions cards: calendar badge, bold title and the same icon-led metadata.
+ * Compact model-test row for the unit hub, styled exactly like the unit's
+ * Past Questions cards: top badge, bold title, icon-led metadata and the
+ * whole card opens the exam.
  *
  * The backend attempt start still owns access and quota checks; on the free
  * platform every paper is open, and this component never bypasses
@@ -28,6 +37,18 @@ const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
   const title =
     language === 'en' && paper.titleEn ? paper.titleEn : paper.title;
   const yearLabel = paper.examYearLabel || paper.examSession;
+  const trailingNumber = title.match(/(?:[0-9]+|[০-৯]+)\s*$/);
+  const badgeLabel = yearLabel
+    ? localizeDigits(yearLabel, language)
+    : [
+        t('nav.modelTest'),
+        trailingNumber
+          ? localizeDigits(trailingNumber[0].trim(), language)
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+  const BadgeIcon = yearLabel ? CalendarDays : Timer;
 
   const chips = [
     paper.durationMin !== null ? (
@@ -44,6 +65,14 @@ const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
         value: localizeDigits(String(paper.questionCount), language),
       })}
     </span>,
+    paper.totalMarks !== null ? (
+      <span key="marks" className="inline-flex items-center gap-1">
+        <Trophy className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+        {t('questionBank.paper.marksValue', {
+          value: localizeDigits(formatMarks(paper.totalMarks), language),
+        })}
+      </span>
+    ) : null,
     paper.defaultNegativeMarks !== null && paper.defaultNegativeMarks > 0 ? (
       <span key="negative" className="inline-flex items-center gap-1">
         <AlertCircle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
@@ -65,20 +94,12 @@ const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
       className="flex w-full items-start gap-2 rounded-2xl border border-card-border bg-card-bg p-3.5 text-left transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
     >
       <span className="min-w-0 flex-1">
-        {yearLabel ? (
-          <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-bold text-text-secondary">
-            <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate leading-relaxed">
-              {localizeDigits(yearLabel, language)}
-            </span>
-          </span>
-        ) : null}
+        <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-bold text-text-secondary">
+          <BadgeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="truncate leading-relaxed">{badgeLabel}</span>
+        </span>
 
-        <span
-          className={`block font-['Noto_Sans_Bengali'] text-[14px] font-extrabold leading-relaxed text-text-primary ${
-            yearLabel ? 'mt-1.5' : ''
-          }`}
-        >
+        <span className="mt-1.5 block font-['Noto_Sans_Bengali'] text-[14px] font-extrabold leading-relaxed text-text-primary">
           {title}
         </span>
 
@@ -87,10 +108,10 @@ const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
         </span>
       </span>
 
-      <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1.5 font-bengali text-[11px] font-bold leading-relaxed text-primary-foreground shadow-[0_2px_6px_rgba(15,23,42,0.12)]">
-        <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-        {t('admission.hub.start')}
-      </span>
+      <ChevronRight
+        className="mt-1 h-4 w-4 shrink-0 text-text-secondary"
+        aria-hidden="true"
+      />
     </button>
   );
 };
