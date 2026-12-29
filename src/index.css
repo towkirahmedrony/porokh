@@ -279,6 +279,19 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
+/* Active-exam content protection: applied only while an exam session is running.
+   Prevents text selection and the long-press copy/callout menu in browsers and
+   the Android WebView without affecting text selection anywhere else in the app. */
+html.pk-exam-protected,
+html.pk-exam-protected *,
+html.pk-exam-protected *::before,
+html.pk-exam-protected *::after {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+
 /* Utilities */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

@@ -14,6 +14,7 @@ import { UpdateProvider } from '@/features/app-update/UpdateProvider';
 import { StageProvider } from '@/features/stage/context/StageProvider';
 import { UpdateBanner } from '@/features/app-update/UpdateBanner';
 import { AndroidBackButton } from '@/app/navigation/AndroidBackButton';
+import ExamExitGuard from '@/app/navigation/ExamExitGuard';
 
 // Routes
 import AppRoutes from '@/app/routes/AppRoutes';
@@ -33,6 +34,7 @@ const App: React.FC = () => (
     <LanguageProvider>
       {/* Single owner of Android hardware/gesture Back for the whole app. */}
       <AndroidBackButton />
+      <ExamExitGuard />
       <UpdateProvider>
         {/* Free platform: the paywall provider is intentionally not mounted and
             the commercial lock UI is never rendered. */}

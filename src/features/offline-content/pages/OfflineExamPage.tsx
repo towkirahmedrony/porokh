@@ -6,6 +6,10 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { getOfflineContentStore } from '../store';
 import { gradePaper, saveOfflineAnswer, startOfflineAttempt, submitOfflineAttemptLocally } from '../offlineAttempt';
 import type { OfflineAttemptRecord, OfflinePaperRecord } from '../types';
+import {
+  requestExamExitConfirmation,
+  useExamProtection,
+} from '@/app/navigation/ExamExitGuard';
 
 /**
  * Turns one downloaded paper into an exam the student can take with no
@@ -30,6 +34,13 @@ const OfflineExamPage: React.FC = () => {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const started = useRef(false);
+  useExamProtection(
+    !submitted &&
+      Boolean(attempt) &&
+      Boolean(paper) &&
+      (paper?.payload.questions?.length ?? 0) > 0,
+    `offline:${paperId}`
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -139,7 +150,7 @@ const OfflineExamPage: React.FC = () => {
       <header className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => { if (!requestExamExitConfirmation()) navigate(-1); }}
           aria-label={t('admission.back')}
           className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-card-border text-text-secondary"
         >

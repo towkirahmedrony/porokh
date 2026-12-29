@@ -41,6 +41,11 @@ import {
 } from '../utils/examSubmission';
 import { postExamSubmission } from '../utils/examSubmissionRequest';
 import { useOfflineExam } from '@/features/exam/offline/useOfflineExam';
+import {
+  completeExamNavigation,
+  requestExamExitConfirmation,
+  useExamProtection,
+} from '@/app/navigation/ExamExitGuard';
 
 const defaultConfig: ExamConfig = {
   questionCount: 10,
@@ -171,6 +176,7 @@ const Arena: React.FC = () => {
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizReveals, setQuizReveals] = useState<Record<string, PracticeAnswerReveal>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [examCompleted, setExamCompleted] = useState(false);
 
   const hasSubmittedRef = useRef(false);
   const quizInitializedRef = useRef<string | null>(null);
@@ -252,6 +258,7 @@ const Arena: React.FC = () => {
 
   // Keep OTA activation paused for the whole attempt, including submission.
   const examActivityId = `practice:${attemptId ?? sessionId ?? 'arena'}`;
+  useExamProtection(questions.length > 0 && !examCompleted, examActivityId);
   useEffect(() => {
     if (questions.length === 0) return undefined;
     return beginExamActivity(
@@ -464,9 +471,9 @@ const Arena: React.FC = () => {
       if (resultId && attemptId) {
         void offline.markSubmitted(attemptId, resultId);
       }
-      navigate(`/exam/analysis/${resultId}`, {
+      setExamCompleted(true);
+      completeExamNavigation(navigate, `/exam/analysis/${resultId}`, {
         state: result,
-        replace: true,
       });
     },
     onError: (error) => {
@@ -738,7 +745,7 @@ const Arena: React.FC = () => {
       <div className="min-h-screen pb-32 lg:pb-10 bg-app text-text-primary">
         <ExamHeader
           title={headerTitle}
-          onBack={() => navigate(-1)}
+          onBack={() => { if (!requestExamExitConfirmation()) navigate(-1); }}
           rightContent={
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold text-primary">
@@ -940,7 +947,7 @@ const Arena: React.FC = () => {
     <div className="min-h-screen pb-32 lg:pb-10 bg-app text-text-primary">
       <ExamHeader
         title={headerTitle}
-        onBack={() => navigate(-1)}
+        onBack={() => { if (!requestExamExitConfirmation()) navigate(-1); }}
         rightContent={
           <div className="flex items-center gap-4">
             <div className="font-bold text-lg hidden sm:block text-primary">

@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import apiClient from '@/shared/lib/apiClient';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import Loader from '@/shared/components/feedback/Loader';
+import { useExamProtection } from '@/app/navigation/ExamExitGuard';
 import { sanitizeQuestionHtml } from '@/shared/utils/sanitize';
 import {
   ChallengeData,
@@ -32,6 +33,7 @@ export const ChallengePlay: React.FC = () => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState(SECONDS_PER_QUESTION);
   const [isFinished, setIsFinished] = useState(false);
+  const [submissionSettled, setSubmissionSettled] = useState(false);
   const [result, setResult] = useState<ChallengeResult | null>(null);
 
   // 1. Fetch the challenge. Questions arrive without answer keys: the server
@@ -79,10 +81,12 @@ const { data: challenge, isLoading, isError } = useQuery<ChallengeData>({
       return res.data.data;
     },
     onSuccess: (data) => {
+      setSubmissionSettled(true);
       setResult(data);
       toast.success(t('exam.resultSaved'));
     },
     onError: (mutationError: unknown) => {
+      setSubmissionSettled(true);
       const message =
         typeof mutationError === 'object' &&
         mutationError !== null &&
@@ -141,6 +145,16 @@ const { data: challenge, isLoading, isError } = useQuery<ChallengeData>({
 
     return () => clearInterval(timer);
   }, [isLoading, isError, isFinished, questions.length]);
+
+  useExamProtection(
+    Boolean(challengeId) &&
+      !isLoading &&
+      !isError &&
+      questions.length > 0 &&
+      !challenge?.result &&
+      (!isFinished || !submissionSettled),
+    `challenge:${challengeId ?? 'unknown'}`
+  );
 
   if (!challengeId) {
     return (

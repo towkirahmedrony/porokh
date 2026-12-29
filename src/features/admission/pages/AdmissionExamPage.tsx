@@ -24,6 +24,11 @@ import { AdmissionQuestionNavigator } from '../components/AdmissionQuestionNavig
 import { AdmissionState } from '../components/AdmissionState';
 import ExamSectionHeading from '@/features/exam/components/ExamSectionHeading';
 import {
+  completeExamNavigation,
+  requestExamExitConfirmation,
+  useExamProtection,
+} from '@/app/navigation/ExamExitGuard';
+import {
   buildExamSections,
   showExamSectionHeadings,
 } from '@/features/exam/utils/examSections';
@@ -99,6 +104,14 @@ const AdmissionExamPage: React.FC = () => {
     historyId: string | null;
   } | null>(null);
   const [submissionQueued, setSubmissionQueued] = useState(false);
+  const [submissionCompleted, setSubmissionCompleted] = useState(false);
+
+  useExamProtection(
+    Boolean(attempt) &&
+      questions.length > 0 &&
+      !(submissionQueued || autosaveInvalidated || submissionCompleted),
+    `admission:${examId ?? 'unknown'}`
+  );
 
   const submittedRef = useRef(false);
   const timeLeftRef = useRef(0);
@@ -375,9 +388,9 @@ const AdmissionExamPage: React.FC = () => {
 
         void offline.markSubmitted(attempt.id, resultId);
 
-        navigate(`/exam/analysis/${resultId}`, {
+        setSubmissionCompleted(true);
+        completeExamNavigation(navigate, `/exam/analysis/${resultId}`, {
           state: result,
-          replace: true,
         });
       },
       onError: (error) => {
@@ -620,7 +633,7 @@ const AdmissionExamPage: React.FC = () => {
         <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-2.5 py-2 sm:px-4">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() => { if (!requestExamExitConfirmation()) navigate(-1); }}
             aria-label={t('common.back')}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-primary transition-colors hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >

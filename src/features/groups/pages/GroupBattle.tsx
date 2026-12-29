@@ -23,6 +23,10 @@ import { groupsService } from '../services/groupsService';
 import { resolveGroupErrorMessage } from '../utils/errorMessages';
 import { beginExamActivity } from '@/features/app-update/examActivity';
 import {
+  requestExamExitConfirmation,
+  useExamProtection,
+} from '@/app/navigation/ExamExitGuard';
+import {
   deriveBattleState,
   isFinalizable,
   secondsUntil,
@@ -134,6 +138,16 @@ const GroupBattle: React.FC = () => {
       toast.error(resolveGroupErrorMessage(error, language));
     },
   });
+
+  useExamProtection(
+    Boolean(battleId) &&
+      canPlay &&
+      questions.length > 0 &&
+      !questionsQuery.isError &&
+      !alreadySubmitted &&
+      !submitResult,
+    `battle:${battleId ?? 'unknown'}`
+  );
 
   /**
    * A battle holds its answers in component state until submission, so an OTA
@@ -248,7 +262,7 @@ const GroupBattle: React.FC = () => {
         <ExamHeader
           title={battle.title}
           icon={Swords}
-          onBack={() => navigate(`/groups/${groupId}`)}
+          onBack={() => { if (!requestExamExitConfirmation()) navigate(`/groups/${groupId}`); }}
           rightContent={<ExamTimer seconds={timeLeft} layout="compact" />}
         />
 

@@ -1741,6 +1741,8 @@ const bn = {
   'exam.submittingAnswerSheet': 'জমা দেওয়া হচ্ছে...',
   'exam.submitConfirmTitle': 'পরীক্ষা জমাদান',
   'exam.submitConfirmMessage': 'আপনি {count} টি প্রশ্নের উত্তর দিয়েছেন। জমা দিতে চান?',
+  'exam.exitConfirmTitle': 'পরীক্ষা চলছে',
+  'exam.exitConfirmMessage': 'আগের পেজে ফিরে যেতে চাও?',
   'exam.noQuestionsTitle': 'প্রশ্ন পাওয়া যায়নি',
   'exam.noQuestionsBody':
     'দুঃখিত, এই বিষয়ের জন্য পর্যাপ্ত প্রশ্ন এই মুহূর্তে নেই।',
@@ -3826,6 +3828,8 @@ const en: Record<AppMessageKey, string> = {
   'exam.submitConfirmTitle': 'Submit exam',
   'exam.submitConfirmMessage':
     'You have answered {count} questions. Do you want to submit?',
+  'exam.exitConfirmTitle': 'Exam in progress',
+  'exam.exitConfirmMessage': 'Go back to the previous page?',
   'exam.noQuestionsTitle': 'Question not found',
   'exam.noQuestionsBody':
     'Sorry, there are not enough questions for this subject right now.',
