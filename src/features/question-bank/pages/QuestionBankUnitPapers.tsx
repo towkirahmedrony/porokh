@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Play, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft, FileClock, Play, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import UniversityLogo from '@/features/admission/components/UniversityLogo';
@@ -12,6 +12,9 @@ import { fetchMyAttemptedPapers } from '../services/questionBankAttemptService';
 import { bankHomeHref, bankPaperHref } from '../utils/bankRoutes';
 import { PaperRow } from '../components/PaperRow';
 import type { PastPaperAttemptBadge } from '../types/pastPaper';
+
+const DOCK_ITEM_CLASS =
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 font-bengali text-[13px] font-bold leading-relaxed transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 
 /**
  * A unit's past papers, newest first.
@@ -57,7 +60,7 @@ export default function QuestionBankUnitPapers() {
   // The question-bank catalog has no slug, so the unit's admission page is
   // reached through the shared hub catalog, matched by id (falling back to
   // the Bengali name) for the university and by id then code for the unit.
-  // The button only appears once that mapping resolves to an available
+  // The model-test tab only links once that mapping resolves to an available
   // unit that actually has model tests - never a guessed or empty
   // destination.
   const { data: hubCatalog } = useAdmissionHubCatalog(Boolean(institution && unit));
@@ -89,7 +92,7 @@ export default function QuestionBankUnitPapers() {
   };
 
   return (
-    <div className={`min-h-full bg-app ${modelTestHref ? 'pb-40' : 'pb-24'}`}>
+    <div className="min-h-full bg-app pb-[calc(96px+env(safe-area-inset-bottom,0px))]">
       <div className="mx-auto w-full max-w-3xl px-3 pt-1">
         <div className="flex items-center gap-1">
           <button
@@ -221,15 +224,37 @@ export default function QuestionBankUnitPapers() {
         )}
       </div>
 
-      {modelTestHref ? (
-        <Link
-          to={modelTestHref}
-          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-40 inline-flex h-12 min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-[13.5px] font-bold text-primary-foreground shadow-lg transition-colors duration-200 hover:bg-primary/90 active:scale-95 active:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none md:bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:right-6"
+      <nav
+        aria-label={t('questionBank.unitModeDock')}
+        className="fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 z-40 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-1 rounded-full border border-card-border bg-white/95 p-1 shadow-[0_10px_30px_-8px_rgba(15,23,42,0.18),0_2px_6px_rgba(15,23,42,0.06)] backdrop-blur-md dark:bg-slate-800/95"
+      >
+        <button
+          type="button"
+          aria-current="page"
+          className={`${DOCK_ITEM_CLASS} bg-primary text-primary-foreground`}
         >
-          <Play className="h-[18px] w-[18px]" aria-hidden="true" />
-          <span className="font-bengali leading-relaxed">{t('nav.modelTest')}</span>
-        </Link>
-      ) : null}
+          <FileClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('admission.hub.tab.papers')}</span>
+        </button>
+
+        {modelTestHref ? (
+          <Link
+            to={modelTestHref}
+            className={`${DOCK_ITEM_CLASS} !no-underline [text-decoration-line:none!important] text-text-secondary hover:text-text-primary active:bg-surface`}
+          >
+            <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('nav.modelTest')}</span>
+          </Link>
+        ) : (
+          <span
+            aria-disabled="true"
+            className={`${DOCK_ITEM_CLASS} cursor-not-allowed text-text-secondary opacity-50`}
+          >
+            <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('nav.modelTest')}</span>
+          </span>
+        )}
+      </nav>
     </div>
   );
 }

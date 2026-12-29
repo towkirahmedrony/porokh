@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, Suspense, type ReactNode } f
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
-import BottomNav from './BottomNav';
+import BottomNav, { shouldHideBottomNav } from './BottomNav';
 import OfflineBanner from './OfflineBanner';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import type { AppMessageKey } from '@/shared/i18n/messages';
@@ -83,6 +83,7 @@ export const MainLayout: React.FC<{ children?: ReactNode }> = ({ children }) => 
   const location = useLocation();
   const { language, t } = useLanguage();
   const mainRef = useRef<HTMLElement | null>(null);
+  const hideBottomNav = shouldHideBottomNav(location.pathname);
 
   useEffect(() => {
     updateSeoMeta(location.pathname, t);
@@ -108,7 +109,9 @@ export const MainLayout: React.FC<{ children?: ReactNode }> = ({ children }) => 
 
         <main
           ref={mainRef}
-          className="scrollbar-hide flex-1 overflow-y-auto overflow-x-hidden p-4 pb-24 md:p-6 md:pb-6"
+          className={`scrollbar-hide flex-1 overflow-y-auto overflow-x-hidden p-4 ${
+            hideBottomNav ? 'pb-0' : 'pb-24'
+          } md:p-6 md:pb-6`}
           aria-label={t('layout.mainAria')}
         >
           <div className="mx-auto min-h-[calc(100vh-100px)] w-full max-w-7xl">
@@ -116,9 +119,11 @@ export const MainLayout: React.FC<{ children?: ReactNode }> = ({ children }) => 
           </div>
         </main>
 
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-nav-bg md:hidden">
-          <BottomNav />
-        </div>
+        {!hideBottomNav && (
+          <div className="fixed bottom-0 left-0 right-0 z-40 bg-nav-bg md:hidden">
+            <BottomNav />
+          </div>
+        )}
       </div>
     </div>
   );
