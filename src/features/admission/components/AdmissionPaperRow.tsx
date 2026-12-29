@@ -1,8 +1,7 @@
 import React from 'react';
-import { CalendarDays, PlayCircle } from 'lucide-react';
+import { AlertCircle, CalendarDays, Clock3, FileText, PlayCircle } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
-import { formatAdmissionCount } from '../lib/admissionLabels';
 import type { AdmissionHubPaper } from '../types/admissionHub';
 
 interface AdmissionPaperRowProps {
@@ -13,7 +12,8 @@ interface AdmissionPaperRowProps {
 const formatMarks = (value: number): string => String(Number(value));
 
 /**
- * Compact paper/model-test row for the unit hub.
+ * Compact model-test row for the unit hub, styled like the unit's Past
+ * Questions cards: calendar badge, bold title and the same icon-led metadata.
  *
  * The backend attempt start still owns access and quota checks; on the free
  * platform every paper is open, and this component never bypasses
@@ -29,65 +29,69 @@ const AdmissionPaperRow: React.FC<AdmissionPaperRowProps> = ({
     language === 'en' && paper.titleEn ? paper.titleEn : paper.title;
   const yearLabel = paper.examYearLabel || paper.examSession;
 
-  const meta = [
-    t('admission.hub.questionsCount', {
-      count: formatAdmissionCount(paper.questionCount, language),
-    }),
-    paper.durationMin !== null
-      ? t('admission.duration', {
-          count: formatAdmissionCount(paper.durationMin, language),
-        })
-      : null,
-    paper.defaultNegativeMarks !== null && paper.defaultNegativeMarks > 0
-      ? t('admission.hub.negative', {
+  const chips = [
+    paper.durationMin !== null ? (
+      <span key="duration" className="inline-flex items-center gap-1">
+        <Clock3 className="h-3.5 w-3.5 text-info" aria-hidden="true" />
+        {t('questionBank.paper.durationValue', {
+          value: localizeDigits(String(paper.durationMin), language),
+        })}
+      </span>
+    ) : null,
+    <span key="questions" className="inline-flex items-center gap-1">
+      <FileText className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+      {t('questionBank.paper.questionValue', {
+        value: localizeDigits(String(paper.questionCount), language),
+      })}
+    </span>,
+    paper.defaultNegativeMarks !== null && paper.defaultNegativeMarks > 0 ? (
+      <span key="negative" className="inline-flex items-center gap-1">
+        <AlertCircle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+        {t('admission.hub.negative', {
           value: localizeDigits(
             formatMarks(paper.defaultNegativeMarks),
             language
           ),
-        })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+        })}
+      </span>
+    ) : null,
+  ].filter(Boolean);
 
   return (
-    <article className="rounded-2xl border border-card-border bg-card-bg p-3.5 shadow-sm">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {yearLabel && (
-              <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-bold text-text-secondary">
-                <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {localizeDigits(yearLabel, language)}
-                </span>
-              </span>
-            )}
+    <button
+      type="button"
+      onClick={() => onStart(paper.id)}
+      aria-label={`${t('admission.startExam')} — ${title}`}
+      className="flex w-full items-start gap-2 rounded-2xl border border-card-border bg-card-bg p-3.5 text-left transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+    >
+      <span className="min-w-0 flex-1">
+        {yearLabel ? (
+          <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border-color bg-surface px-1.5 py-0.5 text-[10px] font-bold text-text-secondary">
+            <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="truncate leading-relaxed">
+              {localizeDigits(yearLabel, language)}
+            </span>
+          </span>
+        ) : null}
 
-          </div>
-
-          <h3 className="mt-1.5 line-clamp-2 pb-0.5 pt-0.5 font-['Noto_Sans_Bengali'] text-sm font-bold leading-relaxed text-text-primary">
-            {title}
-          </h3>
-        </div>
-      </div>
-
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        <p className="min-w-0 flex-1 truncate py-0.5 font-bengali text-[11px] font-medium leading-relaxed text-text-secondary">
-          {meta}
-        </p>
-
-        <button
-          type="button"
-          onClick={() => onStart(paper.id)}
-          aria-label={`${t('admission.startExam')} — ${title}`}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground transition-all hover:opacity-90 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        <span
+          className={`block font-['Noto_Sans_Bengali'] text-[14px] font-extrabold leading-relaxed text-text-primary ${
+            yearLabel ? 'mt-1.5' : ''
+          }`}
         >
-          <PlayCircle className="h-4 w-4" aria-hidden="true" />
-          {t('admission.hub.start')}
-        </button>
-      </div>
-    </article>
+          {title}
+        </span>
+
+        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-bengali text-[11px] font-medium leading-relaxed text-text-secondary">
+          {chips}
+        </span>
+      </span>
+
+      <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1.5 font-bengali text-[11px] font-bold leading-relaxed text-primary-foreground shadow-[0_2px_6px_rgba(15,23,42,0.12)]">
+        <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('admission.hub.start')}
+      </span>
+    </button>
   );
 };
 

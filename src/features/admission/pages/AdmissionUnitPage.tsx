@@ -1,23 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
+import { localizeDigits } from '@/shared/i18n/messages';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { AdmissionBreadcrumb } from '../components/AdmissionBreadcrumb';
 import { AdmissionState } from '../components/AdmissionState';
 import AdmissionPaperRow from '../components/AdmissionPaperRow';
 import UniversityLogo from '../components/UniversityLogo';
 import { useAdmissionUnitHub } from '../hooks/useAdmissionHub';
-import { formatAdmissionCount } from '../lib/admissionLabels';
 import UnitDownloadControl from '@/features/offline-content/components/UnitDownloadControl';
 import UnitModePillDock from '@/shared/components/layout/UnitModePillDock';
 
 /**
  * Admission → University → Unit.
  *
- * This surface is for taking exams: the unit's model tests only. Past papers
- * and the question bank live on the Question Bank screen, which is reached from
- * the dashboard; this page does not repeat that navigation.
+ * Lists the unit's model tests in the same layout as its Past Questions page,
+ * with the shared pill dock switching between the two for this unit.
  */
 const AdmissionUnitPage: React.FC = () => {
   const { institutionSlug, unitCode } = useParams<{
@@ -27,6 +26,7 @@ const AdmissionUnitPage: React.FC = () => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const unitQuery = useAdmissionUnitHub(institutionSlug, unitCode);
+  const [query, setQuery] = useState('');
 
   const content = unitQuery.data ?? null;
 
@@ -56,7 +56,7 @@ const AdmissionUnitPage: React.FC = () => {
 
   if (unitQuery.isError) {
     return (
-      <div className="mx-auto w-full max-w-5xl pb-8">
+      <div className="mx-auto w-full max-w-3xl px-3 pt-1 pb-8">
         <AdmissionState
           variant="error"
           title={t('admission.errorTitle')}
@@ -70,7 +70,7 @@ const AdmissionUnitPage: React.FC = () => {
 
   if (unitQuery.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-5xl space-y-3 pb-8">
+      <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pt-1 pb-8">
         <Skeleton className="h-5 w-56" />
         <Skeleton className="h-24 w-full rounded-[20px] bg-surface-elevated" />
         {Array.from({ length: 3 }).map((_, index) => (
@@ -85,7 +85,7 @@ const AdmissionUnitPage: React.FC = () => {
 
   if (!content) {
     return (
-      <div className="mx-auto w-full max-w-5xl pb-8">
+      <div className="mx-auto w-full max-w-3xl px-3 pt-1 pb-8">
         <AdmissionBreadcrumb items={breadcrumbItems} />
         <AdmissionState
           variant="not-found"
@@ -102,82 +102,119 @@ const AdmissionUnitPage: React.FC = () => {
     navigate(`/admission/exam/${encodeURIComponent(examId)}`);
   };
 
+  const modelTests = content.modelTests;
+  const totalQuestions = modelTests.reduce(
+    (sum, paper) => sum + paper.questionCount,
+    0
+  );
+  const needle = query.trim().toLowerCase();
+  const filteredModelTests = needle
+    ? modelTests.filter((paper) =>
+        [paper.title, paper.titleEn, paper.examYearLabel, paper.examSession]
+          .filter(Boolean)
+          .some((value) => (value as string).toLowerCase().includes(needle))
+      )
+    : modelTests;
+
   const pastPapersHref = `/question-bank/unit/${encodeURIComponent(content.unit.id)}`;
 
   return (
-    <div className="mx-auto w-full max-w-5xl pb-[calc(104px+env(safe-area-inset-bottom,0px))]">
-      <AdmissionBreadcrumb items={breadcrumbItems} />
+    <div className="min-h-full bg-app pb-[calc(104px+env(safe-area-inset-bottom,0px))]">
+      <div className="mx-auto w-full max-w-3xl px-3 pt-1">
+        <div className="flex items-center gap-1">
+          <Link
+            to={`/admission/${encodeURIComponent(content.university.slug)}`}
+            aria-label={t('admission.back')}
+            className="!no-underline [text-decoration-line:none!important] inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors active:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </Link>
 
-      <header>
-        <div className="flex items-center gap-2.5">
-        <Link
-          to={`/admission/${encodeURIComponent(content.university.slug)}`}
-          aria-label={t('admission.back')}
-          className="!no-underline [text-decoration-line:none!important] inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-card-border bg-card-bg text-text-secondary transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        </Link>
+          <UniversityLogo
+            logoUrl={content.university.logoUrl}
+            name={universityName}
+            shortName={content.university.shortName}
+            className="h-9 w-9 shrink-0 rounded-xl"
+            imageClassName="h-6 w-6"
+          />
 
-        <UniversityLogo
-          logoUrl={content.university.logoUrl}
-          name={universityName}
-          shortName={content.university.shortName}
-          className="h-8 w-8 shrink-0"
-          imageClassName="h-5 w-5"
-        />
-
-        {content.modelTests.length > 0 && (
-          <span className="ml-auto min-w-0 py-0.5 text-right font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
-            {t('admission.hub.modelTestCount', {
-              count: formatAdmissionCount(content.modelTests.length, language),
-            })}
-          </span>
-        )}
+          {modelTests.length > 0 ? (
+            <span className="ml-auto min-w-0 py-0.5 text-right font-bengali text-[10.5px] font-bold leading-relaxed text-text-secondary">
+              <span className="block">
+                {t('admission.hub.modelCount', {
+                  count: localizeDigits(String(modelTests.length), language),
+                })}
+              </span>
+              <span className="block font-medium">
+                {t('questionBank.hub.questionMeta', {
+                  count: localizeDigits(String(totalQuestions), language),
+                })}
+              </span>
+            </span>
+          ) : null}
         </div>
 
         <div className="min-w-0 pt-1">
-          <p className="truncate py-0.5 font-bengali text-[11px] leading-relaxed text-text-secondary">
+          <h1 className="truncate py-0.5 font-bengali text-[16px] font-extrabold leading-relaxed text-text-primary">
+            {unitName}
+          </h1>
+          <p className="truncate py-0.5 font-bengali text-[11px] font-semibold leading-relaxed text-text-secondary">
             {universityName}
           </p>
-          <div className="flex items-center gap-1.5">
-            <h1 className="min-w-0 truncate py-0.5 font-['Noto_Sans_Bengali'] text-base font-bold leading-relaxed text-text-primary">
-              {unitName}
-            </h1>
-            <span className="shrink-0 rounded-md bg-badge-bg px-1.5 py-1 font-bengali text-[10px] font-bold uppercase leading-relaxed text-badge-text">
-              {content.unit.code}
-            </span>
-          </div>
         </div>
-      </header>
 
-      {/* Native only: the component itself renders nothing on the website. */}
-      <UnitDownloadControl
-        unitId={content.unit.id}
-        unitName={unitName}
-        universityName={universityName}
-        papers={content.modelTests}
-      />
+        {/* Native only: the component itself renders nothing on the website. */}
+        <UnitDownloadControl
+          unitId={content.unit.id}
+          unitName={unitName}
+          universityName={universityName}
+          papers={modelTests}
+        />
 
-      <div className="mt-3 space-y-3">
-        <section className="space-y-2">
-          <h2 className="px-1 text-[13px] font-extrabold text-text-primary">
-            {t('admission.hub.tab.models')}
-          </h2>
-
-          {content.modelTests.length === 0 ? (
+        {modelTests.length === 0 ? (
+          <div className="mt-4">
             <AdmissionState
               variant="empty"
               title={t('admission.hub.emptyModels')}
               message={t('admission.hub.emptyModelsHint')}
             />
-          ) : (
-            <div className="space-y-2.5">
-              {content.modelTests.map((paper) => (
-                <AdmissionPaperRow key={paper.id} paper={paper} onStart={startExam} />
-              ))}
+          </div>
+        ) : (
+          <>
+            <div className="relative mt-3">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('questionBank.hub.searchExams')}
+                aria-label={t('questionBank.hub.searchExams')}
+                dir="auto"
+                className="h-11 w-full rounded-2xl border border-border-color bg-surface pl-10 pr-3.5 font-bengali text-[13px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              />
             </div>
-          )}
-        </section>
+
+            {filteredModelTests.length === 0 ? (
+              <div className="mt-3 rounded-2xl border border-border-color bg-card-bg px-4 py-8 text-center">
+                <p className="text-[13px] font-semibold text-text-primary">
+                  {t('questionBank.hub.noResults')}
+                </p>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-text-secondary">
+                  {t('questionBank.hub.noResultsHint')}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2.5">
+                {filteredModelTests.map((paper) => (
+                  <AdmissionPaperRow key={paper.id} paper={paper} onStart={startExam} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <UnitModePillDock
