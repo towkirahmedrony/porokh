@@ -1,7 +1,6 @@
 import {
   ChangeEvent,
   FormEvent,
-  KeyboardEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -9,13 +8,13 @@ import {
   useState,
 } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
 import {
   AlertCircle,
   BookOpen,
   Bot,
   ChevronDown,
   History,
+  ImageOff,
   ImagePlus,
   Info,
   Loader2,
@@ -23,20 +22,27 @@ import {
   RefreshCcw,
   Send,
   Sparkles,
+  Square,
   Trash2,
   User,
   X,
 } from 'lucide-react';
 
-import { sendChatMessage, type ChatImagePayload } from '../services/aiService';
+import {
+  ChatRequestError,
+  readChatImages,
+  streamChatMessage,
+  type ChatImagePayload,
+  type ChatImageRecord,
+} from '../services/aiService';
 import {
   CHAT_IMAGE_ACCEPT,
   ChatImageTooLargeError,
   createChatImageDraft,
-  toChatImagePayload,
   validateChatImageFile,
   type ChatImageDraft,
 } from '../utils/chatImages';
+import { MarkdownReply } from '../components/MarkdownReply';
 import { useSubjects } from '@/features/exam/hooks/useSubjects';
 import type { Subject } from '../types/ai';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -46,7 +52,7 @@ import { pickLang } from '@/shared/i18n/localize';
 import { LOCALE_BY_LANGUAGE, type AppLanguage, type AppMessageKey } from '@/shared/i18n/messages';
 
 type ChatRole = 'user' | 'assistant' | 'system';
-type ChatMessageStatus = 'sending' | 'sent' | 'failed';
+type ChatMessageStatus = 'sent' | 'failed';
 
 interface ChatMessage {
   id: string;
@@ -54,8 +60,12 @@ interface ChatMessage {
   content: string;
   status: ChatMessageStatus;
   createdAt: number;
-  /** Images shown with this message. History keeps text only. */
-  images?: ChatImagePayload[];
+  /** Durable image URLs in history, or local data URLs while a send is in flight. */
+  images?: ChatImageRecord[];
+  /** Localized failure text shown with the retry action. */
+  error?: string;
+  /** True while the assistant reply is still streaming in. */
+  streaming?: boolean;
 }
 
 interface ChatSession {
@@ -64,14 +74,6 @@ interface ChatSession {
   subjectId: string | null;
   createdAt: string | null;
   lastActiveAt: string | null;
-}
-
-interface SendMessageVariables {
-  localMessageId: string;
-  message: string;
-  subjectId: string | null;
-  sessionId: string | null;
-  images?: ChatImagePayload[];
 }
 
 interface AiSessionRow {
@@ -86,11 +88,17 @@ interface AiMessageRow {
   id: string | null;
   role: string | null;
   content: string | null;
+  images?: unknown;
   created_at: string | null;
 }
 
 const MAX_MESSAGE_LENGTH = 1200;
 const SESSION_LIMIT = 40;
+/** ~6 lines of the composer textarea (leading-6 = 24px). */
+const MAX_TEXTAREA_HEIGHT = 144;
+const MIN_TEXTAREA_HEIGHT = 44;
+const IMAGE_HISTORY_MARKERS = new Set(['[ছবি]', '[image]']);
+const DATA_URL_IMAGE_PATTERN = /^data:(image\/(?:jpeg|png|webp));base64,/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -123,24 +131,55 @@ const toSafeRole = (role: string | null): ChatRole => {
   return 'assistant';
 };
 
-const getSafeErrorMessage = (error: unknown): AppMessageKey => {
+const isImageMarker = (content: string): boolean => IMAGE_HISTORY_MARKERS.has(content.trim());
+
+const toImagePayloads = (images?: ChatImageRecord[]): ChatImagePayload[] => {
+  if (!images) return [];
+  const payloads: ChatImagePayload[] = [];
+  for (const image of images) {
+    const match = DATA_URL_IMAGE_PATTERN.exec(image.url);
+    if (match) {
+      payloads.push({
+        mime_type: match[1] as ChatImagePayload['mime_type'],
+        data_url: image.url,
+      });
+    }
+  }
+  return payloads;
+};
+
+const getSafeErrorMessage = (
+  error: unknown,
+  t: (key: AppMessageKey) => string
+): string => {
+  if (error instanceof ChatRequestError) {
+    if (error.status === 429) return t('ai.errorLimit');
+    if (error.status === 401) return t('ai.errorSessionExpired');
+    if (error.status && error.status >= 400 && error.status < 500) {
+      if (error.message && error.message !== 'Request failed') return error.message;
+      return t('ai.errorGeneric');
+    }
+    if (error.status && error.status >= 500) return t('ai.errorGeneric');
+    return t('ai.errorNetwork');
+  }
+
   if (error instanceof Error) {
     const message = error.message.toLowerCase();
 
-    if (message.includes('network') || message.includes('fetch')) {
-      return 'ai.errorNetwork';
+    if (message.includes('network') || message.includes('fetch') || message.includes('timeout')) {
+      return t('ai.errorNetwork');
     }
 
     if (message.includes('unauthorized') || message.includes('401')) {
-      return 'ai.errorSessionExpired';
+      return t('ai.errorSessionExpired');
     }
 
     if (message.includes('quota') || message.includes('limit') || message.includes('429')) {
-      return 'ai.errorLimit';
+      return t('ai.errorLimit');
     }
   }
 
-  return 'ai.errorGeneric';
+  return t('ai.errorGeneric');
 };
 
 const formatTime = (timestamp: number, language: AppLanguage): string => {
@@ -189,12 +228,15 @@ const mapMessageRow = (row: unknown): ChatMessage | null => {
 
   if (!id || !content) return null;
 
+  const images = readChatImages(row.images);
+
   return {
     id,
     role: toSafeRole(toStringOrNull(row.role)),
     content,
     status: 'sent',
     createdAt: toTimestamp(createdAt),
+    ...(images.length > 0 ? { images } : {}),
   };
 };
 
@@ -218,7 +260,7 @@ const fetchChatSessions = async (userId: string): Promise<ChatSession[]> => {
 const fetchChatMessages = async (sessionId: string): Promise<ChatMessage[]> => {
   const { data, error } = await supabase
     .from('ai_chat_messages')
-    .select('id, role, content, created_at')
+    .select('id, role, content, images, created_at')
     .eq('session_id', sessionId)
     .order('created_at', { ascending: true });
 
@@ -252,6 +294,63 @@ const deleteChatSession = async (userId: string, sessionId: string): Promise<voi
   }
 };
 
+const ThinkingIndicator = ({ label }: { label: string }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    aria-label={label}
+    className="inline-flex items-center gap-1.5 py-2.5"
+  >
+    <span className="pk-thinking-dot" />
+    <span className="pk-thinking-dot [animation-delay:0.18s]" />
+    <span className="pk-thinking-dot [animation-delay:0.36s]" />
+  </div>
+);
+
+const ChatImageThumb = ({
+  src,
+  alt,
+  onOpen,
+}: {
+  src: string;
+  alt: string;
+  onOpen: () => void;
+}) => {
+  const { t } = useLanguage();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div className="flex max-w-[220px] items-center gap-2 rounded-2xl border border-border-color bg-surface px-3 py-2.5 text-xs text-text-secondary">
+        <ImageOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{t('ai.imageUnavailable')}</span>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={t('ai.viewImageAria')}
+      className="block overflow-hidden rounded-2xl border border-border-color bg-surface transition active:scale-[0.99]"
+    >
+      <img
+        src={src}
+        alt={alt}
+        onError={() => setFailed(true)}
+        loading="lazy"
+        decoding="async"
+        className="max-h-44 max-w-[220px] object-contain"
+      />
+    </button>
+  );
+};
+
 const AIChatPage = () => {
   const { user } = useAuth();
   const { language, t } = useLanguage();
@@ -270,12 +369,15 @@ const AIChatPage = () => {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<ChatImageDraft[]>([]);
   const [imageError, setImageError] = useState<AppMessageKey | null>(null);
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Set the moment a send starts: two taps in the same frame would otherwise
-  // both see isPending false and post the same question twice.
+  // both see isGenerating false and post the same question twice.
   const sendingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Session whose server messages have already been put on screen, so a
   // refetch of the same session never overwrites optimistic local messages.
@@ -327,80 +429,14 @@ const AIChatPage = () => {
     retry: 2,
   });
 
-  const chatMutation = useMutation({
-    mutationFn: (variables: SendMessageVariables) =>
-      sendChatMessage({
-        message: variables.message,
-        subjectId: variables.subjectId,
-        sessionId: variables.sessionId,
-        lang: language,
-        ...(variables.images && variables.images.length > 0 ? { images: variables.images } : {}),
-      }),
-    onSuccess: async (data, variables) => {
-      sendingRef.current = false;
-      setMessages(prev =>
-        prev.map(message =>
-          message.id === variables.localMessageId
-            ? { ...message, status: 'sent' }
-            : message
-        )
-      );
-
-      setMessages(prev => [
-        ...prev,
-        {
-          id: createId(),
-          role: 'assistant',
-          content: data.reply || t('ai.noAnswer'),
-          status: 'sent',
-          createdAt: Date.now(),
-        },
-      ]);
-
-      if (data.sessionId) {
-        hydratedSessionRef.current = data.sessionId;
-        setSessionId(data.sessionId);
-        setActiveSessionId(data.sessionId);
-      }
-
-      await queryClient.invalidateQueries({
-        queryKey: ['aiChatSessions', chatCacheUserId],
-      });
-
-      if (data.sessionId) {
-        await queryClient.invalidateQueries({
-          queryKey: ['aiChatMessages', chatCacheUserId, data.sessionId],
-        });
-      }
-    },
-    onError: (error, variables) => {
-      sendingRef.current = false;
-      setMessages(prev =>
-        prev.map(message =>
-          message.id === variables.localMessageId
-            ? { ...message, status: 'failed' }
-            : message
-        )
-      );
-
-      setMessages(prev => [
-        ...prev,
-        {
-          id: createId(),
-          role: 'assistant',
-          content: t(getSafeErrorMessage(error)),
-          status: 'sent',
-          createdAt: Date.now(),
-        },
-      ]);
-    },
-  });
-
   const deleteSessionMutation = useMutation({
     mutationFn: (deletedSessionId: string) =>
       deleteChatSession(chatCacheUserId, deletedSessionId),
     onSuccess: async (_, deletedSessionId) => {
       if (activeSessionId === deletedSessionId) {
+        abortRef.current?.abort();
+        sendingRef.current = false;
+        setIsGenerating(false);
         setActiveSessionId(null);
         setSessionId(null);
         setMessages([]);
@@ -420,34 +456,53 @@ const AIChatPage = () => {
 
   const canSendMessage =
     (Boolean(input.trim()) || attachments.length > 0) &&
-    !chatMutation.isPending &&
+    !isGenerating &&
     input.trim().length <= MAX_MESSAGE_LENGTH;
 
   const remainingCharacters = MAX_MESSAGE_LENGTH - input.length;
   const hasMessages = messages.length > 0;
 
-  const scrollToLatestMessage = useCallback(() => {
-    scrollRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  const scrollToLatestMessage = useCallback((instant = false) => {
+    scrollRef.current?.scrollIntoView({
+      behavior: instant ? 'auto' : 'smooth',
+      block: 'end',
+    });
+  }, []);
+
+  const resizeTextarea = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const next = Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT);
+    el.style.height = `${Math.max(next, MIN_TEXTAREA_HEIGHT)}px`;
+    el.style.overflowY = el.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
   }, []);
 
   // Account switch on a shared device: component state and the user's cached
   // chat queries must not survive, otherwise A's messages stay on screen for B.
   useEffect(() => {
+    abortRef.current?.abort();
+    sendingRef.current = false;
+    setIsGenerating(false);
     setMessages([]);
     setActiveSessionId(null);
     setSessionId(null);
     setSelectedSubject(null);
     setAttachments([]);
     setImageError(null);
-    sendingRef.current = false;
+    setPreviewImage(null);
     hydratedSessionRef.current = null;
     queryClient.removeQueries({ queryKey: ['aiChatSessions', chatCacheUserId] });
     queryClient.removeQueries({ queryKey: ['aiChatMessages', chatCacheUserId] });
   }, [chatCacheUserId, queryClient]);
 
   useEffect(() => {
-    scrollToLatestMessage();
-  }, [messages, chatMutation.isPending, scrollToLatestMessage]);
+    scrollToLatestMessage(isGenerating);
+  }, [messages, isGenerating, scrollToLatestMessage]);
+
+  useEffect(() => {
+    resizeTextarea();
+  }, [input, resizeTextarea]);
 
   useEffect(() => {
     if (!activeSessionId || isMessagesLoading || isMessagesError) return;
@@ -460,13 +515,18 @@ const AIChatPage = () => {
 
   useEffect(() => {
     if (!isSubjectModalOpen) {
-      window.setTimeout(() => inputRef.current?.focus(), 80);
+      window.setTimeout(() => textareaRef.current?.focus(), 80);
     }
   }, [isSubjectModalOpen]);
 
   useEffect(() => {
     const handleEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+
+      if (previewImage) {
+        setPreviewImage(null);
+        return;
+      }
 
       if (sessionToDelete) {
         setSessionToDelete(null);
@@ -485,7 +545,13 @@ const AIChatPage = () => {
 
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [isHistoryOpen, isSubjectModalOpen, sessionToDelete]);
+  }, [isHistoryOpen, isSubjectModalOpen, previewImage, sessionToDelete]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const handleSubjectSelect = useCallback(
     (subjectId: string) => {
@@ -499,10 +565,15 @@ const AIChatPage = () => {
       setIsSubjectModalOpen(false);
 
       if (isChangingSubject) {
+        abortRef.current?.abort();
+        sendingRef.current = false;
+        setIsGenerating(false);
         hydratedSessionRef.current = null;
         setActiveSessionId(null);
         setSessionId(null);
         setMessages([]);
+        setAttachments([]);
+        setImageError(null);
       }
     },
     [selectedSubject?.id, subjects]
@@ -510,11 +581,18 @@ const AIChatPage = () => {
 
   const handleOpenSession = useCallback(
     (session: ChatSession) => {
+      if (sendingRef.current) {
+        abortRef.current?.abort();
+        sendingRef.current = false;
+        setIsGenerating(false);
+      }
       hydratedSessionRef.current = null;
       setMessages([]);
       setActiveSessionId(session.id);
       setSessionId(session.id);
       setInput('');
+      setAttachments([]);
+      setImageError(null);
       setIsHistoryOpen(false);
 
       if (session.subjectId) {
@@ -528,6 +606,9 @@ const AIChatPage = () => {
   );
 
   const handleNewChat = useCallback(() => {
+    abortRef.current?.abort();
+    sendingRef.current = false;
+    setIsGenerating(false);
     hydratedSessionRef.current = null;
     setActiveSessionId(null);
     setSessionId(null);
@@ -540,29 +621,37 @@ const AIChatPage = () => {
   }, []);
 
   const submitMessage = useCallback(
-    (messageText: string, retryMessageId?: string, images?: ChatImagePayload[]) => {
+    async (messageText: string, retryMessageId?: string, images?: ChatImageRecord[]) => {
       const trimmedMessage = messageText.trim();
       const sentImages = images ?? [];
 
       // A photo with no caption is a valid question.
-      if ((!trimmedMessage && sentImages.length === 0) || chatMutation.isPending) return;
-      if (sendingRef.current) return;
+      if ((!trimmedMessage && sentImages.length === 0) || sendingRef.current) return;
       if (trimmedMessage.length > MAX_MESSAGE_LENGTH) return;
 
+      const payloadImages = toImagePayloads(sentImages);
+      if (!trimmedMessage && payloadImages.length === 0) return;
+
       sendingRef.current = true;
+      setIsGenerating(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       const localMessageId = retryMessageId || createId();
+      const assistantMessageId = createId();
+      // Text already shown for this attempt, so a dropped connection keeps it.
+      let streamedReply = '';
 
       if (retryMessageId) {
         setMessages(prev =>
-          prev.map(message =>
-            message.id === retryMessageId
-              ? {
-                  ...message,
-                  status: 'sending',
-                  createdAt: Date.now(),
-                }
-              : message
-          )
+          prev
+            // A retry replaces the interrupted/failed reply from the last attempt.
+            .filter(message => !(message.role === 'assistant' && message.status === 'failed'))
+            .map(message =>
+              message.id === retryMessageId
+                ? { ...message, status: 'sent', error: undefined, createdAt: Date.now() }
+                : message
+            )
         );
       } else {
         setMessages(prev => [
@@ -571,7 +660,7 @@ const AIChatPage = () => {
             id: localMessageId,
             role: 'user',
             content: trimmedMessage,
-            status: 'sending',
+            status: 'sent',
             createdAt: Date.now(),
             ...(sentImages.length > 0 ? { images: sentImages } : {}),
           },
@@ -581,31 +670,192 @@ const AIChatPage = () => {
         setImageError(null);
       }
 
-      chatMutation.mutate({
-        localMessageId,
-        message: trimmedMessage,
-        subjectId: selectedSubject?.id ?? null,
-        sessionId,
-        ...(sentImages.length > 0 ? { images: sentImages } : {}),
-      });
+      setMessages(prev => [
+        ...prev,
+        {
+          id: assistantMessageId,
+          role: 'assistant',
+          content: '',
+          status: 'sent',
+          createdAt: Date.now(),
+          streaming: true,
+        },
+      ]);
+
+      const requestedSessionId = sessionId;
+      // Updated as soon as the server names the session, so Stop/errors can
+      // refresh the right thread even on the first message of a new chat.
+      let activeSession = requestedSessionId;
+
+      try {
+        const result = await streamChatMessage(
+          {
+            message: trimmedMessage,
+            subjectId: selectedSubject?.id ?? null,
+            sessionId: requestedSessionId,
+            lang: language,
+            ...(payloadImages.length > 0 ? { images: payloadImages } : {}),
+          },
+          {
+            signal: controller.signal,
+            onSession: nextSessionId => {
+              activeSession = nextSessionId;
+              hydratedSessionRef.current = nextSessionId;
+              setSessionId(nextSessionId);
+              setActiveSessionId(nextSessionId);
+            },
+            onDelta: text => {
+              streamedReply += text;
+              setMessages(prev =>
+                prev.map(message =>
+                  message.id === assistantMessageId
+                    ? { ...message, content: message.content + text }
+                    : message
+                )
+              );
+            },
+          }
+        );
+
+        const finalReply = result.reply.trim();
+
+        setMessages(prev =>
+          prev.flatMap(message => {
+            if (message.id === localMessageId) {
+              return [
+                {
+                  ...message,
+                  status: 'sent' as const,
+                  error: undefined,
+                  ...(result.images.length > 0 ? { images: result.images } : {}),
+                },
+              ];
+            }
+            if (message.id === assistantMessageId) {
+              if (!finalReply) return [];
+              return [{ ...message, content: result.reply, streaming: false }];
+            }
+            return [message];
+          })
+        );
+
+        const nextSessionId = result.sessionId ?? requestedSessionId;
+        if (nextSessionId) {
+          hydratedSessionRef.current = nextSessionId;
+          setSessionId(nextSessionId);
+          setActiveSessionId(nextSessionId);
+          await queryClient.invalidateQueries({
+            queryKey: ['aiChatSessions', chatCacheUserId],
+          });
+          await queryClient.invalidateQueries({
+            queryKey: ['aiChatMessages', chatCacheUserId, nextSessionId],
+          });
+        }
+      } catch (error) {
+        const aborted =
+          controller.signal.aborted ||
+          (error instanceof DOMException && error.name === 'AbortError') ||
+          (error instanceof Error && error.name === 'AbortError');
+
+        if (aborted) {
+          // Keep whatever text already arrived and unlock the composer.
+          setMessages(prev =>
+            prev.flatMap(message => {
+              if (message.id === assistantMessageId) {
+                return message.content.trim()
+                  ? [{ ...message, streaming: false }]
+                  : [];
+              }
+              return [message];
+            })
+          );
+          if (activeSession) {
+            void queryClient.invalidateQueries({
+              queryKey: ['aiChatMessages', chatCacheUserId, activeSession],
+            });
+          }
+        } else {
+          const errorText = getSafeErrorMessage(error, t);
+          // A reply cut off mid-stream keeps its partial text and offers retry.
+          const partial =
+            streamedReply.trim().length > 0 || (error instanceof ChatRequestError && error.partial);
+          setMessages(prev =>
+            prev.flatMap(message => {
+              if (message.id === assistantMessageId) {
+                if (partial && message.content.trim()) {
+                  return [
+                    {
+                      ...message,
+                      streaming: false,
+                      status: 'failed' as const,
+                      error: errorText,
+                    },
+                  ];
+                }
+                return [];
+              }
+              if (message.id === localMessageId) {
+                if (partial) return [{ ...message, status: 'sent' as const, error: undefined }];
+                return [{ ...message, status: 'failed' as const, error: errorText }];
+              }
+              return [message];
+            })
+          );
+          if (activeSession) {
+            hydratedSessionRef.current = activeSession;
+            void queryClient.invalidateQueries({
+              queryKey: ['aiChatMessages', chatCacheUserId, activeSession],
+            });
+          }
+        }
+      } finally {
+        sendingRef.current = false;
+        if (abortRef.current === controller) abortRef.current = null;
+        setIsGenerating(false);
+      }
     },
-    [chatMutation, selectedSubject, sessionId]
+    [chatCacheUserId, language, queryClient, selectedSubject?.id, sessionId, t]
   );
 
   const handleSendMessage = useCallback(
     (event?: FormEvent<HTMLFormElement>) => {
       event?.preventDefault();
-      submitMessage(input, undefined, attachments.map(toChatImagePayload));
+      if (sendingRef.current) return;
+      const draftImages: ChatImageRecord[] = attachments.map(draft => ({
+        url: draft.dataUrl,
+        mime_type: draft.mimeType,
+      }));
+      void submitMessage(input, undefined, draftImages);
     },
     [attachments, input, submitMessage]
   );
 
+  const handleStop = useCallback(() => {
+    // Aborting rejects the stream right away; the catch/finally below keeps the
+    // partial text and unlocks the composer in the same tick.
+    abortRef.current?.abort();
+  }, []);
+
   const handleRetryMessage = useCallback(
     (message: ChatMessage) => {
-      if (message.role !== 'user' || message.status !== 'failed') return;
-      submitMessage(message.content, message.id, message.images);
+      if (message.role !== 'user' || message.status !== 'failed' || sendingRef.current) return;
+      void submitMessage(message.content, message.id, message.images);
     },
     [submitMessage]
+  );
+
+  const handleRetryAssistant = useCallback(
+    (assistantMessageId: string) => {
+      if (sendingRef.current) return;
+      const index = messages.findIndex(message => message.id === assistantMessageId);
+      if (index < 0) return;
+      const question = [...messages.slice(0, index)]
+        .reverse()
+        .find(message => message.role === 'user');
+      if (!question) return;
+      void submitMessage(question.content, question.id, question.images);
+    },
+    [messages, submitMessage]
   );
 
   const handlePickImages = useCallback(
@@ -642,13 +892,6 @@ const AIChatPage = () => {
     setAttachments(prev => prev.filter(image => image.id !== imageId));
     setImageError(null);
   }, []);
-
-  const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      handleSendMessage();
-    }
-  };
 
   const handleDeleteCurrentSession = useCallback(() => {
     if (!sessionToDelete || deleteSessionMutation.isPending) return;
@@ -969,7 +1212,7 @@ const AIChatPage = () => {
         </div>
       )}
 
-      <header className="sticky top-0 z-20 border-b border-border-color bg-nav-bg/90 px-4 py-3 text-nav-text backdrop-blur-md sm:px-6">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-border-color bg-nav-bg/90 px-4 py-3 text-nav-text backdrop-blur-md sm:px-6">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -1017,7 +1260,7 @@ const AIChatPage = () => {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 pb-44 pt-6 sm:px-6">
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6 sm:px-6">
         <div className="mx-auto max-w-4xl space-y-7">
           {isMessagesLoading && activeSessionId ? (
             <div className="space-y-5 pt-8">
@@ -1083,6 +1326,10 @@ const AIChatPage = () => {
           ) : (
             messages.map(message => {
               const isUserMessage = message.role === 'user';
+              const hasImages = Boolean(message.images && message.images.length > 0);
+              const imageMarker = isUserMessage && isImageMarker(message.content);
+              const showText = Boolean(message.content) && !(imageMarker && hasImages);
+              const showMissingImage = imageMarker && !hasImages;
 
               return (
                 <article
@@ -1100,136 +1347,102 @@ const AIChatPage = () => {
                     {isUserMessage ? <User className="h-5 w-5" /> : <Bot className="h-5 w-5" />}
                   </div>
 
-                  <div className={`flex max-w-[86%] flex-col ${isUserMessage ? 'items-end' : 'items-start'}`}>
-                    <div
-                      className={`rounded-2xl px-4 py-3 text-[15px] leading-7 shadow-sm ${
-                        isUserMessage
-                          ? 'rounded-tr-none bg-primary text-primary-foreground'
-                          : 'rounded-tl-none border border-border-color bg-surface text-text-primary'
-                      }`}
-                    >
-                      {message.role === 'assistant' ? (
-                        <div className="break-words [&>p]:mb-2 [&>p:last-child]:mb-0 [&>ul]:mb-2 [&>ul]:list-disc [&>ul]:pl-5 [&>ol]:mb-2 [&>ol]:list-decimal [&>ol]:pl-5 [&>li]:mb-1 [&>h1]:mb-2 [&>h1]:text-lg [&>h1]:font-bold [&>h2]:mb-2 [&>h2]:text-base [&>h2]:font-bold [&>h3]:mb-1 [&>h3]:font-semibold [&>a]:font-semibold [&>a]:underline [&>a]:underline-offset-2 [&>blockquote]:border-l-2 [&>blockquote]:pl-3 [&>blockquote]:italic [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-secondary [&_pre]:p-3 [&_code]:break-words">
-                          <ReactMarkdown
-                            components={{
-                              a: ({ node: _node, ...props }) => (
-                                <a {...props} target="_blank" rel="noopener noreferrer" />
-                              ),
-                            }}
-                          >
-                            {message.content}
-                          </ReactMarkdown>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-end gap-2">
-                          {message.images && message.images.length > 0 && (
-                            <div className="flex flex-wrap justify-end gap-2">
-                              {message.images.map((image, index) => (
-                                <img
-                                  key={`${message.id}-image-${index}`}
-                                  src={image.data_url}
-                                  alt={t('ai.imageAlt')}
-                                  className="h-24 w-24 rounded-xl border border-border-color object-cover"
-                                />
-                              ))}
-                            </div>
-                          )}
-                          {message.content ? (
-                            <p className="whitespace-pre-wrap break-words">{message.content}</p>
-                          ) : null}
+                  {isUserMessage ? (
+                    <div className="flex max-w-[86%] min-w-0 flex-col items-end gap-2">
+                      {hasImages && (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {message.images!.map((image, index) => (
+                            <ChatImageThumb
+                              key={`${message.id}-image-${index}`}
+                              src={image.url}
+                              alt={t('ai.imageAlt')}
+                              onOpen={() => setPreviewImage(image.url)}
+                            />
+                          ))}
                         </div>
                       )}
-                    </div>
 
-                    <div className="mt-1.5 flex items-center gap-2 text-[11px] text-text-secondary">
-                      <span>{formatTime(message.createdAt, language)}</span>
-
-                      {message.status === 'sending' && (
-                        <span className="inline-flex items-center gap-1">
-                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                          {t('ai.sending')}
-                        </span>
+                      {showText && (
+                        <div className="rounded-2xl rounded-tr-none bg-primary px-4 py-2.5 text-[15px] leading-7 text-primary-foreground shadow-sm">
+                          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                        </div>
                       )}
+
+                      {showMissingImage && (
+                        <div className="flex items-center gap-2 rounded-2xl border border-border-color bg-surface px-3 py-2.5 text-xs text-text-secondary">
+                          <ImageOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{t('ai.imageUnavailable')}</span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2 text-[11px] text-text-secondary">
+                        <span>{formatTime(message.createdAt, language)}</span>
+                      </div>
 
                       {message.status === 'failed' && (
-                        <span className="inline-flex items-center gap-2 text-accent">
-                          {t('ai.sendFailed')}
+                        <div
+                          role="alert"
+                          className="flex flex-wrap items-center justify-end gap-2 text-xs leading-5 text-accent"
+                        >
+                          <span>{message.error || t('ai.sendFailed')}</span>
                           <button
                             type="button"
                             onClick={() => handleRetryMessage(message)}
-                            disabled={chatMutation.isPending}
+                            disabled={isGenerating}
                             className="font-semibold underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {t('ai.resend')}
                           </button>
-                        </span>
+                        </div>
                       )}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="min-w-0 flex-1">
+                      {message.content ? (
+                        <MarkdownReply content={message.content} />
+                      ) : message.streaming ? (
+                        <ThinkingIndicator label={t('ai.generatingAria')} />
+                      ) : null}
+                      {message.streaming && message.content && (
+                        <span className="sr-only">{t('ai.generatingAria')}</span>
+                      )}
+                      {message.status === 'failed' && (
+                        <div
+                          role="alert"
+                          className="mt-2 flex flex-wrap items-center gap-2 text-xs leading-5 text-accent"
+                        >
+                          <span>{message.error || t('ai.errorGeneric')}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRetryAssistant(message.id)}
+                            disabled={isGenerating}
+                            className="font-semibold underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {t('ai.resend')}
+                          </button>
+                        </div>
+                      )}
+                      {!(message.streaming && !message.content) && (
+                        <div className="mt-1.5 text-[11px] text-text-secondary">
+                          {formatTime(message.createdAt, language)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })
-          )}
-
-          {chatMutation.isPending && (
-            <div
-              className="flex gap-3 sm:gap-5"
-              role="status"
-              aria-live="polite"
-              aria-label={t('ai.generatingAria')}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-color bg-surface text-text-secondary">
-                <Bot className="h-5 w-5" aria-hidden="true" />
-              </div>
-
-              <div className="flex items-center gap-2 rounded-2xl rounded-tl-none border border-border-color bg-surface px-4 py-3 text-sm text-text-secondary">
-                <span>{t('ai.thinking')}</span>
-                <span className="flex items-center gap-1" aria-hidden="true">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-secondary [animation-delay:-0.3s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-secondary [animation-delay:-0.15s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-secondary" />
-                </span>
-              </div>
-            </div>
           )}
 
           <div ref={scrollRef} className="h-1" />
         </div>
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 z-30 bg-app/90 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 backdrop-blur-md sm:px-6 sm:pb-6">
+      <footer className="shrink-0 bg-app/90 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2.5 backdrop-blur-md sm:px-6 sm:pb-4">
         <div className="mx-auto max-w-4xl">
-          {attachments.length > 0 && (
-            <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
-              {attachments.map(image => (
-                <div key={image.id} className="relative">
-                  <img
-                    src={image.dataUrl}
-                    alt={t('ai.imageAlt')}
-                    className="h-16 w-16 rounded-xl border border-border-color object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveImage(image.id)}
-                    aria-label={t('ai.removeImage')}
-                    className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition active:scale-95"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {imageError && (
-            <p role="alert" className="mb-2 px-1 text-[11px] text-accent">
-              {t(imageError)}
-            </p>
-          )}
-
           <form
             onSubmit={handleSendMessage}
-            className="flex items-center gap-2 rounded-[1.75rem] border border-border-color bg-surface-elevated px-4 py-2 shadow-lg transition focus-within:ring-2 focus-within:ring-focus-ring"
+            className="rounded-[1.75rem] border border-border-color bg-surface-elevated px-3 py-2.5 shadow-lg transition focus-within:ring-2 focus-within:ring-focus-ring"
           >
             <input
               ref={fileInputRef}
@@ -1240,46 +1453,83 @@ const AIChatPage = () => {
               className="hidden"
             />
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={chatMutation.isPending}
-              aria-label={t('ai.attachImage')}
-              title={t('ai.attachImage')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-color bg-secondary text-text-primary transition hover:bg-app active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <ImagePlus className="h-5 w-5" aria-hidden="true" />
-            </button>
+            {attachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap items-center gap-2 px-1 pt-1">
+                {attachments.map(image => (
+                  <div key={image.id} className="relative">
+                    <img
+                      src={image.dataUrl}
+                      alt={t('ai.imageAlt')}
+                      className="max-h-20 max-w-[120px] rounded-xl border border-border-color bg-surface object-contain"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(image.id)}
+                      aria-label={t('ai.removeImage')}
+                      className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition active:scale-95"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={event => setInput(event.target.value.slice(0, MAX_MESSAGE_LENGTH))}
-              onKeyDown={handleInputKeyDown}
-              placeholder={
-                selectedSubject
-                  ? t('ai.inputPlaceholderSubject', { subject: pickLang(language, selectedSubject.name_bn, selectedSubject.name_en) })
-                  : t('ai.inputPlaceholder')
-              }
-              disabled={chatMutation.isPending}
-              className="min-w-0 flex-1 border-none bg-transparent py-3 text-text-primary placeholder:text-text-secondary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-              autoComplete="off"
-              aria-label={t('ai.inputAria')}
-            />
+            {imageError && (
+              <p role="alert" className="mb-2 px-1 text-[11px] text-accent">
+                {t(imageError)}
+              </p>
+            )}
 
-            <button
-              type="submit"
-              disabled={!canSendMessage}
-              aria-label={t('ai.sendAria')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition active:scale-95 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-text-secondary"
-            >
-              {chatMutation.isPending ? (
-                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            <div className="flex items-end gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isGenerating}
+                aria-label={t('ai.attachImage')}
+                title={t('ai.attachImage')}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-color bg-secondary text-text-primary transition hover:bg-app active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <ImagePlus className="h-5 w-5" aria-hidden="true" />
+              </button>
+
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={event => setInput(event.target.value.slice(0, MAX_MESSAGE_LENGTH))}
+                onInput={resizeTextarea}
+                rows={1}
+                placeholder={
+                  selectedSubject
+                    ? t('ai.inputPlaceholderSubject', { subject: pickLang(language, selectedSubject.name_bn, selectedSubject.name_en) })
+                    : t('ai.inputPlaceholder')
+                }
+                className="max-h-[144px] min-h-[44px] min-w-0 flex-1 resize-none overflow-x-hidden overflow-y-hidden border-none bg-transparent py-2.5 text-[15px] leading-6 text-text-primary placeholder:text-text-secondary focus:outline-none"
+                autoComplete="off"
+                aria-label={t('ai.inputAria')}
+              />
+
+              {isGenerating ? (
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  aria-label={t('ai.stopAria')}
+                  title={t('ai.stopAria')}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition active:scale-95"
+                >
+                  <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                </button>
               ) : (
-                <Send className="h-5 w-5" aria-hidden="true" />
+                <button
+                  type="submit"
+                  disabled={!canSendMessage}
+                  aria-label={t('ai.sendAria')}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition active:scale-95 disabled:cursor-not-allowed disabled:bg-secondary disabled:text-text-secondary"
+                >
+                  <Send className="h-5 w-5" aria-hidden="true" />
+                </button>
               )}
-            </button>
+            </div>
           </form>
 
           <div className="mt-2 flex items-center justify-between gap-3 px-1">
@@ -1297,6 +1547,36 @@ const AIChatPage = () => {
           </div>
         </div>
       </footer>
+
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/90 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('ai.imageAlt')}
+        >
+          <button
+            type="button"
+            aria-label={t('ai.closeImageAria')}
+            onClick={() => setPreviewImage(null)}
+            className="absolute inset-0 h-full w-full cursor-zoom-out"
+          />
+          <img
+            src={previewImage}
+            alt={t('ai.imageAlt')}
+            onError={() => setPreviewImage(null)}
+            className="relative z-10 max-h-[90dvh] max-w-full rounded-xl object-contain"
+          />
+          <button
+            type="button"
+            onClick={() => setPreviewImage(null)}
+            aria-label={t('ai.closeImageAria')}
+            className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition active:scale-95"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
