@@ -156,19 +156,21 @@ export class SqliteContentStore implements OfflineContentStore {
         result: false,
       }));
       const isConn = (await this.sqlite.isConnection(DB_NAME, false)).result;
-      this.db =
+      const connection = (
         consistent.result && isConn
           ? await this.sqlite.retrieveConnection(DB_NAME, false)
-          : (await this.sqlite.createConnection(
+          : await this.sqlite.createConnection(
               DB_NAME,
               false,
               'no-encryption',
               DB_VERSION,
               false
-            )) as unknown as SqliteConnectionLike;
+            )
+      ) as unknown as SqliteConnectionLike;
+      this.db = connection;
 
-      const open = await this.db.isDBOpen();
-      if (!open.result) await this.db.open();
+      const open = await connection.isDBOpen();
+      if (!open.result) await connection.open();
     }
 
     await this.runMigrations();
