@@ -18,8 +18,7 @@ import {
 import { useAdmissionExamPaper } from '../hooks/useAdmissionCatalog';
 import { useAdmissionExamSession } from '../hooks/useAdmissionExamSession';
 import { useOfflineExam } from '@/features/exam/offline/useOfflineExam';
-import { useOfflineSync } from '@/features/offline-content/useOfflineSync';
-import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
 import { AdmissionExamSkeleton } from '../components/AdmissionSkeleton';
 import AdmissionExamQuestionCard from '../components/AdmissionExamQuestionCard';
 import { AdmissionQuestionNavigator } from '../components/AdmissionQuestionNavigator';
@@ -92,21 +91,9 @@ const AdmissionExamPage: React.FC = () => {
   const paperQuery = useAdmissionExamPaper(examId);
   const session = useAdmissionExamSession(examId);
   const offline = useOfflineExam();
-  const { user } = useAuth();
-  const {
-    attempt,
-    questions,
-    submit,
-    saveDraft,
-    saveAnswer,
-    isSubmitting,
-    isOfflineMode,
-    offlineUnavailable,
-  } = session;
-
-  // A finished offline attempt is pushed as soon as the device is online — the
-  // same sync the download card runs, idempotent on the attempt id.
-  useOfflineSync(user?.id ?? null);
+  const { isOffline } = useNetworkStatus();
+  const { attempt, questions, submit, saveDraft, isSubmitting, isOfflineMode } =
+    session;
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -484,10 +471,12 @@ const AdmissionExamPage: React.FC = () => {
       // Durable local persistence so a reload/restart never loses the answer,
       // even while offline. Failures surface only through the retry path.
       if (attempt?.id && (!offline.isOnline || isOfflineMode)) {
-        void Promise.resolve(saveAnswer(questionId, String(optionId))).catch(() => {});
+        void offline
+          .saveAnswer(attempt.id, questionId, String(optionId))
+          .catch(() => {});
       }
     },
-    [attempt?.id, offline.isOnline, saveAnswer, isOfflineMode]
+    [attempt?.id, offline.isOnline, offline.saveAnswer, isOfflineMode]
   );
 
   if (!examId) {
@@ -504,19 +493,15 @@ const AdmissionExamPage: React.FC = () => {
     );
   }
 
-  if (paperQuery.isLoading || session.isLoading) {
-    return <AdmissionExamSkeleton />;
-  }
-
-  if (offlineUnavailable) {
-    // No connection and this paper was never downloaded: say so, instead of
-    // waiting on a request that cannot arrive.
+  // An attempt, its questions, its deadline and its score all come from the
+  // server, so there is no offline exam. Downloaded papers are for reading.
+  if (isOffline) {
     return (
       <div className="mx-auto min-h-screen w-full max-w-4xl bg-app px-4 py-10">
         <AdmissionState
-          variant="error"
-          title={t('admission.exam.notDownloadedTitle')}
-          message={t('admission.exam.notDownloadedBody')}
+          variant="empty"
+          title={t('admission.exam.needsInternetTitle')}
+          message={t('admission.exam.needsInternetBody')}
           actionLabel={t('admission.backToAdmission')}
           onAction={() => navigate('/admission')}
           secondaryLabel={t('admission.back')}
@@ -524,6 +509,10 @@ const AdmissionExamPage: React.FC = () => {
         />
       </div>
     );
+  }
+
+  if (paperQuery.isLoading || session.isLoading) {
+    return <AdmissionExamSkeleton />;
   }
 
   if (session.error) {

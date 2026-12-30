@@ -182,19 +182,9 @@ export const downloadUnit = async (
     console.error('[offline-download] failure', failure);
   };
 
-  const loadPaper = input.loadPaper ??
-    ((paper: DownloadablePaper) =>
-      fetchPaperPayload({
-        id: paper.id,
-        title: paper.title,
-        titleEn: paper.titleEn ?? null,
-        examYearLabel: paper.examYearLabel ?? null,
-        examSession: paper.examSession ?? null,
-        durationMin: paper.durationMin ?? null,
-        totalMarks: paper.totalMarks ?? null,
-        negativeMarks: paper.negativeMarks ?? null,
-        questionCount: paper.questionCount ?? null,
-      }));
+  // The published file is the only source: no question reads on the database.
+  const loadPaper =
+    input.loadPaper ?? ((paper: DownloadablePaper) => fetchPaperPayload(paper.id));
 
   let finished = 0;
   const processPaper = async (paper: DownloadablePaper): Promise<void> => {
@@ -220,8 +210,10 @@ export const downloadUnit = async (
     if (!payload || !payload.questions?.length) {
       fail({
         step: 'fetch',
-        code: payload ? 'NO_QUESTIONS' : 'NO_PAYLOAD',
-        detail: payload ? 'payload has no questions' : 'no payload from cache or reader',
+        code: payload ? 'NO_QUESTIONS' : 'NOT_PUBLISHED_TO_CACHE',
+        detail: payload
+          ? 'payload has no questions'
+          : 'no published file for this paper in the content cache',
         paperId: paper.id,
       });
       report();

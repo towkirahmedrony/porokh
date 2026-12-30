@@ -8,11 +8,13 @@ import { getQuestionBankFilters } from '../services/questionBankService';
  * mapper uses for question labels; the subject flow only needs the names, so it
  * shares that query key instead of adding another read.
  */
-export function useBankTaxonomy() {
+export function useBankTaxonomy(enabled = true) {
   const query = useQuery({
     queryKey: ['question-bank', 'filters'],
     queryFn: getQuestionBankFilters,
     staleTime: 1000 * 60 * 10,
+    // A downloaded paper is read from the device: nothing is requested for it.
+    enabled,
   });
 
   return {

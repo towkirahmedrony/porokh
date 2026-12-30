@@ -101,26 +101,6 @@ export const startOfflineAttempt = async (input: {
   return attempt;
 };
 
-/**
- * The attempt a student already has open on this paper, or a new one.
- *
- * One paper, one open attempt: leaving the exam and coming back resumes the
- * same id, so the queued submission can only ever sync once.
- */
-export const resumeOrStartOfflineAttempt = async (
-  userId: string,
-  paper: OfflinePaperRecord
-): Promise<OfflineAttemptRecord> => {
-  const store = await getOfflineContentStore();
-  const attempts = await store.listAttempts(userId);
-  const open = attempts.find(
-    (item) => item.paperId === paper.paperId && item.status === 'in_progress'
-  );
-  if (open) return open;
-
-  return startOfflineAttempt({ userId, paper });
-};
-
 /** Saves one answer immediately — the whole point of an offline exam. */
 export const saveOfflineAnswer = async (
   attemptId: string,
@@ -170,43 +150,30 @@ export interface SyncOutcome {
   error?: string;
 }
 
-/** One attempt, pushed to the server. Injectable so the flow can be tested. */
-export type OfflineSubmit = (attempt: OfflineAttemptRecord) => Promise<void>;
-
-const postOfflineAttempt: OfflineSubmit = async (attempt) => {
-  // Loaded on demand: the grading helpers in this module stay importable in
-  // tests, where no Supabase environment exists.
-  const { default: apiClient } = await import('@/shared/lib/apiClient');
-  await apiClient.post('/exams/user/offline-attempts', {
-    attempt_id: attempt.attemptId,
-    exam_id: attempt.paperId,
-    answers: attempt.answers,
-    time_taken: Math.max(
-      0,
-      Math.round(((attempt.submittedAt ?? Date.now()) - attempt.startedAt) / 1000)
-    ),
-    is_timeout: attempt.deadlineAt !== null && Date.now() > attempt.deadlineAt,
-  });
-};
-
-/** The run in flight, so a second caller waits instead of posting again. */
-let syncInFlight: Promise<SyncOutcome[]> | null = null;
-
 /**
  * Pushes one attempt to the server. The local copy is removed only when the
  * server confirms it — a failed sync keeps the record for the next attempt.
  */
 export const syncOfflineAttempt = async (
-  attempt: OfflineAttemptRecord,
-  submit: OfflineSubmit = postOfflineAttempt
+  attempt: OfflineAttemptRecord
 ): Promise<SyncOutcome> => {
   const store = await getOfflineContentStore();
 
   try {
-    await submit(attempt);
+    // Loaded on demand: the grading helpers in this module stay importable in
+    // tests, where no Supabase environment exists.
+    const { default: apiClient } = await import('@/shared/lib/apiClient');
+    await apiClient.post('/exams/user/offline-attempts', {
+      attempt_id: attempt.attemptId,
+      exam_id: attempt.paperId,
+      answers: attempt.answers,
+      time_taken: Math.max(
+        0,
+        Math.round(((attempt.submittedAt ?? Date.now()) - attempt.startedAt) / 1000)
+      ),
+      is_timeout: attempt.deadlineAt !== null && Date.now() > attempt.deadlineAt,
+    });
 
-    // Only a confirmed answer removes the local record: a failed sync keeps it
-    // for the next run, and the server's attempt_id check absorbs a retry.
     await store.deleteAttempt(attempt.attemptId);
     return { attemptId: attempt.attemptId, synced: true };
   } catch (error) {
@@ -221,35 +188,16 @@ export const syncOfflineAttempt = async (
   }
 };
 
-/**
- * Syncs every submitted attempt of this user, oldest first.
- *
- * One run at a time: the exam page and the unit card both ask on reconnect, and
- * a second run while the first is in flight would post the same attempt twice.
- */
-export const syncPendingOfflineAttempts = async (
-  userId: string,
-  submit: OfflineSubmit = postOfflineAttempt
-): Promise<SyncOutcome[]> => {
-  if (syncInFlight) return syncInFlight;
+/** Syncs every submitted attempt of this user, oldest first. */
+export const syncPendingOfflineAttempts = async (userId: string): Promise<SyncOutcome[]> => {
+  const store = await getOfflineContentStore();
+  const attempts = (await store.listAttempts(userId))
+    .filter((attempt) => attempt.status === 'submitted')
+    .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0));
 
-  const run = (async (): Promise<SyncOutcome[]> => {
-    const store = await getOfflineContentStore();
-    const attempts = (await store.listAttempts(userId))
-      .filter((attempt) => attempt.status === 'submitted')
-      .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0));
-
-    const outcomes: SyncOutcome[] = [];
-    for (const attempt of attempts) {
-      outcomes.push(await syncOfflineAttempt(attempt, submit));
-    }
-    return outcomes;
-  })();
-
-  syncInFlight = run;
-  try {
-    return await run;
-  } finally {
-    syncInFlight = null;
+  const outcomes: SyncOutcome[] = [];
+  for (const attempt of attempts) {
+    outcomes.push(await syncOfflineAttempt(attempt));
   }
+  return outcomes;
 };

@@ -18,9 +18,6 @@ import ReportModal, {
 } from '@/shared/components/feedback/ReportModal';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { apiClient } from '@/shared/lib/apiClient';
-import { getNetworkStatus } from '@/shared/lib/networkStatus';
-import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
-import { buildOfflineResult } from '@/features/offline-content/offlineExamSource';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
 import {
@@ -87,7 +84,6 @@ const hasUsableDetails = (result: ExamResultPayload | null): boolean => {
 
 const Analysis: React.FC = () => {
   const { language, t } = useLanguage();
-  const { isOnline } = useNetworkStatus();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -139,18 +135,6 @@ const Analysis: React.FC = () => {
       setIsLoading(true);
       setLoadFailed(false);
 
-      // Offline, a result that was graded on the device is read from there
-      // first, so the review opens without waiting for a request.
-      if (getNetworkStatus() === 'offline') {
-        const local = await buildOfflineResult(id);
-        if (cancelled) return;
-        if (local) {
-          setResult(local);
-          setIsLoading(false);
-          return;
-        }
-      }
-
       const [resultOutcome, historyOutcome] = await Promise.allSettled([
         apiClient.get(`/exams/user/result/${id}`),
         historySummary ? Promise.resolve(null) : apiClient.get('/history/exams'),
@@ -160,12 +144,9 @@ const Analysis: React.FC = () => {
 
       const fetched =
         resultOutcome.status === 'fulfilled' ? resultOutcome.value?.data?.data : null;
-      // An attempt taken offline is graded on the device; until it syncs there
-      // is no server result to read, so the same screen shows the local one.
-      const resolved = fetched ?? (await buildOfflineResult(id));
 
-      if (resolved) {
-        setResult(resolved as ExamResultPayload);
+      if (fetched) {
+        setResult(fetched as ExamResultPayload);
       }
 
       if (
@@ -180,7 +161,7 @@ const Analysis: React.FC = () => {
         if (found) setHistorySummary(found);
       }
 
-      if (!resolved) setLoadFailed(true);
+      if (!fetched) setLoadFailed(true);
       setIsLoading(false);
     };
 
@@ -287,8 +268,7 @@ const Analysis: React.FC = () => {
         ? ids.filter((questionId): questionId is string => typeof questionId === 'string')
         : [];
     },
-    // Bookmarks are the server's state; offline the result's own list stands in.
-    enabled: Boolean(result) && isOnline,
+    enabled: Boolean(result),
     staleTime: 30 * 1000,
   });
 

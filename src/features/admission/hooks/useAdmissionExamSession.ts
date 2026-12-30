@@ -6,19 +6,8 @@ import {
 } from '@/features/exam/utils/examSubmission';
 import { postExamSubmission } from '@/features/exam/utils/examSubmissionRequest';
 import type { Question } from '@/features/exam/types/exam';
-import { useAuth } from '@/features/auth/hooks/useAuth';
-import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
 import { useOfflineExam } from '@/features/exam/offline/useOfflineExam';
-import {
-  resumeOrStartOfflineAttempt,
-  saveOfflineAnswer,
-  submitOfflineAttemptLocally,
-} from '@/features/offline-content/offlineAttempt';
-import {
-  buildOfflineResult,
-  readDownloadedExam,
-  toAdmissionAttempt,
-} from '@/features/offline-content/offlineExamSource';
+import { computeRemainingSeconds } from '@/features/exam/offline/offlineExamService';
 import { admissionExamService, mapAttemptQuestion } from '../services/admissionExamService';
 import type { AdmissionAttempt } from '../types/admission';
 
@@ -26,12 +15,11 @@ import type { AdmissionAttempt } from '../types/admission';
  * Admission exam sessions reuse the backend's authoritative attempt lifecycle.
  * The browser never receives the answer key and never computes a trusted score.
  *
- * Offline is only a different source for the same session: when the attempt
- * cannot be reached, the paper the student downloaded answers instead — the
- * same questions, the same screens, a device-generated attempt id. That id is
- * what the queued submission carries, so the server grades it once and an
- * interrupted retry stays the same attempt. A server answer that is a decision
- * (quota, premium, window, already taken) is never replaced by a download.
+ * When the attempt cannot be reached and a prepared offline dataset exists, the
+ * session falls back to the locally cached attempt/questions so a prepared exam
+ * can be started (or resumed) without connectivity. The server-issued attempt
+ * id and deadline are preserved, so a later submission stays authoritative and
+ * idempotent.
  */
 
 type OfflineSessionState = {
@@ -44,47 +32,14 @@ const isNetworkError = (error: unknown): boolean => {
   return !candidate?.response;
 };
 
-/** The server did not answer: no response at all, or a 5xx it could not serve. */
-const isUnreachable = (error: unknown): boolean => {
-  const status = (error as { response?: { status?: number } })?.response?.status;
-  if (typeof status === 'number') return status >= 500;
-  return isNetworkError(error);
-};
-
-/** How long a paper that is on the device waits for the server before it reads it. */
-const REQUEST_TIMEOUT_MS = 12_000;
-
 export const useAdmissionExamSession = (examId: string | undefined) => {
   const offline = useOfflineExam();
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
-  const { isOnline } = useNetworkStatus();
   const [offlineSession, setOfflineSession] = useState<OfflineSessionState | null>(null);
-  const [localFailed, setLocalFailed] = useState(false);
-
-  // The downloaded paper is read from the device first, before any request:
-  // offline it is the source, and it is what a failed request falls back to.
-  // Reading it starts nothing — an attempt is only created when it is used.
-  const downloadedQuery = useQuery({
-    queryKey: ['offline', 'downloaded-exam', examId],
-    queryFn: () => readDownloadedExam(examId ?? ''),
-    enabled: Boolean(examId),
-    staleTime: 0,
-    gcTime: 60 * 1000,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-
-  const downloaded = downloadedQuery.data ?? null;
-  const localSource = Boolean(downloaded) && !isOnline;
-  // Offline with nothing on the device: there is nothing to ask for.
-  const unavailable = downloadedQuery.isFetched && !downloaded && !isOnline;
 
   const attemptQuery = useQuery({
     queryKey: ['admission', 'attempt', examId],
-    queryFn: () =>
-      admissionExamService.startAttempt(examId ?? '', { timeout: REQUEST_TIMEOUT_MS }),
-    enabled: Boolean(examId) && downloadedQuery.isFetched && !localSource && !unavailable,
+    queryFn: () => admissionExamService.startAttempt(examId ?? ''),
+    enabled: Boolean(examId),
     retry: 0,
     staleTime: Infinity,
     gcTime: 5 * 60 * 1000,
@@ -104,9 +59,7 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
   const questionsQuery = useQuery({
     queryKey: ['admission', 'attempt-questions', onlineAttempt?.id],
     queryFn: () =>
-      admissionExamService.getAttemptQuestions(onlineAttempt?.id ?? '', {
-        timeout: REQUEST_TIMEOUT_MS,
-      }),
+      admissionExamService.getAttemptQuestions(onlineAttempt?.id ?? ''),
     enabled: Boolean(onlineAttempt?.id) && !bundledQuestions?.length,
     retry: 1,
     staleTime: Infinity,
@@ -123,41 +76,69 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
     [bundledQuestions, questionsQuery.data]
   );
 
-  // Offline, or a server that could not be reached: the downloaded paper is the
-  // exam. Its attempt is created (or resumed) here, on the device.
-  const wantsLocal = Boolean(downloaded && userId) && (
-    !isOnline || (attemptQuery.isError && isUnreachable(attemptQuery.error))
-  );
-
+  // Fall back to the prepared offline dataset only when the online attempt is
+  // unreachable (network failure) and the device reports itself offline.
   useEffect(() => {
-    if (!wantsLocal || !downloaded || !userId || offlineSession) return;
+    if (!examId || !attemptQuery.isError || offline.isOnline) return;
+    if (!isNetworkError(attemptQuery.error)) return;
+    if (offlineSession) return;
 
     let cancelled = false;
     void (async () => {
       try {
-        const attempt = await resumeOrStartOfflineAttempt(userId, downloaded.paper);
-        if (cancelled) return;
+        const prepared = await offline.loadPreparedExam(examId);
+        if (cancelled || !prepared) return;
+
+        const recovered = await offline.recoverAttempt(prepared.attemptId);
+        const recoveredAnswers: Record<string, string> = {};
+        for (const answer of recovered.answers) {
+          recoveredAnswers[answer.questionId] = answer.value;
+        }
+
+        const questions = (prepared.questions as unknown as Question[]).map((q) =>
+          mapAttemptQuestion(q as Parameters<typeof mapAttemptQuestion>[0])
+        );
+
+        const remaining = computeRemainingSeconds(prepared.deadlineAt, Date.now());
 
         setOfflineSession({
-          attempt: toAdmissionAttempt(attempt, downloaded.questions),
-          questions: downloaded.questions,
+          attempt: {
+            id: prepared.attemptId,
+            exam_id: prepared.examId,
+            kind: prepared.kind,
+            status: 'in_progress',
+            started_at: prepared.startedAt,
+            deadline_at: prepared.deadlineAt,
+            submitted_at: null,
+            server_time: new Date().toISOString(),
+            seconds_remaining: remaining,
+            answers_draft: recoveredAnswers,
+            current_question_index: 0,
+            question_ids: prepared.questionIds,
+          },
+          questions,
         });
       } catch {
-        // Never leave the exam on a skeleton: the page says the paper cannot be
-        // opened instead.
-        if (!cancelled) setLocalFailed(true);
+        // No usable offline dataset; the online error state remains authoritative.
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [wantsLocal, downloaded, userId, offlineSession]);
+  }, [
+    examId,
+    attemptQuery.isError,
+    attemptQuery.error,
+    offline.isOnline,
+    offline.loadPreparedExam,
+    offline.recoverAttempt,
+    offlineSession,
+  ]);
 
-  const activeOfflineSession = offlineSession;
-  const isOfflineMode = Boolean(activeOfflineSession);
-  const attempt = isOfflineMode ? activeOfflineSession?.attempt ?? null : onlineAttempt;
-  const questions = isOfflineMode ? activeOfflineSession?.questions ?? [] : onlineQuestions;
+  const isOfflineMode = Boolean(offlineSession) && !offline.isOnline;
+  const attempt = isOfflineMode ? offlineSession?.attempt ?? null : onlineAttempt;
+  const questions = isOfflineMode ? offlineSession?.questions ?? [] : onlineQuestions;
 
   const saveDraftMutation = useMutation({
     mutationFn: ({
@@ -181,9 +162,9 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
     },
   });
 
-  // Single submit entry point. Offline the attempt is submitted on the device
-  // (the queued submission syncs once, on its own) and graded locally so the
-  // review opens now; online it performs the authoritative server submit.
+  // Single submit entry point. Offline it queues the submission durably and
+  // resolves with an empty id (so callers never navigate to a result page that
+  // does not exist yet); online it performs the authoritative server submit.
   const submit = (
     payload: SubmitPayload,
     opts?: {
@@ -194,11 +175,14 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
     if (isOfflineMode) {
       void (async () => {
         try {
-          const localId = attempt?.id ?? '';
-          if (!localId) throw new Error('NO_ATTEMPT');
-
-          await submitOfflineAttemptLocally(localId);
-          opts?.onSuccess?.({ resultId: localId, result: await buildOfflineResult(localId) });
+          if (attempt?.id) {
+            await offline.queueSubmission(
+              attempt.id,
+              payload.answers,
+              payload.question_ids
+            );
+          }
+          opts?.onSuccess?.({ resultId: '', result: { queued: true } });
         } catch (error) {
           opts?.onError?.(error);
         }
@@ -209,31 +193,18 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
     submitMutation.mutate(payload, opts as Parameters<typeof submitMutation.mutate>[1]);
   };
 
-  // An answer is kept the moment it is tapped: in the downloaded attempt while
-  // offline, in the prepared attempt alongside the server draft otherwise.
-  const saveAnswer = (questionId: string, optionId: string): Promise<unknown> => {
-    if (!attempt?.id) return Promise.resolve();
-    if (isOfflineMode) return saveOfflineAnswer(attempt.id, questionId, optionId);
-    return offline.saveAnswer(attempt.id, questionId, optionId);
-  };
-
   return {
     attempt,
     questions,
     questionsResponse: questionsQuery.data ?? null,
     isOfflineMode,
-    /** Offline, and this paper is not on the device (or its attempt could not be opened). */
-    offlineUnavailable: (unavailable || localFailed) && !isOfflineMode,
     isLoading:
       !isOfflineMode &&
-      !unavailable &&
-      !localFailed &&
       (attemptQuery.isPending ||
-        wantsLocal ||
         (Boolean(onlineAttempt?.id) &&
           !bundledQuestions?.length &&
           questionsQuery.isLoading)),
-    error: isOfflineMode ? null : unavailable ? null : attemptQuery.error ?? questionsQuery.error,
+    error: isOfflineMode ? null : attemptQuery.error ?? questionsQuery.error,
     refetch: async () => {
       if (isOfflineMode) return;
       await attemptQuery.refetch();
@@ -245,7 +216,6 @@ export const useAdmissionExamSession = (examId: string | undefined) => {
     },
     saveDraft: saveDraftMutation.mutate,
     isSavingDraft: saveDraftMutation.isPending,
-    saveAnswer,
     submit,
     isSubmitting: isOfflineMode ? false : submitMutation.isPending,
   };

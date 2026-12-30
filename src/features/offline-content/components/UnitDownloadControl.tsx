@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, CheckCircle2, RefreshCw, Trash2, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
+import OfflineFailureLog from './OfflineFailureLog';
 import { useUnitDownload } from '../useUnitDownload';
 import { useOfflineSync } from '../useOfflineSync';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -157,19 +158,13 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
                 ? t('offline.offlineNow')
                 : t('offline.failed')}
           </p>
-          {/* TEMPORARY: the real step, paper and message, for device QA. */}
           {download.failure ? (
-            <p
-              data-testid="download-failure-detail"
-              className="mt-1 break-words font-mono text-[10px] leading-snug text-red-600/80"
-            >
-              {download.failure.step}
-              {' · '}
-              {download.failure.paperId ?? '-'}
-              {' · '}
-              {download.failure.code}
-              {download.failure.detail ? `: ${download.failure.detail}` : ''}
-            </p>
+            <OfflineFailureLog
+              step={download.failure.step}
+              paperId={download.failure.paperId ?? null}
+              error={`${download.failure.code}${download.failure.detail ? `: ${download.failure.detail}` : ''}`}
+              testId="download-failure"
+            />
           ) : null}
         </div>
       ) : null}

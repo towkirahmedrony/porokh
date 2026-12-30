@@ -668,6 +668,8 @@ const bn = {
   'offline.offlineNow': 'ইন্টারনেট নেই — পরে ডাউনলোড করো',
   'offline.failed': 'ডাউনলোড হয়নি, আবার চেষ্টা করো',
   'offline.noPapers': 'এই ইউনিটে ডাউনলোড করার মতো প্রশ্নপত্র নেই',
+  'offline.copyLog': 'লগ কপি করো',
+  'offline.openFailed': 'প্রশ্নপত্রটি খোলা যাচ্ছে না',
   'admission.hub.emptyBank': 'কোনো প্রশ্ন পাওয়া যায়নি।',
   'admission.hub.emptyBankHint': 'ফিল্টার বদলে আবার দেখো।',
   'admission.hub.filterYear': 'বছর',
@@ -1971,9 +1973,9 @@ const bn = {
   'admission.exam.noSavingBanner': 'এই এক্সামটি আর চলমান নেই — উত্তর সেভ হচ্ছে না।',
   'admission.exam.submissionQueued': 'তোমার উত্তর সেভ করা হয়েছে। ইন্টারনেট চালু হলে স্বয়ংক্রিয়ভাবে জমা হবে।',
   'admission.exam.offlineMode': 'অফলাইন মোড — এই এক্সামটি অফলাইনে চলছে।',
-  'admission.exam.notDownloadedTitle': 'প্রশ্নপত্রটি ডাউনলোড করা নেই',
-  'admission.exam.notDownloadedBody':
-    'ইন্টারনেট নেই, আর এই প্রশ্নপত্রটি ফোনে সেভ করা নেই। ইন্টারনেট এলে প্রশ্নপত্রটি খুলে ডাউনলোড করে রাখো।',
+  'admission.exam.needsInternetTitle': 'পরীক্ষা দিতে ইন্টারনেট লাগবে',
+  'admission.exam.needsInternetBody':
+    'পরীক্ষা শুরু করতে ইন্টারনেট দরকার। ডাউনলোড করা প্রশ্নপত্র ইন্টারনেট ছাড়াই পড়া যায়।',
   'admission.exam.prepareOffline': 'অফলাইনের জন্য ডাউনলোড',
   'admission.exam.preparingOffline': 'ডাউনলোড হচ্ছে…',
   'admission.exam.preparedOffline': 'এক্সামটি অফলাইনের জন্য প্রস্তুত।',
@@ -2892,6 +2894,8 @@ const en: Record<AppMessageKey, string> = {
   'offline.offlineNow': 'No connection — download later',
   'offline.failed': 'Download failed, try again',
   'offline.noPapers': 'No papers to download in this unit',
+  'offline.copyLog': 'Copy log',
+  'offline.openFailed': 'This paper cannot be opened',
   'admission.hub.emptyBank': 'No questions found.',
   'admission.hub.emptyBankHint': 'Try changing the filters.',
   'admission.hub.filterYear': 'Year',
@@ -4061,9 +4065,9 @@ const en: Record<AppMessageKey, string> = {
   'admission.exam.noSavingBanner': 'This exam is no longer running — answers are not being saved.',
   'admission.exam.submissionQueued': 'Your answers are saved. They will be submitted automatically when you are back online.',
   'admission.exam.offlineMode': 'Offline mode — this exam is running offline.',
-  'admission.exam.notDownloadedTitle': 'This paper is not downloaded',
-  'admission.exam.notDownloadedBody':
-    'There is no internet and this paper is not saved on the phone. Open it again when you are online and download it first.',
+  'admission.exam.needsInternetTitle': 'An exam needs internet',
+  'admission.exam.needsInternetBody':
+    'Starting an exam needs an internet connection. A downloaded paper can be read without one.',
   'admission.exam.prepareOffline': 'Download offline',
   'admission.exam.preparingOffline': 'Downloading…',
   'admission.exam.preparedOffline': 'Exam is ready for offline use.',
