@@ -70,6 +70,8 @@ CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts (user_id);
  * they are carried over as `models`.
  */
 const MIGRATION_V2 = `
+DROP TABLE IF EXISTS downloads_v2;
+DROP TABLE IF EXISTS papers_v2;
 CREATE TABLE downloads_v2 (
   unit_id TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -157,8 +159,27 @@ export class SqliteContentStore implements OfflineContentStore {
 
     for (const migration of MIGRATIONS) {
       if (migration.version <= current) continue;
+
+      // A previous run may have applied the upgrade and died before the
+      // version was recorded. The `kind` column is the marker for version 2:
+      // when it is already there the tables are migrated, so only the record
+      // is missing.
+      if (migration.version === 2 && (await this.columnExists('downloads', 'kind'))) {
+        await db.execute(`PRAGMA user_version = ${migration.version};`);
+        continue;
+      }
+
       await db.execute(migration.sql);
       await db.execute(`PRAGMA user_version = ${migration.version};`);
+    }
+  }
+
+  private async columnExists(table: string, column: string): Promise<boolean> {
+    try {
+      const result = await this.connection().query(`PRAGMA table_info(${table});`);
+      return ((result.values ?? []) as any[]).some((row) => row.name === column);
+    } catch {
+      return false;
     }
   }
 
@@ -227,18 +248,23 @@ export class SqliteContentStore implements OfflineContentStore {
         record.kind,
       ]);
       for (const paper of papers) {
-        await db.run(
-          `INSERT OR REPLACE INTO papers (paper_id, unit_id, kind, revision, downloaded_at, payload)
-           VALUES (?,?,?,?,?,?)`,
-          [
-            paper.paperId,
-            paper.unitId,
-            paper.kind,
-            paper.revision,
-            paper.downloadedAt,
-            JSON.stringify(paper.payload),
-          ]
-        );
+        try {
+          await db.run(
+            `INSERT OR REPLACE INTO papers (paper_id, unit_id, kind, revision, downloaded_at, payload)
+             VALUES (?,?,?,?,?,?)`,
+            [
+              paper.paperId,
+              paper.unitId,
+              paper.kind,
+              paper.revision,
+              paper.downloadedAt,
+              JSON.stringify(paper.payload),
+            ]
+          );
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          throw new Error(`paper ${paper.paperId}: ${reason}`);
+        }
       }
       await db.execute('COMMIT TRANSACTION;');
     } catch (error) {

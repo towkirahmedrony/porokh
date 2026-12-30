@@ -1,4 +1,7 @@
-import { fetchContentManifest } from '@/features/question-bank/services/r2ContentService';
+import {
+  fetchContentManifest,
+  type ContentPaperPayload,
+} from '@/features/question-bank/services/r2ContentService';
 import { getOfflineContentStore } from './store';
 import { fetchPaperPayload, findIncompleteQuestion } from './paperContent';
 import { inlinePaperImages } from './offlineImages';
@@ -67,6 +70,8 @@ export interface DownloadUnitInput {
   papers: DownloadablePaper[];
   onProgress?: (progress: UnitDownloadProgress) => void;
   nowMs?: number;
+  /** Test seam: replaces the per-paper payload read. */
+  loadPaper?: (paper: DownloadablePaper) => Promise<ContentPaperPayload | null>;
 }
 
 export interface DownloadUnitResult {
@@ -75,12 +80,41 @@ export interface DownloadUnitResult {
   skipped: number;
 }
 
+/** The part of the download that failed. */
+export type DownloadStep = 'fetch' | 'validate' | 'images' | 'storage';
+
+/** What the UI prints under the failed sentence so a device can be diagnosed. */
+export interface DownloadFailure {
+  step: DownloadStep;
+  code: string;
+  detail: string;
+  paperId?: string;
+}
+
 export class OfflineDownloadError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly step: DownloadStep;
+  readonly code: string;
+  readonly detail: string;
+  readonly paperId?: string;
+
+  constructor(failure: DownloadFailure) {
+    super(failure.code);
     this.name = 'OfflineDownloadError';
+    this.step = failure.step;
+    this.code = failure.code;
+    this.detail = failure.detail;
+    this.paperId = failure.paperId;
   }
 }
+
+const describeError = (error: unknown): string => {
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  try {
+    return typeof error === 'string' ? error : JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+};
 
 /**
  * Fetches every eligible paper of a unit and stores it.
@@ -99,7 +133,11 @@ export const downloadUnit = async (
   const eligible = selectDownloadablePapers(input.papers, nowMs);
 
   if (eligible.length === 0) {
-    throw new OfflineDownloadError('NO_DOWNLOADABLE_PAPERS');
+    throw new OfflineDownloadError({
+      step: 'validate',
+      code: 'NO_DOWNLOADABLE_PAPERS',
+      detail: `${input.papers.length} paper(s) offered, none free and finished`,
+    });
   }
 
   input.onProgress?.({ phase: 'manifest', done: 0, total: 1, ratio: 0 });
@@ -112,6 +150,28 @@ export const downloadUnit = async (
 
   const papers: OfflinePaperRecord[] = [];
   const failures: string[] = [];
+  // The first failure is the one the UI prints: step, paper and the real
+  // message. Every later one is kept in the list so the log shows the extent.
+  let firstFailure: DownloadFailure | null = null;
+  const fail = (failure: DownloadFailure) => {
+    failures.push(`${failure.paperId ?? '-'}:${failure.code}`);
+    if (!firstFailure) firstFailure = failure;
+    console.error('[offline-download] failure', failure);
+  };
+
+  const loadPaper = input.loadPaper ??
+    ((paper: DownloadablePaper) =>
+      fetchPaperPayload({
+        id: paper.id,
+        title: paper.title,
+        titleEn: paper.titleEn ?? null,
+        examYearLabel: paper.examYearLabel ?? null,
+        examSession: paper.examSession ?? null,
+        durationMin: paper.durationMin ?? null,
+        totalMarks: paper.totalMarks ?? null,
+        negativeMarks: paper.negativeMarks ?? null,
+        questionCount: paper.questionCount ?? null,
+      }));
 
   for (let index = 0; index < eligible.length; index += 1) {
     const paper = eligible[index];
@@ -122,62 +182,78 @@ export const downloadUnit = async (
       ratio: eligible.length ? index / eligible.length : 0,
     });
 
+    let payload: ContentPaperPayload | null = null;
     try {
-      const payload = await fetchPaperPayload({
-        id: paper.id,
-        title: paper.title,
-        titleEn: paper.titleEn ?? null,
-        examYearLabel: paper.examYearLabel ?? null,
-        examSession: paper.examSession ?? null,
-        durationMin: paper.durationMin ?? null,
-        totalMarks: paper.totalMarks ?? null,
-        negativeMarks: paper.negativeMarks ?? null,
-        questionCount: paper.questionCount ?? null,
-      });
-
-      if (!payload || !payload.questions?.length) {
-        failures.push(`${paper.id}:no-questions`);
-        continue;
-      }
-
-      // A paper that would show an empty question (premium-redacted row, or a
-      // stimulus the payload cannot carry) is not a complete download.
-      const incomplete = findIncompleteQuestion(payload);
-      if (incomplete) {
-        console.warn(`[offline-download] ${paper.id}: ${incomplete}`);
-        failures.push(`${paper.id}:${incomplete.toLowerCase()}`);
-        continue;
-      }
-
-      const withImages = await inlinePaperImages(payload);
-      if (withImages.missed > 0) {
-        console.warn(
-          `[offline-download] ${paper.id}: ${withImages.missed} image(s) stayed remote`
-        );
-      }
-
-      papers.push({
-        paperId: paper.id,
-        unitId: input.unitId,
-        kind: input.kind,
-        revision: manifest?.papers?.[paper.id]?.revision ?? payload.revision ?? '',
-        downloadedAt: new Date(nowMs).toISOString(),
-        payload: withImages.payload,
-      });
+      payload = await loadPaper(paper);
     } catch (error) {
-      console.error(`[offline-download] paper ${paper.id} failed`, error);
-      failures.push(`${paper.id}:read-failed`);
+      fail({ step: 'fetch', code: 'FETCH_FAILED', detail: describeError(error), paperId: paper.id });
+      continue;
     }
+
+    if (!payload || !payload.questions?.length) {
+      fail({
+        step: 'fetch',
+        code: payload ? 'NO_QUESTIONS' : 'NO_PAYLOAD',
+        detail: payload ? 'payload has no questions' : 'no payload from cache or reader',
+        paperId: paper.id,
+      });
+      continue;
+    }
+
+    // A paper that would show an empty question (premium-redacted row, or a
+    // stimulus the payload cannot carry) is not a complete download.
+    const incomplete = findIncompleteQuestion(payload);
+    if (incomplete) {
+      fail({ step: 'validate', code: incomplete, detail: 'question without usable content', paperId: paper.id });
+      continue;
+    }
+
+    const expected = paper.questionCount ?? null;
+    if (expected !== null && expected > 0 && payload.questions.length !== expected) {
+      fail({
+        step: 'validate',
+        code: 'QUESTION_COUNT_MISMATCH',
+        detail: `fetched ${payload.questions.length}, card says ${expected}`,
+        paperId: paper.id,
+      });
+      continue;
+    }
+
+    let withImages = { payload, cached: 0, missed: 0 };
+    try {
+      withImages = await inlinePaperImages(payload);
+    } catch (error) {
+      fail({ step: 'images', code: 'IMAGE_INLINE_FAILED', detail: describeError(error), paperId: paper.id });
+      continue;
+    }
+    if (withImages.missed > 0) {
+      console.warn(
+        `[offline-download] ${paper.id}: ${withImages.missed} image(s) stayed remote`
+      );
+    }
+
+    papers.push({
+      paperId: paper.id,
+      unitId: input.unitId,
+      kind: input.kind,
+      revision: manifest?.papers?.[paper.id]?.revision ?? payload.revision ?? '',
+      downloadedAt: new Date(nowMs).toISOString(),
+      payload: withImages.payload,
+    });
   }
 
   // A partial download is not a download: storing half a unit would mark it as
   // "downloaded" and the missing papers would never be fetched again.
-  if (failures.length > 0) {
-    throw new OfflineDownloadError(`INCOMPLETE_DOWNLOAD:${failures.join(',')}`);
+  if (firstFailure) {
+    throw new OfflineDownloadError(firstFailure);
   }
 
   if (papers.length === 0) {
-    throw new OfflineDownloadError('NOTHING_DOWNLOADED');
+    throw new OfflineDownloadError({
+      step: 'fetch',
+      code: 'NOTHING_DOWNLOADED',
+      detail: 'no paper produced a payload',
+    });
   }
 
   input.onProgress?.({ phase: 'saving', done: 0, total: 1, ratio: 0.95 });
@@ -200,7 +276,15 @@ export const downloadUnit = async (
   };
 
   const store = await getOfflineContentStore();
-  await store.putUnitDownload(record, papers);
+  try {
+    await store.putUnitDownload(record, papers);
+  } catch (error) {
+    throw new OfflineDownloadError({
+      step: 'storage',
+      code: 'STORAGE_WRITE_FAILED',
+      detail: describeError(error),
+    });
+  }
 
   input.onProgress?.({ phase: 'done', done: 1, total: 1, ratio: 1 });
 

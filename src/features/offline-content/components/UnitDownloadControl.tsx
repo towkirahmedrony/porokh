@@ -200,13 +200,29 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
       ) : null}
 
       {download.error ? (
-        <p className="mt-2 font-['Noto_Sans_Bengali'] text-[11px] text-red-500" role="alert">
-          {download.error === 'no_papers'
-            ? t('offline.noPapers')
-            : download.error === 'offline'
-              ? t('offline.offlineNow')
-              : t('offline.failed')}
-        </p>
+        <div className="mt-2" role="alert">
+          <p className="font-['Noto_Sans_Bengali'] text-[11px] text-red-500">
+            {download.error === 'no_papers'
+              ? t('offline.noPapers')
+              : download.error === 'offline'
+                ? t('offline.offlineNow')
+                : t('offline.failed')}
+          </p>
+          {/* TEMPORARY: the real step, paper and message, for device QA. */}
+          {download.failure ? (
+            <p
+              data-testid="download-failure-detail"
+              className="mt-1 break-words font-mono text-[10px] leading-snug text-red-600/80"
+            >
+              {download.failure.step}
+              {' · '}
+              {download.failure.paperId ?? '-'}
+              {' · '}
+              {download.failure.code}
+              {download.failure.detail ? `: ${download.failure.detail}` : ''}
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );
