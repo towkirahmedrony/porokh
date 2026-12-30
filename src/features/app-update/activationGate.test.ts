@@ -259,21 +259,35 @@ test('signed-out sessions are blocked by a pending submission from another user'
   assert.ok(decision.reasons.includes('submission_pending'));
 });
 
-test('signed-out sessions are blocked by unsynced answers from another user', async () => {
+test('unsynced answers block only the user who owns them', async () => {
   const storage = new MemoryOfflineExamStorage();
   await storage.putAttempt(attempt({ status: 'submitted', userId: 'other' }));
   await storage.putAnswerIfNewer(
     answer({ status: 'pending', userId: 'other', attemptId: 'a1' })
   );
 
-  const decision = await evaluateActivationGate({
+  // Only their owner may upload or delete them, so nobody else is blocked.
+  const signedOut = await evaluateActivationGate({
     auth: auth(),
     storage,
     activities: [],
   });
+  assert.equal(signedOut.allowed, true);
 
-  assert.equal(decision.allowed, false);
-  assert.ok(decision.reasons.includes('pending_answers'));
+  const otherUser = await evaluateActivationGate({
+    auth: auth({ state: 'authenticated', userId: 'u1' }),
+    storage,
+    activities: [],
+  });
+  assert.equal(otherUser.allowed, true);
+
+  const owner = await evaluateActivationGate({
+    auth: auth({ state: 'authenticated', userId: 'other' }),
+    storage,
+    activities: [],
+  });
+  assert.equal(owner.allowed, false);
+  assert.ok(owner.reasons.includes('pending_answers'));
 });
 
 test('practice and battle activity each block activation with their own reason', async () => {

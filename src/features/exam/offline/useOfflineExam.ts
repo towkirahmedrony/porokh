@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { apiClient } from '@/shared/lib/apiClient';
 import { admissionExamService } from '@/features/admission/services/admissionExamService';
+import { practiceService } from '@/features/practice/services/practiceService';
 import { extractSubmittedResultId } from '@/features/exam/utils/examSubmission';
 import { postExamSubmission } from '@/features/exam/utils/examSubmissionRequest';
 import {
@@ -118,10 +119,20 @@ export const useOfflineExam = (): OfflineExamController => {
 
   const reconcilePending = useCallback(async () => {
     if (!userId || !isOnlineNow()) return;
-    await reconcileFinalizedAttempts(userId, async (attemptId) => {
-      const response = await apiClient.get(`/exams/user/attempts/${attemptId}`);
-      return response.data?.data ?? response.data;
-    });
+    await reconcileFinalizedAttempts(
+      userId,
+      async (attemptId) => {
+        const response = await apiClient.get(`/exams/user/attempts/${attemptId}`);
+        return response.data?.data ?? response.data;
+      },
+      undefined,
+      {
+        // An abandoned attempt still open on the server keeps its offline
+        // answers deliverable: push them so they stop blocking OTA updates.
+        saveAnswers: (attemptId, answers, currentQuestionIndex) =>
+          practiceService.saveDraftAnswers(attemptId, answers, currentQuestionIndex),
+      }
+    );
   }, [userId]);
 
   // Retry pending work on startup and whenever connectivity returns.
@@ -156,8 +167,8 @@ export const useOfflineExam = (): OfflineExamController => {
 
   const markSubmitted = useCallback(
     (attemptId: string, resultId: string) =>
-      markAttemptSubmitted(attemptId, resultId),
-    []
+      markAttemptSubmitted(userId ?? '', attemptId, resultId),
+    [userId]
   );
 
   const loadPreparedExam = useCallback(

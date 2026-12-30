@@ -344,6 +344,7 @@ export const saveOfflineAnswer = async (
 
 /** Mark local work complete only after an authenticated server confirmation. */
 export const markAttemptSubmitted = async (
+  userId: string,
   attemptId: string,
   resultId: string | null,
   storage: OfflineExamStorage = getOfflineExamStorage(),
@@ -373,6 +374,8 @@ export const markAttemptSubmitted = async (
   }
   for (const answer of await storage.getAnswers(attemptId)) {
     if (answer.status === 'synced') continue;
+    // Another user's answers are not this user's to settle.
+    if (answer.userId !== userId) continue;
     await storage.putAnswerIfNewer({
       ...answer,
       status: 'synced',
@@ -387,28 +390,238 @@ export type AttemptStatusLookup = (attemptId: string) => Promise<{
   id?: string;
   status?: string;
   exam_history_id?: string | null;
+  /** Server draft, so a pending local answer is merged instead of replacing it. */
+  answers_draft?: Record<string, unknown> | null;
+  current_question_index?: number | null;
 }>;
 
-/** Recover records left by older builds without trusting ambiguous failures. */
+/** Writes the draft answers of one attempt the server still has in progress. */
+export type SaveAttemptAnswers = (
+  attemptId: string,
+  answers: Record<string, string>,
+  currentQuestionIndex: number
+) => Promise<void>;
+
+export interface ReconcileOptions {
+  saveAnswers?: SaveAttemptAnswers;
+  nowMs?: number;
+}
+
+/** The server draft as a plain questionId -> option map. */
+const normalizeDraft = (value: unknown): Record<string, string> => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const draft: Record<string, string> = {};
+  for (const [questionId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof raw === 'string' && raw !== '') draft[questionId] = raw;
+  }
+  return draft;
+};
+
+/** 404: the attempt does not exist for this user, on the server, right now. */
+const isNotFoundError = (error: unknown): boolean => {
+  const status = (error as { response?: { status?: number } })?.response?.status;
+  return typeof status === 'number' && status === 404;
+};
+
+/** True only for a terminal local attempt that can never be written again. */
+const resolveLocalAttempt = async (
+  attemptId: string,
+  status: Extract<ExamAttemptRecord['status'], 'expired'>,
+  reason: string,
+  storage: OfflineExamStorage,
+  nowMs: number
+): Promise<void> => {
+  const attempt = await storage.getAttempt(attemptId);
+  if (!attempt || attempt.status !== 'in_progress') return;
+  await storage.putAttempt({
+    ...attempt,
+    status,
+    lastSyncError: reason,
+    updatedAt: new Date(nowMs).toISOString(),
+  });
+};
+
+/**
+ * Stops answers that can never be delivered from blocking activation.
+ *
+ * Called only when the server itself proved the attempt is dead (`expired`) or
+ * gone (404). Those answers can never be accepted, so keeping them would block
+ * every future update forever. Another user's answers are never touched.
+ */
+const retireAttempt = async (
+  attemptId: string,
+  userId: string,
+  reason: string,
+  storage: OfflineExamStorage,
+  nowMs: number
+): Promise<void> => {
+  await storage.discardAnswers(attemptId, userId);
+  await resolveLocalAttempt(attemptId, 'expired', reason, storage, nowMs);
+};
+
+/**
+ * Uploads pending local answers for an attempt the server still has in
+ * progress, then marks them synced only after the server confirms.
+ *
+ * The payload merges the server draft with the local answers, so a question
+ * this device never answered keeps its server value. A differing server value
+ * always wins unless the local answer is provably newer than the attempt's last
+ * confirmed server write: an older local answer can never overwrite a newer
+ * server one, with or without a local attempt record.
+ */
+const pushPendingAnswers = async (
+  attemptId: string,
+  answers: AnswerRecord[],
+  remote: { answers_draft?: Record<string, unknown> | null; current_question_index?: number | null },
+  saveAnswers: SaveAttemptAnswers,
+  storage: OfflineExamStorage,
+  nowMs: number
+): Promise<void> => {
+  const attempt = await storage.getAttempt(attemptId);
+  const watermarkMs = parseIsoMs(attempt?.lastSyncedAt ?? null);
+  const serverDraft = normalizeDraft(remote.answers_draft);
+
+  const merged: Record<string, string> = { ...serverDraft };
+  const toUpload: AnswerRecord[] = [];
+  const settled: AnswerRecord[] = [];
+
+  for (const answer of answers) {
+    const serverValue = serverDraft[answer.questionId];
+
+    if (serverValue === answer.value) {
+      // The server already holds this exact answer; nothing to send.
+      settled.push(answer);
+      continue;
+    }
+    if (serverValue !== undefined && !isLocalAnswerNewer(answer, watermarkMs)) {
+      // The server copy is known to be at least as recent: keep it rather than
+      // overwriting a newer server answer with an older local one.
+      settled.push({ ...answer, value: serverValue });
+      continue;
+    }
+
+    merged[answer.questionId] = answer.value;
+    toUpload.push(answer);
+  }
+
+  if (toUpload.length > 0) {
+    const index = Number(remote.current_question_index);
+    await saveAnswers(
+      attemptId,
+      merged,
+      Number.isFinite(index) && index >= 0 ? Math.floor(index) : 0
+    );
+  }
+
+  for (const answer of [...toUpload, ...settled]) {
+    await storage.putAnswerIfNewer({
+      ...answer,
+      status: 'synced',
+      lastError: null,
+      revision: answer.revision + 1,
+      updatedAt: new Date(nowMs).toISOString(),
+    });
+  }
+
+  if (toUpload.length > 0 && attempt) {
+    await storage.putAttempt({
+      ...attempt,
+      lastSyncedAt: new Date(nowMs).toISOString(),
+      lastSyncError: null,
+      updatedAt: new Date(nowMs).toISOString(),
+    });
+  }
+};
+
+/**
+ * Freshness of a local answer against the last confirmed server write of its
+ * attempt. Without a watermark (no local attempt record, or no confirmed write
+ * yet) the local answer cannot be proven newer, so the server copy wins.
+ */
+const isLocalAnswerNewer = (
+  answer: AnswerRecord,
+  watermarkMs: number | null
+): boolean => {
+  if (watermarkMs === null) return false;
+  const answerMs = parseIsoMs(answer.updatedAt);
+  if (answerMs === null) return false;
+  return answerMs > watermarkMs;
+};
+
+/**
+ * Settles locally stored answers against the owner-scoped server state.
+ *
+ *  - `submitted` / `finalized`: the answers are already captured, mark synced.
+ *  - `in_progress`: upload the pending answers and mark them synced only after
+ *    the server confirms the write.
+ *  - `expired` or 404: the attempt can never accept the answers, so they stop
+ *    blocking activation instead of blocking it forever.
+ *
+ * Nothing is ever dropped on a network, 401 or 5xx failure, and neither another
+ * user's answers nor an unconfirmed write is treated as settled.
+ */
 export const reconcileFinalizedAttempts = async (
   userId: string,
   lookup: AttemptStatusLookup,
-  storage: OfflineExamStorage = getOfflineExamStorage()
+  storage: OfflineExamStorage = getOfflineExamStorage(),
+  options: ReconcileOptions = {}
 ): Promise<void> => {
   if (!userId) return;
   await storage.init();
+  const nowMs = options.nowMs ?? Date.now();
   const pending = (await storage.listAnswersForUser(userId)).filter(
-    (answer) => answer.status !== 'synced'
+    // Owner-scoped: another user's answers are never uploaded or deleted.
+    (answer) => answer.userId === userId && answer.status !== 'synced'
   );
   const attemptIds = [...new Set(pending.map((answer) => answer.attemptId))];
+
   for (const attemptId of attemptIds) {
+    const answers = pending.filter((answer) => answer.attemptId === attemptId);
+
+    let remote: Awaited<ReturnType<AttemptStatusLookup>>;
     try {
-      const remote = await lookup(attemptId);
+      remote = await lookup(attemptId);
+    } catch (error) {
+      // A 404 is the server saying the attempt is gone for this user; anything
+      // else (network, 401, 5xx) proves nothing and keeps every answer.
+      if (isNotFoundError(error)) {
+        await retireAttempt(attemptId, userId, 'attempt_not_found', storage, nowMs);
+      }
+      continue;
+    }
+
+    try {
       if (remote.id !== attemptId) continue;
-      if (remote.status !== 'submitted' && remote.status !== 'finalized') continue;
-      await markAttemptSubmitted(attemptId, remote.exam_history_id ?? null, storage);
+
+      if (remote.status === 'submitted' || remote.status === 'finalized') {
+        await markAttemptSubmitted(
+          userId,
+          attemptId,
+          remote.exam_history_id ?? null,
+          storage,
+          nowMs
+        );
+        continue;
+      }
+
+      if (remote.status === 'expired') {
+        await retireAttempt(attemptId, userId, 'attempt_expired', storage, nowMs);
+        continue;
+      }
+
+      if (remote.status === 'in_progress' && options.saveAnswers) {
+        await pushPendingAnswers(
+          attemptId,
+          answers,
+          remote,
+          options.saveAnswers,
+          storage,
+          nowMs
+        );
+      }
     } catch {
-      // Network/auth/server errors never prove that an answer was submitted.
+      // Network/auth/server errors never prove that an answer was submitted:
+      // the answers stay pending and are retried.
     }
   }
 };
@@ -500,8 +713,10 @@ export const syncPendingSubmissions = async (
   nowMs = Date.now()
 ): Promise<SyncResult[]> => {
   await storage.init();
+  // A terminally `failed` submission can never succeed with the same payload,
+  // so it is not retried and not delivered again.
   const submissions = (await storage.listSubmissionsForUser(userId)).filter(
-    (submission) => submission.status === 'pending' || submission.status === 'failed'
+    (submission) => submission.status === 'pending'
   );
 
   const results: SyncResult[] = [];
@@ -531,6 +746,7 @@ export const syncPendingSubmissions = async (
       });
 
       await markSubmissionConfirmed(
+        submission.userId,
         submission.attemptId,
         outcome.resultId,
         outcome.duplicate,
@@ -626,6 +842,7 @@ const parseRetryAfterMs = (
 };
 
 const markSubmissionConfirmed = async (
+  userId: string,
   attemptId: string,
   resultId: string,
   duplicate: boolean,
@@ -658,6 +875,8 @@ const markSubmissionConfirmed = async (
   // Answers are now captured by the confirmed submission.
   const answers = await storage.getAnswers(attemptId);
   for (const answer of answers) {
+    // Another user's answers are not this submission's to settle.
+    if (answer.userId !== userId) continue;
     await storage.putAnswerIfNewer({
       ...answer,
       status: 'synced',

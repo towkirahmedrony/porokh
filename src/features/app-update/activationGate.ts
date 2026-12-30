@@ -45,8 +45,10 @@ const runtimeReason = (activity: ExamActivity): OtaBlockReason => {
  * Three independent signals:
  *
  *  - runtime activity registered by mounted exam, practice and battle pages;
- *  - the persisted attempt/submission/answer state, counted **across every
- *    stored user** so signing out cannot hide a queued submission;
+ *  - the persisted attempt/submission/answer state: attempts and submissions
+ *    are counted **across every stored user** so signing out cannot hide a
+ *    queued submission, while pending answers are counted for the signed-in
+ *    user only, because nobody else may upload or delete them;
  *  - the current route, as a last-resort guard for a cold start that lands on
  *    an exam page before its effect has run.
  *
@@ -81,7 +83,9 @@ export const evaluateActivationGate = async (
 
   try {
     await context.storage.init();
-    const pending = await context.storage.listPendingWork();
+    const pending = await context.storage.listPendingWork(
+      context.auth.userId ?? null
+    );
 
     if (pending.inProgressAttempts > 0) reasons.add('attempt_unresolved');
     if (pending.pendingSubmissions > 0) reasons.add('submission_pending');
