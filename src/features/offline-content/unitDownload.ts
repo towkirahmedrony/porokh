@@ -80,6 +80,29 @@ export interface DownloadUnitResult {
   skipped: number;
 }
 
+/** Papers fetched in parallel. Pages of one paper are always sequential. */
+export const MAX_CONCURRENT_PAPERS = 2;
+
+/** Runs `work` over `items` with at most `limit` in flight, preserving order. */
+export const runWithConcurrency = async <T>(
+  items: T[],
+  limit: number,
+  work: (item: T) => Promise<void>
+): Promise<void> => {
+  let cursor = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= items.length) return;
+      await work(items[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, () => worker())
+  );
+};
+
 /** The part of the download that failed. */
 export type DownloadStep = 'fetch' | 'validate' | 'images' | 'storage';
 
@@ -173,21 +196,25 @@ export const downloadUnit = async (
         questionCount: paper.questionCount ?? null,
       }));
 
-  for (let index = 0; index < eligible.length; index += 1) {
-    const paper = eligible[index];
-    input.onProgress?.({
-      phase: 'papers',
-      done: index,
-      total: eligible.length,
-      ratio: eligible.length ? index / eligible.length : 0,
-    });
+  let finished = 0;
+  const processPaper = async (paper: DownloadablePaper): Promise<void> => {
+    const report = () => {
+      finished += 1;
+      input.onProgress?.({
+        phase: 'papers',
+        done: finished,
+        total: eligible.length,
+        ratio: eligible.length ? finished / eligible.length : 0,
+      });
+    };
 
     let payload: ContentPaperPayload | null = null;
     try {
       payload = await loadPaper(paper);
     } catch (error) {
       fail({ step: 'fetch', code: 'FETCH_FAILED', detail: describeError(error), paperId: paper.id });
-      continue;
+      report();
+      return;
     }
 
     if (!payload || !payload.questions?.length) {
@@ -197,7 +224,8 @@ export const downloadUnit = async (
         detail: payload ? 'payload has no questions' : 'no payload from cache or reader',
         paperId: paper.id,
       });
-      continue;
+      report();
+      return;
     }
 
     // A paper that would show an empty question (premium-redacted row, or a
@@ -205,7 +233,8 @@ export const downloadUnit = async (
     const incomplete = findIncompleteQuestion(payload);
     if (incomplete) {
       fail({ step: 'validate', code: incomplete, detail: 'question without usable content', paperId: paper.id });
-      continue;
+      report();
+      return;
     }
 
     const expected = paper.questionCount ?? null;
@@ -216,7 +245,8 @@ export const downloadUnit = async (
         detail: `fetched ${payload.questions.length}, card says ${expected}`,
         paperId: paper.id,
       });
-      continue;
+      report();
+      return;
     }
 
     let withImages = { payload, cached: 0, missed: 0 };
@@ -224,7 +254,8 @@ export const downloadUnit = async (
       withImages = await inlinePaperImages(payload);
     } catch (error) {
       fail({ step: 'images', code: 'IMAGE_INLINE_FAILED', detail: describeError(error), paperId: paper.id });
-      continue;
+      report();
+      return;
     }
     if (withImages.missed > 0) {
       console.warn(
@@ -240,7 +271,12 @@ export const downloadUnit = async (
       downloadedAt: new Date(nowMs).toISOString(),
       payload: withImages.payload,
     });
-  }
+    report();
+  };
+
+  // Two papers at a time: one more warms nothing and doubles the load on the
+  // database that is already close to its statement timeout.
+  await runWithConcurrency(eligible, MAX_CONCURRENT_PAPERS, processPaper);
 
   // A partial download is not a download: storing half a unit would mark it as
   // "downloaded" and the missing papers would never be fetched again.

@@ -55,7 +55,51 @@ const readRpcError = (error: unknown): string =>
       ? String((error as { message: string }).message)
       : 'RPC_FAILED';
 
-/** Every visible row of one paper, paged through the student RPC. */
+/** Postgres `statement_timeout` (57014): the query was cancelled, not failed. */
+export const isStatementTimeout = (error: unknown): boolean => {
+  const code = (error as { code?: unknown })?.code;
+  if (String(code ?? '') === '57014') return true;
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof (error as { message?: unknown })?.message === 'string'
+        ? String((error as { message: string }).message)
+        : '';
+  return /statement timeout|canceling statement due to statement timeout/i.test(message);
+};
+
+/** Retries a statement timeout only — a real error (permission, missing RPC) is not.
+ *
+ * One exam-scoped page took ~3s on a cold cache with 8s of budget, so the first
+ * page of a paper can be cancelled by a busy database. Two retries with a
+ * growing pause let it through instead of failing the whole unit.
+ */
+export const retryOnTimeout = async <T>(
+  work: () => Promise<T>,
+  options: { retries?: number; baseDelayMs?: number; sleep?: (ms: number) => Promise<void> } = {}
+): Promise<T> => {
+  const retries = options.retries ?? 2;
+  const baseDelayMs = options.baseDelayMs ?? 500;
+  const sleep =
+    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  let attempt = 0;
+  for (;;) {
+    try {
+      return await work();
+    } catch (error) {
+      if (!isStatementTimeout(error) || attempt >= retries) throw error;
+      attempt += 1;
+      await sleep(baseDelayMs * 2 ** (attempt - 1));
+    }
+  }
+};
+
+/** Every visible row of one paper, paged through the student RPC.
+ *
+ * Pages are fetched one after another — a paper's page N+1 only starts when N
+ * is in, so a retry restarts that page and nothing else.
+ */
 const loadPaperRows = async (paperId: string): Promise<any[]> => {
   const { supabase } = await import('@/shared/lib/supabase');
   const rpc = supabase as unknown as {
@@ -65,23 +109,34 @@ const loadPaperRows = async (paperId: string): Promise<any[]> => {
   const rows: any[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const offset = rows.length;
-    const { data, error } = await rpc.rpc(
-      'get_student_question_bank_v3',
-      buildQuestionBankV3Args(
-        {
-          ...DEFAULT_QUESTION_BANK_FILTERS,
-          level: 'admission',
-          allTracks: true,
-          examId: paperId,
-        },
-        offset,
-        PAGE_LIMIT
-      )
-    );
+    const pageRows = await retryOnTimeout(async () => {
+      const { data, error } = await rpc.rpc(
+        'get_student_question_bank_v3',
+        buildQuestionBankV3Args(
+          {
+            ...DEFAULT_QUESTION_BANK_FILTERS,
+            level: 'admission',
+            allTracks: true,
+            examId: paperId,
+          },
+          offset,
+          PAGE_LIMIT
+        )
+      );
 
-    if (error) throw new Error(`question bank RPC: ${readRpcError(error)}`);
+      if (error) {
+        // Keep the driver error object so the timeout code survives, and put
+        // the RPC name in the message the card prints.
+        const wrapped = new Error(`question bank RPC: ${readRpcError(error)}`) as Error & {
+          code?: unknown;
+        };
+        wrapped.code = (error as { code?: unknown })?.code;
+        throw wrapped;
+      }
 
-    const pageRows = asArray(data);
+      return asArray(data);
+    });
+
     rows.push(...pageRows);
 
     if (pageRows.length < PAGE_LIMIT) break;

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OfflineDownloadError, downloadUnit, type DownloadablePaper } from './unitDownload';
+import {
+  MAX_CONCURRENT_PAPERS,
+  OfflineDownloadError,
+  downloadUnit,
+  type DownloadablePaper,
+} from './unitDownload';
+import { isStatementTimeout, retryOnTimeout } from './paperContent';
 import { setOfflineContentStore, type OfflineContentStore } from './store';
 import type {
   OfflineAttemptRecord,
@@ -246,4 +252,79 @@ test('a storage failure is reported as the storage step, not as a fetch failure'
       return true;
     }
   );
+});
+
+test('papers are fetched at most two at a time', async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const store = new MemoryStore();
+
+  await runDownload(store, 'papers', {
+    loadPaper: async (paper) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      return payloadFor(paper);
+    },
+  });
+
+  assert.equal(peak <= MAX_CONCURRENT_PAPERS, true, `peak ${peak} > ${MAX_CONCURRENT_PAPERS}`);
+  assert.equal(peak > 1, true, 'papers are actually fetched in parallel');
+  assert.equal((await store.listPapers('jnu-a', 'papers')).length, 10);
+});
+
+
+test('a statement timeout is retried twice with a growing pause, then gives up', async () => {
+  const timeout = Object.assign(new Error('canceling statement due to statement timeout'), {
+    code: '57014',
+  });
+  const pauses: number[] = [];
+  let calls = 0;
+
+  const value = await retryOnTimeout(
+    async () => {
+      calls += 1;
+      if (calls < 3) throw timeout;
+      return 'ok';
+    },
+    { sleep: async (ms) => void pauses.push(ms) }
+  );
+
+  assert.equal(value, 'ok');
+  assert.equal(calls, 3);
+  assert.deepEqual(pauses, [500, 1000]);
+
+  let attempts = 0;
+  await assert.rejects(
+    () =>
+      retryOnTimeout(
+        async () => {
+          attempts += 1;
+          throw timeout;
+        },
+        { sleep: async () => undefined }
+      ),
+    /statement timeout/
+  );
+  assert.equal(attempts, 3, 'original call plus two retries');
+});
+
+test('a real error is not retried', async () => {
+  let calls = 0;
+  await assert.rejects(
+    () =>
+      retryOnTimeout(
+        async () => {
+          calls += 1;
+          throw Object.assign(new Error('permission denied for table questions'), {
+            code: '42501',
+          });
+        },
+        { sleep: async () => undefined }
+      ),
+    /permission denied/
+  );
+  assert.equal(calls, 1);
+  assert.equal(isStatementTimeout({ message: 'petit something else' }), false);
 });
