@@ -16,8 +16,8 @@
   placeholders, and the header showed "Unknown" for nulls.
 - Real identities: installed APK `1.0.5` (`android/app/build.gradle`),
   deployed website `1.0.5` (`/version.json`), OTA pointer separately.
-- `https://porokhbd.vercel.app/downloads/porokh.apk` returns `200` but
-  `content-type: text/html` and the SPA `index.html` — the APK is **not**
+- The retired Vercel deployment's `/downloads/porokh.apk` returned `200` but
+  `content-type: text/html` and the SPA `index.html` — the APK was **not**
   actually hosted there. The admin must surface this instead of pretending.
 
 ## Tasks
@@ -58,8 +58,8 @@
 - NOT runtime-verified: no `porokh-backend/.env` in this checkout, so the API,
   admin reply flow, notifications and the live Version Management save could
   not be exercised end to end. Nothing was deployed.
-- `https://porokhbd.vercel.app/downloads/porokh.apk` returns the SPA HTML, not
-  an APK; the admin now shows that as a warning. The file still needs to be
-  uploaded.
+- The retired Vercel deployment's `/downloads/porokh.apk` returned the SPA
+  HTML, not an APK; the admin now shows that as a warning. The file still
+  needs to be uploaded.
 - Admin replies keep `author_role = 'staff'` (the existing DB constraint and
   UI contract); it is the admin role in this schema.
