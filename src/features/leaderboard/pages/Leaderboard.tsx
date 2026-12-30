@@ -6,6 +6,7 @@ import { LeagueHeader } from '../components/LeagueHeader';
 import LeaderboardSkeleton from '../components/LeaderboardSkeleton';
 import { useLeaderboard, useLeaguesConfig } from '../hooks/useLeaderboard';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { useLanguage } from '@/shared/i18n/LanguageProvider';
 
 interface UserWithXP {
   id?: string;
@@ -15,6 +16,7 @@ interface UserWithXP {
 
 const Leaderboard: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const { data: leagues = [], isLoading: isLeaguesLoading } = useLeaguesConfig();
 
   const [stableTotalXP, setStableTotalXP] = useState<number | null>(null);
@@ -125,7 +127,12 @@ const Leaderboard: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen font-['Noto_Sans_Bengali'] pb-24 pt-[135px] bg-app text-text-primary">
+    <div
+      className={`w-full min-h-screen font-bengali bg-app text-text-primary ${
+        !isLocked && currentUser ? 'pb-40' : 'pb-24'
+      }`}
+      style={{ paddingTop: 'calc(135px + env(safe-area-inset-top, 0px))' }}
+    >
       <LeagueHeader
         selectedLeagueIndex={selectedLeagueIndex}
         selectedLeague={selectedLeague}
@@ -145,17 +152,25 @@ const Leaderboard: React.FC = () => {
         {isLeaderboardLoading ? (
           <LeaderboardSkeleton rowsOnly />
         ) : (
-          <div className="space-y-2.5">
-            {leaderboardData.map((leaderboardUser, index) => (
-              <UserRow key={leaderboardUser.id} user={leaderboardUser} index={index} />
-            ))}
-          </div>
+          leaderboardData.length > 0 ? (
+            <div className="space-y-2.5">
+              {leaderboardData.map((leaderboardUser, index) => (
+                <UserRow key={leaderboardUser.id} user={leaderboardUser} index={index} />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-border-color bg-card-bg px-4 py-8 text-center text-sm text-text-secondary">
+              {t('leaderboard.empty')}
+            </p>
+          )
         )}
       </div>
 
       {!isLocked && currentUser && (
-        <div className="fixed bottom-[80px] md:bottom-4 left-0 right-0 z-40 px-3 pointer-events-none">
-          <div className="max-w-md mx-auto backdrop-blur-md rounded-xl border-t p-1 pointer-events-auto bg-surface-elevated border-primary/50 shadow-xl">
+        <div
+          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-40 px-3 pointer-events-none"
+        >
+          <div className="max-w-md mx-auto rounded-xl border p-1 pointer-events-auto bg-surface-elevated border-border-color shadow-lg">
             <UserRow user={currentUser} index={999} isFooter={true} />
           </div>
         </div>

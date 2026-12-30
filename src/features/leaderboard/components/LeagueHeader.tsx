@@ -52,7 +52,10 @@ export const LeagueHeader: React.FC<Props> = ({
   const gradientColors = getLeagueGradientColors(selectedLeagueIndex);
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md border-b shadow-xl transition-all duration-300 bg-surface-elevated border-border-color">
+    <div
+      className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md border-b shadow-xl transition-all duration-300 bg-surface-elevated border-border-color"
+      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+    >
       {/* Carousel Row */}
       <div className="flex items-center justify-between px-4 pt-3 pb-2 h-[110px]">
           
@@ -61,13 +64,12 @@ export const LeagueHeader: React.FC<Props> = ({
             aria-label={t('leaderboard.previousLeague')}
             disabled={!prevLeague}
             className={`
-              relative flex flex-col items-center justify-center w-14 h-14 rounded-full transition-all duration-300 outline-none
+              relative flex flex-col items-center justify-center w-14 h-14 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring
               ${prevLeague ? 'cursor-pointer active:scale-90 hover:bg-secondary opacity-100' : 'invisible pointer-events-none opacity-0'}
             `}
           >
             {prevLeague && (
                 <>
-                  <div className="absolute inset-0 blur-xl rounded-full bg-primary/20"></div>
                   <div className="relative z-10 flex flex-col items-center">
                       {prevLeague.badge_url && (
                         <img 
@@ -124,7 +126,7 @@ export const LeagueHeader: React.FC<Props> = ({
                     </svg>
                 </div>
                 
-                <h2 className="text-lg font-bold tracking-wide mt-1 text-shadow-sm text-text-primary">
+                <h2 className="text-lg font-bold mt-1 text-text-primary">
                   {language === 'en' ? selectedLeague.name_en || selectedLeague.name_bn : selectedLeague.name_bn}
                 </h2>
               </motion.div>
@@ -136,13 +138,12 @@ export const LeagueHeader: React.FC<Props> = ({
             aria-label={t('leaderboard.nextLeague')}
             disabled={!nextLeague}
             className={`
-              relative flex flex-col items-center justify-center w-14 h-14 rounded-full transition-all duration-300 outline-none
+              relative flex flex-col items-center justify-center w-14 h-14 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring
               ${nextLeague ? 'cursor-pointer active:scale-90 hover:bg-secondary opacity-100' : 'invisible pointer-events-none opacity-0'}
             `}
           >
             {nextLeague && (
                 <>
-                  <div className="absolute inset-0 blur-xl rounded-full bg-primary/20"></div>
                   <div className="relative z-10 flex flex-col items-center">
                       {nextLeague.badge_url && (
                         <img 
@@ -165,11 +166,11 @@ export const LeagueHeader: React.FC<Props> = ({
                       initial={{ width: 0 }}
                       animate={{ width: `${progressPercentage}%` }}
                       transition={{ duration: 1, ease: "easeOut" }}
-                      className={`h-full rounded-full ${!isLocked ? 'bg-gradient-to-r from-primary to-accent' : 'bg-border-color'}`}
+                      className={`h-full rounded-full ${!isLocked ? 'bg-primary' : 'bg-border-color'}`}
                   />
               </div>
               {!isLocked && isCurrentLeague && (
-                  <p className="text-center text-[10px] mt-1 text-text-secondary">
+                  <p className="text-center text-xs mt-1 text-text-secondary">
                       {t('leaderboard.nextProgress', { points: pointsNeeded })}
                   </p>
               )}

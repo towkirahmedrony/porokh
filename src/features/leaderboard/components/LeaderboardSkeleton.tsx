@@ -58,7 +58,10 @@ const LeaderboardSkeleton: React.FC<LeaderboardSkeletonProps> = ({ rowsOnly = fa
   }
 
   return (
-    <div className="w-full min-h-screen font-['Noto_Sans_Bengali'] pb-24 pt-[135px] bg-app text-text-primary">
+    <div
+      className="w-full min-h-screen font-bengali pb-40 bg-app text-text-primary"
+      style={{ paddingTop: 'calc(135px + env(safe-area-inset-top, 0px))' }}
+    >
       <section className="relative overflow-hidden border-b border-primary/10 bg-surface/60 px-4 pb-7 pt-5">
         <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
 
@@ -122,7 +125,7 @@ const LeaderboardSkeleton: React.FC<LeaderboardSkeletonProps> = ({ rowsOnly = fa
         <SkeletonUserRow />
       </div>
 
-      <div className="fixed bottom-[80px] md:bottom-4 left-0 right-0 z-40 px-3 pointer-events-none">
+      <div className="fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-40 px-3 pointer-events-none">
         <div className="max-w-md mx-auto rounded-2xl border border-primary/15 bg-surface-elevated/95 p-1 shadow-xl backdrop-blur-md">
           <SkeletonUserRow active footer />
         </div>
