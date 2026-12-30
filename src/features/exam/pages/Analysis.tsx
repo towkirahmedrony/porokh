@@ -18,6 +18,7 @@ import ReportModal, {
 } from '@/shared/components/feedback/ReportModal';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { apiClient } from '@/shared/lib/apiClient';
+import { buildOfflineResult } from '@/features/offline-content/offlineExamSource';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
 import {
@@ -144,9 +145,12 @@ const Analysis: React.FC = () => {
 
       const fetched =
         resultOutcome.status === 'fulfilled' ? resultOutcome.value?.data?.data : null;
+      // An attempt taken offline is graded on the device; until it syncs there
+      // is no server result to read, so the same screen shows the local one.
+      const resolved = fetched ?? (await buildOfflineResult(id));
 
-      if (fetched) {
-        setResult(fetched as ExamResultPayload);
+      if (resolved) {
+        setResult(resolved as ExamResultPayload);
       }
 
       if (
@@ -161,7 +165,7 @@ const Analysis: React.FC = () => {
         if (found) setHistorySummary(found);
       }
 
-      if (!fetched) setLoadFailed(true);
+      if (!resolved) setLoadFailed(true);
       setIsLoading(false);
     };
 

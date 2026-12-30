@@ -84,9 +84,6 @@ const AdmissionExamPage = lazy(() =>
   import('@/features/admission/pages/AdmissionExamPage')
 );
 
-// Downloaded paper: exams with no connection (native app only).
-const OfflineExamPage = lazy(() => import('@/features/offline-content/pages/OfflineExamPage'));
-
 // AI Chat Integration (Lazy Loaded)
 const AIChatPage = lazy(() => import('@/features/ai/pages/AIChatPage'));
 
@@ -500,15 +497,6 @@ const AppRoutes: React.FC = () => {
           element={
             <PermissionGuard>
               <AdmissionExamPage />
-            </PermissionGuard>
-          }
-        />
-
-        <Route
-          path="/offline/exam/:paperId"
-          element={
-            <PermissionGuard>
-              <OfflineExamPage />
             </PermissionGuard>
           }
         />

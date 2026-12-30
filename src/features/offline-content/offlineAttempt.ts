@@ -101,6 +101,26 @@ export const startOfflineAttempt = async (input: {
   return attempt;
 };
 
+/**
+ * The attempt a student already has open on this paper, or a new one.
+ *
+ * One paper, one open attempt: leaving the exam and coming back resumes the
+ * same id, so the queued submission can only ever sync once.
+ */
+export const resumeOrStartOfflineAttempt = async (
+  userId: string,
+  paper: OfflinePaperRecord
+): Promise<OfflineAttemptRecord> => {
+  const store = await getOfflineContentStore();
+  const attempts = await store.listAttempts(userId);
+  const open = attempts.find(
+    (item) => item.paperId === paper.paperId && item.status === 'in_progress'
+  );
+  if (open) return open;
+
+  return startOfflineAttempt({ userId, paper });
+};
+
 /** Saves one answer immediately — the whole point of an offline exam. */
 export const saveOfflineAnswer = async (
   attemptId: string,

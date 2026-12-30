@@ -18,6 +18,8 @@ import {
 import { useAdmissionExamPaper } from '../hooks/useAdmissionCatalog';
 import { useAdmissionExamSession } from '../hooks/useAdmissionExamSession';
 import { useOfflineExam } from '@/features/exam/offline/useOfflineExam';
+import { useOfflineSync } from '@/features/offline-content/useOfflineSync';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { AdmissionExamSkeleton } from '../components/AdmissionSkeleton';
 import AdmissionExamQuestionCard from '../components/AdmissionExamQuestionCard';
 import { AdmissionQuestionNavigator } from '../components/AdmissionQuestionNavigator';
@@ -90,8 +92,13 @@ const AdmissionExamPage: React.FC = () => {
   const paperQuery = useAdmissionExamPaper(examId);
   const session = useAdmissionExamSession(examId);
   const offline = useOfflineExam();
-  const { attempt, questions, submit, saveDraft, isSubmitting, isOfflineMode } =
+  const { user } = useAuth();
+  const { attempt, questions, submit, saveDraft, saveAnswer, isSubmitting, isOfflineMode } =
     session;
+
+  // A finished offline attempt is pushed as soon as the device is online — the
+  // same sync the download card runs, idempotent on the attempt id.
+  useOfflineSync(user?.id ?? null);
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -469,12 +476,10 @@ const AdmissionExamPage: React.FC = () => {
       // Durable local persistence so a reload/restart never loses the answer,
       // even while offline. Failures surface only through the retry path.
       if (attempt?.id && (!offline.isOnline || isOfflineMode)) {
-        void offline
-          .saveAnswer(attempt.id, questionId, String(optionId))
-          .catch(() => {});
+        void Promise.resolve(saveAnswer(questionId, String(optionId))).catch(() => {});
       }
     },
-    [attempt?.id, offline.isOnline, offline.saveAnswer, isOfflineMode]
+    [attempt?.id, offline.isOnline, saveAnswer, isOfflineMode]
   );
 
   if (!examId) {

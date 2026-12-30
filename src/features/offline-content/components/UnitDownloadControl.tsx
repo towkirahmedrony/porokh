@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
 import { Download, CheckCircle2, RefreshCw, Trash2, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
+import { localizeDigits } from '@/shared/i18n/messages';
 import { useUnitDownload } from '../useUnitDownload';
 import { useOfflineSync } from '../useOfflineSync';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { getOfflineContentStore } from '../store';
 import type { DownloadablePaper } from '../unitDownload';
 import type { OfflineContentKind } from '../types';
 
@@ -22,8 +21,10 @@ export interface UnitDownloadControlProps {
  * "Save offline" for one admission unit.
  *
  * Rendered only inside the native app — `useUnitDownload().available` is false
- * on the website, so the download UI never exists there. The button is the
- * whole offline feature surface: download, progress, status, update, delete.
+ * on the website, so the download UI never exists there. The card is only the
+ * download's own state — progress, status, update, delete. Starting an exam is
+ * never done here: the unit's ordinary paper cards and search are the entry
+ * point whether the papers are on the device or on the server.
  */
 const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
   unitId,
@@ -35,40 +36,8 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const bn = language === 'bn';
-  const navigate = useNavigate();
   const download = useUnitDownload({ unitId, kind, unitName, universityName, papers });
   const [confirming, setConfirming] = useState(false);
-  const [offlinePapers, setOfflinePapers] = useState<Array<{ id: string; title: string }>>([]);
-
-  // Downloaded papers are the entry point to the offline exam runner.
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      if (!download.record) {
-        setOfflinePapers([]);
-        return;
-      }
-      try {
-        const store = await getOfflineContentStore();
-        const list = await store.listPapers(unitId, kind);
-        if (cancelled) return;
-        setOfflinePapers(
-          list.map((paper) => ({
-            id: paper.paperId,
-            title: bn
-              ? paper.payload.paper?.title || paper.paperId
-              : paper.payload.paper?.titleEn || paper.payload.paper?.title || paper.paperId,
-          }))
-        );
-      } catch {
-        if (!cancelled) setOfflinePapers([]);
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [download.record, unitId, kind, bn]);
 
   // Any queued offline attempt is pushed as soon as the device is online.
   useOfflineSync(user?.id ?? null);
@@ -91,7 +60,7 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
           </p>
           <p className="mt-0.5 font-['Noto_Sans_Bengali'] text-[11px] leading-[1.6] text-text-secondary">
             {record
-              ? `${t('offline.paperCount', { count: String(record.paperCount) })} · ${t('offline.questionCount', { count: String(record.questionCount) })}`
+              ? `${t('offline.paperCount', { count: localizeDigits(String(record.paperCount), language) })} · ${t('offline.questionCount', { count: localizeDigits(String(record.questionCount), language) })}`
               : t('offline.hint')}
           </p>
         </div>
@@ -176,26 +145,6 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
               {t('offline.delete')}
             </button>
           )}
-        </div>
-      ) : null}
-
-      {offlinePapers.length > 0 ? (
-        <div className="mt-3 space-y-1.5">
-          {offlinePapers.map((paper) => (
-            <button
-              key={paper.id}
-              type="button"
-              onClick={() => navigate(`/offline/exam/${encodeURIComponent(paper.id)}`)}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-card-border px-3 py-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            >
-              <span className="min-w-0 flex-1 truncate font-['Noto_Sans_Bengali'] text-[12px] font-semibold text-text-primary">
-                {paper.title}
-              </span>
-              <span className="shrink-0 text-[11px] font-semibold text-primary">
-                {bn ? 'শুরু করো' : 'Start'}
-              </span>
-            </button>
-          ))}
         </div>
       ) : null}
 
