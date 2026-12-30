@@ -19,6 +19,10 @@ interface Props {
   rootRef?: React.Ref<HTMLDivElement>;
 }
 
+// Bundled icons are the fallback when a level has no badge_url in levels_master.
+const leagueBadgeSrc = (league: League) =>
+  league.badge_url || `/league-icons/level-${league.id}.svg`;
+
 // ১০টি লেভেলের জন্য নতুন কালার গ্রেডিয়েন্ট লজিক
 const getLeagueGradientColors = (index: number) => {
   switch (index) {
@@ -72,13 +76,11 @@ export const LeagueHeader: React.FC<Props> = ({
             {prevLeague && (
                 <>
                   <div className="relative z-10 flex flex-col items-center">
-                      {prevLeague.badge_url && (
-                        <img 
-                            src={prevLeague.badge_url} 
-                            className="w-10 h-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] filter brightness-110 object-contain" 
-                            alt={t('leaderboard.previousLeague')}
-                        />
-                      )}
+                      <img
+                          src={leagueBadgeSrc(prevLeague)}
+                          className="w-10 h-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] filter brightness-110 object-contain"
+                          alt={t('leaderboard.previousLeague')}
+                      />
                       <ChevronLeft className="w-6 h-6 -mt-1 drop-shadow-md stroke-[3] text-text-primary" />
                   </div>
                 </>
@@ -110,9 +112,7 @@ export const LeagueHeader: React.FC<Props> = ({
                       {isLocked ? (
                           <Lock className="w-6 h-6 text-text-secondary" />
                       ) : (
-                          selectedLeague.badge_url && (
-                            <img src={selectedLeague.badge_url} className="w-8 h-8 drop-shadow-md object-contain" alt="" />
-                          )
+                          <img src={leagueBadgeSrc(selectedLeague)} className="w-8 h-8 drop-shadow-md object-contain" alt="" />
                       )}
                     </div>
 
@@ -143,13 +143,11 @@ export const LeagueHeader: React.FC<Props> = ({
             {nextLeague && (
                 <>
                   <div className="relative z-10 flex flex-col items-center">
-                      {nextLeague.badge_url && (
-                        <img 
-                            src={nextLeague.badge_url} 
-                            className="w-10 h-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] filter brightness-110 object-contain" 
-                            alt={t('leaderboard.nextLeague')}
-                        />
-                      )}
+                      <img
+                          src={leagueBadgeSrc(nextLeague)}
+                          className="w-10 h-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] filter brightness-110 object-contain"
+                          alt={t('leaderboard.nextLeague')}
+                      />
                       <ChevronRight className="w-6 h-6 -mt-1 drop-shadow-md stroke-[3] text-text-primary" />
                   </div>
                 </>
