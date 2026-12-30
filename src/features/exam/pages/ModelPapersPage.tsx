@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import BottomNav from '@/shared/components/layout/BottomNav';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { pickLang } from '@/shared/i18n/localize';
@@ -60,7 +61,7 @@ const ModelPapersPage: React.FC = () => {
         onBack={() => navigate(modelTrackPath(track))}
       />
 
-      <main className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-10 pt-4">
+      <main className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-24 md:pb-10 pt-4">
         {papersQuery.isLoading ? (
           Array.from({ length: 3 }).map((_, index) => (
             <div key={`paper-skeleton-${index}`} className="rounded-2xl bg-card-bg p-4">
@@ -95,6 +96,7 @@ const ModelPapersPage: React.FC = () => {
       </main>
 
       <PaperLauncher paper={selectedPaper} onClose={() => setSelectedPaper(null)} />
+      <BottomNav />
     </div>
   );
 };

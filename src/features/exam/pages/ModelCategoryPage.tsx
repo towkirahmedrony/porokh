@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
+import BottomNav from '@/shared/components/layout/BottomNav';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { useStage } from '@/features/stage/hooks/useStage';
@@ -42,7 +43,7 @@ const ModelCategoryPage: React.FC = () => {
         onBack={() => navigate('/dashboard/home')}
       />
 
-      <main className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-10 pt-5">
+      <main className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-24 md:pb-10 pt-5">
         <h2 className="font-['Noto_Sans_Bengali'] text-xl font-bold text-text-primary">
           {t('exam.modelChooseTrack')}
         </h2>
@@ -105,6 +106,7 @@ const ModelCategoryPage: React.FC = () => {
           );
         })}
       </main>
+      <BottomNav />
     </div>
   );
 };

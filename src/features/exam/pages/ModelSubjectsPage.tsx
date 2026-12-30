@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import BottomNav from '@/shared/components/layout/BottomNav';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { getIconByName } from '@/shared/utils/iconMapper';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
@@ -50,7 +51,7 @@ const ModelSubjectsPage: React.FC = () => {
         onBack={() => navigate('/exams/model')}
       />
 
-      <main className="mx-auto w-full max-w-4xl space-y-5 px-4 pb-10 pt-4">
+      <main className="mx-auto w-full max-w-4xl space-y-5 px-4 pb-24 md:pb-10 pt-4">
         {summaryQuery.isError ? (
           <div className="rounded-2xl bg-card-bg px-4 py-6 text-center">
             <p className="text-sm font-medium text-text-primary">{t('exam.papersLoadError')}</p>
@@ -147,6 +148,7 @@ const ModelSubjectsPage: React.FC = () => {
       </main>
 
       <PaperLauncher paper={selectedPaper} onClose={() => setSelectedPaper(null)} />
+      <BottomNav />
     </div>
   );
 };

@@ -151,14 +151,18 @@
     @apply bg-app text-text-primary font-sans;
   }
 
-  /* A control is never underlined by the browser's own link style, and a
-     control that happens to be an anchor still needs an explicit no-underline
-     in the WebView. Deliberate `.underline` utilities keep working: they sit
-     in the utilities layer and outrank this rule. */
+  /* Clickable controls are never underlined by the browser's own link or
+     button style in the WebView (Android WebView underlines button text and
+     propagates it to descendants). Deliberate `.underline` utilities keep
+     working: they sit in the utilities layer and outrank this rule. */
   a,
   a:visited,
   a:hover,
-  a:focus {
+  a:focus,
+  button,
+  button:focus,
+  [role="button"],
+  [role="button"]:focus {
     text-decoration: none;
   }
 
