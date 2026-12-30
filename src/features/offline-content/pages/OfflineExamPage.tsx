@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
+import MathDisplay from '@/shared/components/content/MathDisplay';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { getOfflineContentStore } from '../store';
 import { gradePaper, saveOfflineAnswer, startOfflineAttempt, submitOfflineAttemptLocally } from '../offlineAttempt';
@@ -141,6 +142,13 @@ const OfflineExamPage: React.FC = () => {
   const selected = attempt?.answers[String(question.id)] ?? null;
   const correct = answerKey.get(String(question.id)) ?? [];
   const options = (question.options ?? []) as Array<Record<string, any>>;
+  // A downloaded image is stored as a data URL, a remote one still points at
+  // its host; the same <img> renders both.
+  const bodyImageUrl = (question.body as { image_url?: string | null } | undefined)?.image_url ?? null;
+  // The stimulus a question belongs to, when the payload carries one.
+  const comprehension = question.comprehension as
+    | { body?: string | null; image_url?: string | null }
+    | undefined;
 
   return (
     <div
@@ -172,9 +180,32 @@ const OfflineExamPage: React.FC = () => {
         {index + 1} / {questions.length}
       </p>
 
-      <p className="mt-2 font-['Noto_Sans_Bengali'] text-[15px] leading-[1.8] text-text-primary">
-        {String(question.body?.text_bn ?? question.body?.text_en ?? '')}
-      </p>
+      {comprehension?.body ? (
+        <div className="mt-2 rounded-xl border border-card-border bg-surface p-3">
+          {comprehension.image_url ? (
+            <img
+              src={String(comprehension.image_url)}
+              alt=""
+              className="mb-3 max-h-64 w-full rounded-lg border border-card-border bg-surface-elevated object-contain"
+            />
+          ) : null}
+          <div className="font-['Noto_Sans_Bengali'] text-[14px] leading-relaxed text-text-secondary">
+            <MathDisplay content={String(comprehension.body)} />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-2 font-['Noto_Sans_Bengali'] text-[15px] leading-[1.8] text-text-primary">
+        <MathDisplay content={String(question.body?.text_bn ?? question.body?.text_en ?? '')} />
+      </div>
+
+      {bodyImageUrl ? (
+        <img
+          src={bodyImageUrl}
+          alt=""
+          className="mt-2 max-h-72 w-full rounded-lg border border-card-border bg-surface object-contain"
+        />
+      ) : null}
 
       <div className="mt-3 space-y-2">
         {options.map((option) => {
@@ -202,8 +233,15 @@ const OfflineExamPage: React.FC = () => {
             >
               {reveal ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : null}
               {wrongPick ? <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" /> : null}
-              <span className="font-['Noto_Sans_Bengali'] text-text-primary">
-                {String(option.text_bn ?? option.text_en ?? '')}
+              <span className="min-w-0 flex-1 font-['Noto_Sans_Bengali'] text-text-primary">
+                <MathDisplay content={String(option.text_bn ?? option.text_en ?? '')} />
+                {option.image_url ? (
+                  <img
+                    src={String(option.image_url)}
+                    alt=""
+                    className="mt-2 max-h-32 rounded-md border border-card-border object-contain"
+                  />
+                ) : null}
               </span>
             </button>
           );
@@ -211,9 +249,11 @@ const OfflineExamPage: React.FC = () => {
       </div>
 
       {submitted && (question.explanation as any) ? (
-        <p className="mt-3 rounded-xl border border-card-border bg-surface-elevated p-3 font-['Noto_Sans_Bengali'] text-[13px] leading-[1.8] text-text-secondary">
-          {String((question.explanation as any).bn ?? (question.explanation as any).en ?? '')}
-        </p>
+        <div className="mt-3 rounded-xl border border-card-border bg-surface-elevated p-3 font-['Noto_Sans_Bengali'] text-[13px] leading-[1.8] text-text-secondary">
+          <MathDisplay
+            content={String((question.explanation as any).bn ?? (question.explanation as any).en ?? '')}
+          />
+        </div>
       ) : null}
 
       {submitted && grade ? (

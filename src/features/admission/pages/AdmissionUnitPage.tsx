@@ -10,6 +10,7 @@ import AdmissionPaperRow from '../components/AdmissionPaperRow';
 import UniversityLogo from '../components/UniversityLogo';
 import { useAdmissionUnitHub } from '../hooks/useAdmissionHub';
 import UnitDownloadControl from '@/features/offline-content/components/UnitDownloadControl';
+import type { DownloadablePaper } from '@/features/offline-content/unitDownload';
 import UnitModePillDock from '@/shared/components/layout/UnitModePillDock';
 
 /**
@@ -118,6 +119,23 @@ const AdmissionUnitPage: React.FC = () => {
 
   const pastPapersHref = `/question-bank/unit/${encodeURIComponent(content.unit.id)}`;
 
+  // The same shape the past-question tab hands the download card, so one card
+  // and one service serve both tabs.
+  const downloadablePapers: DownloadablePaper[] = modelTests.map((paper) => ({
+    id: paper.id,
+    title: paper.title,
+    titleEn: paper.titleEn,
+    examYearLabel: paper.examYearLabel,
+    examSession: paper.examSession,
+    isPremium: paper.isPremium,
+    startTime: paper.startTime,
+    endTime: paper.endTime,
+    questionCount: paper.questionCount,
+    durationMin: paper.durationMin,
+    totalMarks: paper.totalMarks,
+    negativeMarks: paper.defaultNegativeMarks,
+  }));
+
   return (
     <div className="min-h-full bg-app pb-[calc(104px+env(safe-area-inset-bottom,0px))]">
       <div className="mx-auto w-full max-w-3xl px-3 pt-1">
@@ -166,9 +184,10 @@ const AdmissionUnitPage: React.FC = () => {
         {/* Native only: the component itself renders nothing on the website. */}
         <UnitDownloadControl
           unitId={content.unit.id}
+          kind="models"
           unitName={unitName}
           universityName={universityName}
-          papers={modelTests}
+          papers={downloadablePapers}
         />
 
         {modelTests.length === 0 ? (

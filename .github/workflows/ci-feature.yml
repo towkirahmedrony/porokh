@@ -1,0 +1,43 @@
+name: CI (feature branch)
+
+# The offline-download work is developed on a branch where nothing is built
+# locally: this runs the same gates as `ci.yml` (typecheck, unit tests, build)
+# on every push to that branch, so a failure is visible without a PR.
+on:
+  push:
+    branches:
+      - feat/offline-download
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Require VITE_API_URL
+        run: |
+          if [ -z "${VITE_API_URL:-}" ]; then
+            echo "::error::VITE_API_URL repository variable is required; the source has no backend URL fallback."
+            exit 1
+          fi
+
+      - name: Build (tsc + vite)
+        run: npm run build

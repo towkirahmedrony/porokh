@@ -5,6 +5,8 @@ import { ChevronLeft, RefreshCw, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
 import UnitModePillDock from '@/shared/components/layout/UnitModePillDock';
+import UnitDownloadControl from '@/features/offline-content/components/UnitDownloadControl';
+import type { DownloadablePaper } from '@/features/offline-content/unitDownload';
 import UniversityLogo from '@/features/admission/components/UniversityLogo';
 import { useAdmissionHubCatalog } from '@/features/admission/hooks/useAdmissionHub';
 import { usePastPaperCatalog } from '../hooks/usePastPaperCatalog';
@@ -114,6 +116,25 @@ export default function QuestionBankUnitPapers() {
     0
   );
 
+  // The same shape the model-test tab hands the download card, so one card and
+  // one service serve both tabs.
+  const downloadablePapers = useMemo<DownloadablePaper[]>(
+    () =>
+      (unit?.papers ?? []).map((paper) => ({
+        id: paper.id,
+        title: paper.title,
+        titleEn: paper.titleEn,
+        examYearLabel: paper.yearLabel,
+        examSession: paper.examSession,
+        isPremium: paper.isPremium,
+        questionCount: paper.questionCount,
+        durationMin: paper.durationMin,
+        totalMarks: paper.totalMarks,
+        negativeMarks: paper.negativeMarks,
+      })),
+    [unit]
+  );
+
   const handleBack = () => {
     if (window.history.state?.idx > 0) {
       navigate(-1);
@@ -187,6 +208,17 @@ export default function QuestionBankUnitPapers() {
             </p>
           ) : null}
         </div>
+
+        {/* Native only: the component itself renders nothing on the website. */}
+        {unit && unit.papers.length > 0 ? (
+          <UnitDownloadControl
+            unitId={unit.id}
+            kind="papers"
+            unitName={unitDisplayName}
+            universityName={institutionDisplayName ?? ''}
+            papers={downloadablePapers}
+          />
+        ) : null}
 
         {isError ? (
           <div role="alert" className="mt-4 rounded-2xl border border-border-color bg-card-bg px-4 py-6 text-center">

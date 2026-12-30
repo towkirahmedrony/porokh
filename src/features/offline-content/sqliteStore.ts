@@ -2,6 +2,7 @@ import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@cap
 import type { OfflineContentStore } from './store';
 import type {
   OfflineAttemptRecord,
+  OfflineContentKind,
   OfflinePaperRecord,
   UnitDownloadRecord,
 } from './types';
@@ -21,7 +22,7 @@ const DB_NAME = 'porokh_offline';
  *      or recreate a table that already holds downloaded papers or attempts;
  *   3. older app versions that open a newer file fail closed (see `init`).
  */
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const SCHEMA_VERSION = DB_VERSION;
 
 const SCHEMA_BASE = `
@@ -62,9 +63,50 @@ CREATE TABLE IF NOT EXISTS attempts (
 CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts (user_id);
 `;
 
+/**
+ * Version 2 keys a download by unit *and* kind, so a unit's past papers and its
+ * model tests are stored separately and one never replaces the other. Rows
+ * written by version 1 are model tests (the only download that existed), so
+ * they are carried over as `models`.
+ */
+const MIGRATION_V2 = `
+CREATE TABLE downloads_v2 (
+  unit_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  unit_name TEXT NOT NULL,
+  university_name TEXT NOT NULL,
+  manifest_version TEXT NOT NULL,
+  downloaded_at TEXT NOT NULL,
+  paper_count INTEGER NOT NULL,
+  question_count INTEGER NOT NULL,
+  PRIMARY KEY (unit_id, kind)
+);
+INSERT INTO downloads_v2
+  (unit_id, kind, user_id, unit_name, university_name, manifest_version, downloaded_at, paper_count, question_count)
+  SELECT unit_id, 'models', user_id, unit_name, university_name, manifest_version, downloaded_at, paper_count, question_count
+  FROM downloads;
+DROP TABLE downloads;
+ALTER TABLE downloads_v2 RENAME TO downloads;
+CREATE TABLE papers_v2 (
+  paper_id TEXT PRIMARY KEY,
+  unit_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  revision TEXT NOT NULL,
+  downloaded_at TEXT NOT NULL,
+  payload TEXT NOT NULL
+);
+INSERT INTO papers_v2 (paper_id, unit_id, kind, revision, downloaded_at, payload)
+  SELECT paper_id, unit_id, 'models', revision, downloaded_at, payload FROM papers;
+DROP TABLE papers;
+ALTER TABLE papers_v2 RENAME TO papers;
+CREATE INDEX IF NOT EXISTS idx_papers_unit_kind ON papers (unit_id, kind);
+`;
+
 /** Ordered, additive migrations. Version 1 is the base schema itself. */
 const MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
   { version: 1, sql: SCHEMA_BASE },
+  { version: 2, sql: MIGRATION_V2 },
 ];
 
 /**
@@ -137,6 +179,7 @@ export class SqliteContentStore implements OfflineContentStore {
     );
     return rows.map((row) => ({
       unitId: row.unit_id,
+      kind: row.kind === 'papers' ? 'papers' : 'models',
       userId: row.user_id,
       unitName: row.unit_name,
       universityName: row.university_name,
@@ -147,9 +190,13 @@ export class SqliteContentStore implements OfflineContentStore {
     }));
   }
 
-  async getDownload(userId: string, unitId: string): Promise<UnitDownloadRecord | null> {
+  async getDownload(
+    userId: string,
+    unitId: string,
+    kind: OfflineContentKind
+  ): Promise<UnitDownloadRecord | null> {
     const all = await this.listDownloads(userId);
-    return all.find((item) => item.unitId === unitId) ?? null;
+    return all.find((item) => item.unitId === unitId && item.kind === kind) ?? null;
   }
 
   async putUnitDownload(
@@ -161,10 +208,11 @@ export class SqliteContentStore implements OfflineContentStore {
     try {
       await db.run(
         `INSERT OR REPLACE INTO downloads
-         (unit_id, user_id, unit_name, university_name, manifest_version, downloaded_at, paper_count, question_count)
-         VALUES (?,?,?,?,?,?,?,?)`,
+         (unit_id, kind, user_id, unit_name, university_name, manifest_version, downloaded_at, paper_count, question_count)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
         [
           record.unitId,
+          record.kind,
           record.userId,
           record.unitName,
           record.universityName,
@@ -174,14 +222,18 @@ export class SqliteContentStore implements OfflineContentStore {
           record.questionCount,
         ]
       );
-      await db.run('DELETE FROM papers WHERE unit_id = ?', [record.unitId]);
+      await db.run('DELETE FROM papers WHERE unit_id = ? AND kind = ?', [
+        record.unitId,
+        record.kind,
+      ]);
       for (const paper of papers) {
         await db.run(
-          `INSERT OR REPLACE INTO papers (paper_id, unit_id, revision, downloaded_at, payload)
-           VALUES (?,?,?,?,?)`,
+          `INSERT OR REPLACE INTO papers (paper_id, unit_id, kind, revision, downloaded_at, payload)
+           VALUES (?,?,?,?,?,?)`,
           [
             paper.paperId,
             paper.unitId,
+            paper.kind,
             paper.revision,
             paper.downloadedAt,
             JSON.stringify(paper.payload),
@@ -195,11 +247,18 @@ export class SqliteContentStore implements OfflineContentStore {
     }
   }
 
-  async listPapers(unitId: string): Promise<OfflinePaperRecord[]> {
-    const rows = await this.rows<any>('SELECT * FROM papers WHERE unit_id = ?', [unitId]);
+  async listPapers(
+    unitId: string,
+    kind: OfflineContentKind
+  ): Promise<OfflinePaperRecord[]> {
+    const rows = await this.rows<any>(
+      'SELECT * FROM papers WHERE unit_id = ? AND kind = ?',
+      [unitId, kind]
+    );
     return rows.map((row) => ({
       paperId: row.paper_id,
       unitId: row.unit_id,
+      kind: row.kind === 'papers' ? 'papers' : 'models',
       revision: row.revision,
       downloadedAt: row.downloaded_at,
       payload: JSON.parse(row.payload),
@@ -213,16 +272,17 @@ export class SqliteContentStore implements OfflineContentStore {
     return {
       paperId: row.paper_id,
       unitId: row.unit_id,
+      kind: row.kind === 'papers' ? 'papers' : 'models',
       revision: row.revision,
       downloadedAt: row.downloaded_at,
       payload: JSON.parse(row.payload),
     };
   }
 
-  async deleteUnit(unitId: string): Promise<void> {
+  async deleteUnit(unitId: string, kind: OfflineContentKind): Promise<void> {
     const db = this.connection();
-    await db.run('DELETE FROM papers WHERE unit_id = ?', [unitId]);
-    await db.run('DELETE FROM downloads WHERE unit_id = ?', [unitId]);
+    await db.run('DELETE FROM papers WHERE unit_id = ? AND kind = ?', [unitId, kind]);
+    await db.run('DELETE FROM downloads WHERE unit_id = ? AND kind = ?', [unitId, kind]);
   }
 
   async putAttempt(attempt: OfflineAttemptRecord): Promise<void> {

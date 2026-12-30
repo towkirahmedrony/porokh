@@ -10,10 +10,16 @@ import {
   selectDownloadablePapers,
   type DownloadablePaper,
 } from './unitDownload';
-import type { UnitDownloadProgress, UnitDownloadRecord } from './types';
+import type {
+  OfflineContentKind,
+  UnitDownloadProgress,
+  UnitDownloadRecord,
+} from './types';
 
 export interface UseUnitDownloadInput {
   unitId: string;
+  /** 'papers' for the past-question tab, 'models' for the model-test tab. */
+  kind: OfflineContentKind;
   unitName: string;
   universityName: string;
   papers: DownloadablePaper[];
@@ -61,13 +67,14 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
     if (!available || !userId || !input.unitId) return;
     try {
       const store = await getOfflineContentStore();
-      const found = await store.getDownload(userId, input.unitId);
+      const found = await store.getDownload(userId, input.unitId, input.kind);
       setRecord(found);
       setUpdateAvailable(found ? await isUpdateAvailable(found).catch(() => false) : false);
-    } catch {
+    } catch (error) {
+      console.error('[offline-download] reading the download record failed', error);
       setRecord(null);
     }
-  }, [available, userId, input.unitId]);
+  }, [available, userId, input.unitId, input.kind]);
 
   useEffect(() => {
     void refresh();
@@ -88,6 +95,7 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
       try {
         await downloadUnit({
           unitId: input.unitId,
+          kind: input.kind,
           unitName: input.unitName,
           universityName: input.universityName,
           userId,
@@ -97,6 +105,9 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
         await refresh();
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : 'DOWNLOAD_FAILED';
+        // The reason is kept in the console so a failure can be read off the
+        // device; the button shows the one plain sentence for it.
+        console.error('[offline-download] download failed:', message, caught);
         setError(message === 'NO_DOWNLOADABLE_PAPERS' ? 'no_papers' : 'failed');
       } finally {
         setBusy(false);
@@ -104,7 +115,17 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
         void mode;
       }
     },
-    [available, userId, isOffline, input.unitId, input.unitName, input.universityName, input.papers, refresh]
+    [
+      available,
+      userId,
+      isOffline,
+      input.unitId,
+      input.kind,
+      input.unitName,
+      input.universityName,
+      input.papers,
+      refresh,
+    ]
   );
 
   const download = useCallback(() => run('download'), [run]);
@@ -114,14 +135,15 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
     setBusy(true);
     setError(null);
     try {
-      await deleteUnitDownload(input.unitId);
+      await deleteUnitDownload(input.unitId, input.kind);
       await refresh();
-    } catch {
+    } catch (error) {
+      console.error('[offline-download] deleting the download failed', error);
       setError('failed');
     } finally {
       setBusy(false);
     }
-  }, [input.unitId, refresh]);
+  }, [input.unitId, input.kind, refresh]);
 
   return {
     available,

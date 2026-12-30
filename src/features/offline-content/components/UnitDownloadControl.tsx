@@ -7,12 +7,15 @@ import { useOfflineSync } from '../useOfflineSync';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { getOfflineContentStore } from '../store';
 import type { DownloadablePaper } from '../unitDownload';
+import type { OfflineContentKind } from '../types';
 
 export interface UnitDownloadControlProps {
   unitId: string;
   unitName: string;
   universityName: string;
   papers: DownloadablePaper[];
+  /** Which tab of the unit this card downloads. */
+  kind: OfflineContentKind;
 }
 
 /**
@@ -27,12 +30,13 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
   unitName,
   universityName,
   papers,
+  kind,
 }) => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const bn = language === 'bn';
   const navigate = useNavigate();
-  const download = useUnitDownload({ unitId, unitName, universityName, papers });
+  const download = useUnitDownload({ unitId, kind, unitName, universityName, papers });
   const [confirming, setConfirming] = useState(false);
   const [offlinePapers, setOfflinePapers] = useState<Array<{ id: string; title: string }>>([]);
 
@@ -46,7 +50,7 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
       }
       try {
         const store = await getOfflineContentStore();
-        const list = await store.listPapers(unitId);
+        const list = await store.listPapers(unitId, kind);
         if (cancelled) return;
         setOfflinePapers(
           list.map((paper) => ({
@@ -64,7 +68,7 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [download.record, unitId, bn]);
+  }, [download.record, unitId, kind, bn]);
 
   // Any queued offline attempt is pushed as soon as the device is online.
   useOfflineSync(user?.id ?? null);

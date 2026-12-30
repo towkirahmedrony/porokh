@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { getContentCache, globalScope, userScope } from '@/shared/lib/contentCache';
 import type {
   OfflineAttemptRecord,
+  OfflineContentKind,
   OfflinePaperRecord,
   UnitDownloadRecord,
 } from './types';
@@ -17,11 +18,15 @@ import type {
 export interface OfflineContentStore {
   init(): Promise<void>;
   listDownloads(userId: string): Promise<UnitDownloadRecord[]>;
-  getDownload(userId: string, unitId: string): Promise<UnitDownloadRecord | null>;
+  getDownload(
+    userId: string,
+    unitId: string,
+    kind: OfflineContentKind
+  ): Promise<UnitDownloadRecord | null>;
   putUnitDownload(record: UnitDownloadRecord, papers: OfflinePaperRecord[]): Promise<void>;
-  listPapers(unitId: string): Promise<OfflinePaperRecord[]>;
+  listPapers(unitId: string, kind: OfflineContentKind): Promise<OfflinePaperRecord[]>;
   getPaper(paperId: string): Promise<OfflinePaperRecord | null>;
-  deleteUnit(unitId: string): Promise<void>;
+  deleteUnit(unitId: string, kind: OfflineContentKind): Promise<void>;
 
   putAttempt(attempt: OfflineAttemptRecord): Promise<void>;
   getAttempt(attemptId: string): Promise<OfflineAttemptRecord | null>;
@@ -30,7 +35,10 @@ export interface OfflineContentStore {
 }
 
 const DOWNLOADS_KEY = 'offline:downloads';
-const papersKey = (unitId: string) => `offline:papers:${unitId}`;
+/** One unit is downloadable twice — its past papers and its model tests. */
+const downloadId = (unitId: string, kind: OfflineContentKind) => `${kind}:${unitId}`;
+const papersKey = (unitId: string, kind: OfflineContentKind) =>
+  `offline:papers:${kind}:${unitId}`;
 const ATTEMPTS_KEY = 'offline:attempts';
 
 /** IndexedDB implementation, built on the existing content cache store. */
@@ -52,9 +60,13 @@ export class IndexedDbContentStore implements OfflineContentStore {
     return items.filter((item) => item.userId === userId);
   }
 
-  async getDownload(userId: string, unitId: string): Promise<UnitDownloadRecord | null> {
+  async getDownload(
+    userId: string,
+    unitId: string,
+    kind: OfflineContentKind
+  ): Promise<UnitDownloadRecord | null> {
     const all = await this.listDownloads(userId);
-    return all.find((item) => item.unitId === unitId) ?? null;
+    return all.find((item) => item.unitId === unitId && item.kind === kind) ?? null;
   }
 
   async putUnitDownload(
@@ -63,7 +75,7 @@ export class IndexedDbContentStore implements OfflineContentStore {
   ): Promise<void> {
     const cache = getContentCache();
     const downloads = await this.readList<UnitDownloadRecord>(DOWNLOADS_KEY, globalScope);
-    const next = downloads.filter((item) => item.unitId !== record.unitId);
+    const next = downloads.filter((item) => downloadId(item.unitId, item.kind) !== downloadId(record.unitId, record.kind));
     next.push(record);
 
     await cache.putCollection<UnitDownloadRecord>({
@@ -73,11 +85,11 @@ export class IndexedDbContentStore implements OfflineContentStore {
       items: next,
       version: record.manifestVersion,
       updatedAt: record.downloadedAt,
-      idOf: (item) => item.unitId,
+      idOf: (item) => downloadId(item.unitId, item.kind),
     });
 
     await cache.putCollection<OfflinePaperRecord>({
-      key: papersKey(record.unitId),
+      key: papersKey(record.unitId, record.kind),
       scope: globalScope,
       entity: 'papers',
       items: papers,
@@ -87,33 +99,40 @@ export class IndexedDbContentStore implements OfflineContentStore {
     });
   }
 
-  async listPapers(unitId: string): Promise<OfflinePaperRecord[]> {
-    return this.readList<OfflinePaperRecord>(papersKey(unitId), globalScope);
+  async listPapers(
+    unitId: string,
+    kind: OfflineContentKind
+  ): Promise<OfflinePaperRecord[]> {
+    return this.readList<OfflinePaperRecord>(papersKey(unitId, kind), globalScope);
   }
 
   async getPaper(paperId: string): Promise<OfflinePaperRecord | null> {
     const cache = getContentCache();
     const downloads = await this.readList<UnitDownloadRecord>(DOWNLOADS_KEY, globalScope);
     for (const download of downloads) {
-      const papers = await cache.getCollection<OfflinePaperRecord>(papersKey(download.unitId));
+      const papers = await cache.getCollection<OfflinePaperRecord>(
+        papersKey(download.unitId, download.kind)
+      );
       const found = papers?.items.find((paper) => paper.paperId === paperId);
       if (found) return found;
     }
     return null;
   }
 
-  async deleteUnit(unitId: string): Promise<void> {
+  async deleteUnit(unitId: string, kind: OfflineContentKind): Promise<void> {
     const cache = getContentCache();
     const downloads = await this.readList<UnitDownloadRecord>(DOWNLOADS_KEY, globalScope);
     await cache.putCollection<UnitDownloadRecord>({
       key: DOWNLOADS_KEY,
       scope: globalScope,
       entity: 'papers',
-      items: downloads.filter((item) => item.unitId !== unitId),
+      items: downloads.filter(
+        (item) => downloadId(item.unitId, item.kind) !== downloadId(unitId, kind)
+      ),
       version: null,
-      idOf: (item) => item.unitId,
+      idOf: (item) => downloadId(item.unitId, item.kind),
     });
-    await cache.deleteCollection(papersKey(unitId));
+    await cache.deleteCollection(papersKey(unitId, kind));
   }
 
   async putAttempt(attempt: OfflineAttemptRecord): Promise<void> {

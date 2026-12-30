@@ -9,8 +9,18 @@
 
 import type { ContentPaperPayload } from '@/features/question-bank/services/r2ContentService';
 
+/**
+ * Which list of a unit a download belongs to.
+ *
+ * The two tabs of one unit (past questions and model tests) are downloaded
+ * separately: 640 model-test questions and 12 past papers are different things
+ * to keep on a phone, and one must never overwrite the other.
+ */
+export type OfflineContentKind = 'papers' | 'models';
+
 export interface UnitDownloadRecord {
   unitId: string;
+  kind: OfflineContentKind;
   userId: string;
   unitName: string;
   universityName: string;
@@ -24,6 +34,7 @@ export interface UnitDownloadRecord {
 export interface OfflinePaperRecord {
   paperId: string;
   unitId: string;
+  kind: OfflineContentKind;
   revision: string;
   downloadedAt: string;
   payload: ContentPaperPayload;
