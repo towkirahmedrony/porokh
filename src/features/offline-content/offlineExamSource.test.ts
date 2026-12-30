@@ -55,11 +55,16 @@ const record = {
 
 test('a downloaded question maps to the shape the exam card renders', () => {
   const [first] = toOfflineQuestions(record.payload);
+  const body = first.body as {
+    text_bn?: string | null;
+    text_en?: string | null;
+    image_url?: string | null;
+  };
 
   assert.equal(first.id, 'q1');
-  assert.equal(first.body?.text_bn, 'প্রশ্ন এক');
-  assert.equal(first.body?.text_en, 'Question one');
-  assert.equal(first.body?.image_url, 'data:image/png;base64,BBB');
+  assert.equal(body.text_bn, 'প্রশ্ন এক');
+  assert.equal(body.text_en, 'Question one');
+  assert.equal(body.image_url, 'data:image/png;base64,BBB');
   assert.deepEqual(
     first.options.map((option) => option.id),
     ['1', '2']
