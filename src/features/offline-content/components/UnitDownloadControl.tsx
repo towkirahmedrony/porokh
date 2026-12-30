@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Download, CheckCircle2, RefreshCw, Trash2, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { localizeDigits } from '@/shared/i18n/messages';
-import OfflineFailureLog from './OfflineFailureLog';
 import { useUnitDownload } from '../useUnitDownload';
 import { useOfflineSync } from '../useOfflineSync';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -150,23 +149,16 @@ const UnitDownloadControl: React.FC<UnitDownloadControlProps> = ({
       ) : null}
 
       {download.error ? (
-        <div className="mt-2" role="alert">
-          <p className="font-['Noto_Sans_Bengali'] text-[11px] text-red-500">
-            {download.error === 'no_papers'
-              ? t('offline.noPapers')
-              : download.error === 'offline'
-                ? t('offline.offlineNow')
-                : t('offline.failed')}
-          </p>
-          {download.failure ? (
-            <OfflineFailureLog
-              step={download.failure.step}
-              paperId={download.failure.paperId ?? null}
-              error={`${download.failure.code}${download.failure.detail ? `: ${download.failure.detail}` : ''}`}
-              testId="download-failure"
-            />
-          ) : null}
-        </div>
+        <p
+          role="alert"
+          className="mt-2 font-['Noto_Sans_Bengali'] text-[11px] text-red-500"
+        >
+          {download.error === 'no_papers'
+            ? t('offline.noPapers')
+            : download.error === 'offline'
+              ? t('offline.offlineNow')
+              : t('offline.failed')}
+        </p>
       ) : null}
     </section>
   );
