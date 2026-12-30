@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { PanInfo } from 'framer-motion';
 import { getLeagueInfo } from '../utils/leagueConstants';
 import { UserRow } from '../components/UserRow';
 import { LeagueHeader } from '../components/LeagueHeader';
@@ -25,6 +24,7 @@ const Leaderboard: React.FC = () => {
   const [direction, setDirection] = useState<number>(0);
   const [headerHeight, setHeaderHeight] = useState<number | null>(null);
   const headerObserverRef = useRef<ResizeObserver | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // The header is fixed and its height changes with the league name wrap, the
   // progress line and the device safe area, so read it instead of guessing.
@@ -121,11 +121,6 @@ const Leaderboard: React.FC = () => {
     }
   }
 
-  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.x > 50 && selectedLeagueIndex > 0) handlePrev();
-    else if (info.offset.x < -50 && selectedLeagueIndex < leagues.length - 1) handleNext();
-  };
-
   const handlePrev = () => {
     if (!prevLeague) return;
     setHasManuallySwiped(true);
@@ -140,12 +135,36 @@ const Leaderboard: React.FC = () => {
     setSelectedLeagueIndex(prev => prev + 1);
   };
 
+  const handleTouchStart = (event: React.TouchEvent) => {
+    const touch = event.touches[0];
+    swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    // The list scrolls vertically, so only a clearly horizontal, long enough
+    // swipe changes the league.
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+    if (dx < 0) handleNext();
+    else handlePrev();
+  };
+
   return (
     <div
       className={`w-full min-h-screen font-bengali bg-app text-text-primary ${
         !isLocked && currentUser ? 'pb-40' : 'pb-24'
       }`}
       style={{ paddingTop: headerHeight ?? 'calc(146px + env(safe-area-inset-top, 0px))' }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => { swipeStartRef.current = null; }}
     >
       <LeagueHeader
         selectedLeagueIndex={selectedLeagueIndex}
@@ -159,7 +178,6 @@ const Leaderboard: React.FC = () => {
         isCurrentLeague={selectedLeagueIndex === myLeagueIndex}
         onPrev={handlePrev}
         onNext={handleNext}
-        onDragEnd={handleDragEnd}
         rootRef={attachHeader}
       />
 

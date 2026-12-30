@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
-import { motion, AnimatePresence, PanInfo } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Lock, Pentagon } from 'lucide-react';
 import { League } from '../types/leaderboard';
 
@@ -16,7 +16,6 @@ interface Props {
   isCurrentLeague: boolean;
   onPrev: () => void;
   onNext: () => void;
-  onDragEnd: (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => void;
   rootRef?: React.Ref<HTMLDivElement>;
 }
 
@@ -47,7 +46,7 @@ const getLeagueGradientColors = (index: number) => {
 export const LeagueHeader: React.FC<Props> = ({
   selectedLeagueIndex, prevLeague, selectedLeague, nextLeague,
   isLocked, direction, progressPercentage, pointsNeeded, isCurrentLeague,
-  onPrev, onNext, onDragEnd, rootRef
+  onPrev, onNext, rootRef
 }) => {
   const { language, t } = useLanguage();
   const gradientColors = getLeagueGradientColors(selectedLeagueIndex);
@@ -95,10 +94,7 @@ export const LeagueHeader: React.FC<Props> = ({
                 animate={{ x: 0, opacity: 1, scale: 1 }}
                 exit={{ x: direction * -40, opacity: 0, scale: 0.8 }}
                 transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                drag="x"
-                dragConstraints={{ left: 0, right: 0 }}
-                onDragEnd={onDragEnd}
-                className="flex flex-col items-center cursor-grab active:cursor-grabbing"
+                className="flex flex-col items-center"
               >
                 <div className="relative w-16 h-16 flex items-center justify-center drop-shadow-[0_8px_10px_rgba(0,0,0,0.6)]">
                     <Pentagon 
