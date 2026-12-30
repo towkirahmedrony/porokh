@@ -93,8 +93,16 @@ const AdmissionExamPage: React.FC = () => {
   const session = useAdmissionExamSession(examId);
   const offline = useOfflineExam();
   const { user } = useAuth();
-  const { attempt, questions, submit, saveDraft, saveAnswer, isSubmitting, isOfflineMode } =
-    session;
+  const {
+    attempt,
+    questions,
+    submit,
+    saveDraft,
+    saveAnswer,
+    isSubmitting,
+    isOfflineMode,
+    offlineUnavailable,
+  } = session;
 
   // A finished offline attempt is pushed as soon as the device is online — the
   // same sync the download card runs, idempotent on the attempt id.
@@ -498,6 +506,24 @@ const AdmissionExamPage: React.FC = () => {
 
   if (paperQuery.isLoading || session.isLoading) {
     return <AdmissionExamSkeleton />;
+  }
+
+  if (offlineUnavailable) {
+    // No connection and this paper was never downloaded: say so, instead of
+    // waiting on a request that cannot arrive.
+    return (
+      <div className="mx-auto min-h-screen w-full max-w-4xl bg-app px-4 py-10">
+        <AdmissionState
+          variant="error"
+          title={t('admission.exam.notDownloadedTitle')}
+          message={t('admission.exam.notDownloadedBody')}
+          actionLabel={t('admission.backToAdmission')}
+          onAction={() => navigate('/admission')}
+          secondaryLabel={t('admission.back')}
+          onSecondary={() => navigate(-1)}
+        />
+      </div>
+    );
   }
 
   if (session.error) {

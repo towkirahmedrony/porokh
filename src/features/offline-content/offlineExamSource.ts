@@ -133,6 +133,25 @@ export interface OfflineExamDataset {
   attempt: OfflineAttemptRecord;
 }
 
+/** The downloaded paper and its questions. Read only — it starts nothing. */
+export interface DownloadedExam {
+  paper: OfflinePaperRecord;
+  questions: Question[];
+}
+
+/** The downloaded paper and its questions, or null when it is not on the device. */
+export const readDownloadedExam = async (
+  paperId: string
+): Promise<DownloadedExam | null> => {
+  const paper = await loadDownloadedPaper(paperId);
+  if (!paper) return null;
+
+  const questions = toOfflineQuestions(paper.payload);
+  if (questions.length === 0) return null;
+
+  return { paper, questions };
+};
+
 /**
  * The local attempt for one downloaded paper: an unfinished one is resumed, a
  * new one is started with a device-generated id. That id is what the queued
@@ -144,14 +163,11 @@ export const openDownloadedExam = async (
 ): Promise<OfflineExamDataset | null> => {
   if (!userId || !paperId) return null;
 
-  const paper = await loadDownloadedPaper(paperId);
-  if (!paper) return null;
+  const exam = await readDownloadedExam(paperId);
+  if (!exam) return null;
 
-  const questions = toOfflineQuestions(paper.payload);
-  if (questions.length === 0) return null;
-
-  const attempt = await resumeOrStartOfflineAttempt(userId, paper);
-  return { paper, questions, attempt };
+  const attempt = await resumeOrStartOfflineAttempt(userId, exam.paper);
+  return { paper: exam.paper, questions: exam.questions, attempt };
 };
 
 /**

@@ -1,35 +1,49 @@
 # Offline = online, one exam flow
 
-Branch `feat/offline-download`, commits `4c7906d` + `da3fd7e` (2026-12-30).
+Branch `feat/offline-download`.
 
-## What changed
+## Requests on the exam path, and where each one is answered offline
 
-| Area | Change |
-| --- | --- |
-| `features/offline-content/components/UnitDownloadControl.tsx` | The download card is download state only (progress, status, update, delete). The separate offline paper list and its `/offline/exam/:id` navigation are gone. |
-| `shared/i18n/messages.ts` | `offline.paperCount` / `offline.questionCount` used `{{count}}`; `t()` interpolates `{count}`. The literal `{10}` / `{885}` braces are fixed. |
-| `features/offline-content/offlineExamSource.ts` (new) | The data layer: downloaded paper → `Question[]` (body, options, comprehension, subject), paper metadata, local attempt (`AdmissionAttempt` shape), locally graded result payload. |
-| `features/offline-content/offlineAttempt.ts` | `resumeOrStartOfflineAttempt` — one open attempt per paper, device UUID. |
-| `features/admission/hooks/useAdmissionExamSession.ts` | Falls back to the downloaded store when the attempt request is unreachable (no response or 5xx). A 4xx answer (quota, premium, window, already taken) is never replaced. Submit offline = `submitOfflineAttemptLocally` + local result; online unchanged. |
-| `features/admission/hooks/useAdmissionCatalog.ts` | `useAdmissionExamPaper` falls back to the downloaded paper's own title/duration/negative marks. |
-| `features/admission/pages/AdmissionExamPage.tsx` | Mounts `useOfflineSync`; answers go to the right store through `session.saveAnswer`. |
-| `features/exam/pages/Analysis.tsx` | A result id that the server cannot answer is rebuilt from the locally graded attempt. |
-| `features/offline-content/pages/OfflineExamPage.tsx` | Deleted, with its route. |
-| `features/admission/components/AdmissionExamCard.tsx`, `pages/AdmissionExamListPage.tsx` | The offline-only "prepare offline" button is gone (it fed a second offline store the exam no longer reads). |
+| Step | Request | Offline source |
+| --- | --- | --- |
+| Intro lists | `get_admission_unit_hub`, `get_past_paper_catalog`, `get_my_attempted_papers`, `get_my_paper_attempts` | persisted react-query cache (read once online) |
+| Exam header | `exam_papers` select (`useAdmissionExamPaper`) | downloaded paper's own title / duration / negative marks — read **first** when offline |
+| Start attempt | `POST /exams/user/attempts/start` | device attempt (`resumeOrStartOfflineAttempt`, device UUID). Not sent at all when offline. Online: 12s timeout, then the downloaded paper answers |
+| Attempt questions | `GET /exams/user/attempts/:id/questions` | the downloaded payload's questions |
+| Answering | `PATCH /exams/user/attempts/:id/answers` | local `saveOfflineAnswer` on every tap; the server draft autosave is skipped offline |
+| Submit | `POST /exams/user/submit` | `submitOfflineAttemptLocally` + `buildOfflineResult`; the queued attempt is pushed later by `POST /exams/user/offline-attempts`, idempotent on `attempt_id` |
+| Result / review | `GET /exams/user/result/:id`, `GET /history/exams` | the locally graded attempt, rebuilt into the same `ExamResultPayload` shape |
+| Bookmarks | `GET /exams/bookmark` | disabled offline; the result's own bookmark list stands in |
+| Report a question | `POST /reports` | not available offline (toast) |
+
+Nothing on this path is left waiting on the network: a paper on the device is
+read before any request, and every request that is made has a timeout, so a
+missing paper ends on an error state ("This paper is not downloaded") instead of
+a skeleton.
 
 ## Attempt → server
 
-Offline submission stores the attempt as `submitted`; `useOfflineSync` pushes it to
-`POST /exams/user/offline-attempts`, which is idempotent on the device `attempt_id`
-and grades from its own copy. That endpoint awards no XP and never touches the
-leaderboard.
+Offline submission stores the attempt as `submitted`; `useOfflineSync` pushes it
+to `POST /exams/user/offline-attempts` (one run at a time, idempotent on the
+device `attempt_id`), which grades from the server's own copy. That endpoint
+awards no XP and never touches the leaderboard.
+
+## Files
+
+- `features/offline-content/offlineExamSource.ts` — downloaded paper → `Question[]`,
+  paper meta, `readDownloadedExam`, `openDownloadedExam`, local result payload.
+- `features/offline-content/offlineAttempt.ts` — local attempt lifecycle and the
+  injectable single-flight sync.
+- `features/admission/hooks/useAdmissionExamSession.ts` — server or downloaded
+  source; the local attempt is created only when it is used.
+- `features/admission/hooks/useAdmissionCatalog.ts` — paper meta, local first.
+- `features/exam/pages/Analysis.tsx` — local result first when offline.
+- `features/offline-content/offlineExamFlow.test.ts` — the whole path, intro to
+  result, with the network blocked.
 
 ## Not covered / to decide
 
-- Leaderboard and XP for offline attempts: by design the offline endpoint gives none.
-- Retake of a past paper offline goes through the practice engine (`Arena`), which
-  needs a server-issued attempt — not covered.
-- Offline lists depend on the persisted react-query cache (unit hub, past-paper
-  catalogue) having been loaded once while online.
-- `features/exam/offline` (the "prepared exam" store) is still used by `Arena` and
-  the app-update activation gate, but no longer by the admission exam session.
+- Leaderboard and XP for offline attempts: the offline endpoint gives none.
+- Retake of a past paper offline goes through the practice engine (`Arena`),
+  which needs a server-issued attempt.
+- Report-a-question and the practice actions on the review screen need the server.

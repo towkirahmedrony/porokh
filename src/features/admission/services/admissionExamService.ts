@@ -51,19 +51,30 @@ const normalizeAttempt = (attempt: AdmissionAttempt): AdmissionAttempt => ({
 });
 
 export const admissionExamService = {
-  async startAttempt(examId: string): Promise<AdmissionAttempt> {
-    const response = await apiClient.post('/exams/user/attempts/start', {
-      exam_id: examId,
-    });
+  /**
+   * `timeout` keeps a request that never answers from holding the exam screen
+   * on its skeleton — a paper that is on the device must not wait for it.
+   */
+  async startAttempt(
+    examId: string,
+    options: { timeout?: number } = {}
+  ): Promise<AdmissionAttempt> {
+    const response = await apiClient.post(
+      '/exams/user/attempts/start',
+      { exam_id: examId },
+      options.timeout === undefined ? undefined : { timeout: options.timeout }
+    );
 
     return normalizeAttempt(unwrap<AdmissionAttempt>(response.data));
   },
 
   async getAttemptQuestions(
-    attemptId: string
+    attemptId: string,
+    options: { timeout?: number } = {}
   ): Promise<AdmissionAttemptQuestionsResponse> {
     const response = await apiClient.get(
-      `/exams/user/attempts/${encodeURIComponent(attemptId)}/questions`
+      `/exams/user/attempts/${encodeURIComponent(attemptId)}/questions`,
+      options.timeout === undefined ? undefined : { timeout: options.timeout }
     );
 
     const payload = unwrap<AdmissionAttemptQuestionsResponse>(response.data);
