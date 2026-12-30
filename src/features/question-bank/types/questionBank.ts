@@ -44,6 +44,13 @@ export interface QuestionExamReference {
   code?: string;
 }
 
+/** The passage a question belongs to (a comprehension item). */
+export interface QuestionComprehension {
+  id: string;
+  body: string;
+  image_url?: string | null;
+}
+
 export interface QuestionBankQuestion {
   id: string;
   type: QuestionType;
@@ -53,6 +60,8 @@ export interface QuestionBankQuestion {
   tags: string[];
   examReferences: QuestionExamReference[];
   body: QuestionBody;
+  /** Present when the question is part of a shared passage. */
+  comprehension?: QuestionComprehension | null;
   options: QuestionOption[];
   subjectId: string | null;
   subjectNameBn: string | null;
@@ -247,6 +256,7 @@ export interface QuestionBankRpcRow {
   body: unknown;
   options: unknown;
   explanation: unknown;
+  comprehension?: unknown;
   subjects: unknown;
   chapters: unknown;
   topics: unknown;

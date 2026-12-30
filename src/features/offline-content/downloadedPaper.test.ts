@@ -174,8 +174,7 @@ test('a downloaded paper renders as the reader’s own questions, with no networ
     assert.equal(first.isLocked, false, 'a downloaded row is never a locked row');
 
     // The passage travels with the paper.
-    const passage = (first as unknown as { comprehension?: { body?: string } }).comprehension;
-    assert.equal(passage?.body, 'একটি অনুচ্ছেদ');
+    assert.equal(first.comprehension?.body, 'একটি অনুচ্ছেদ');
 
     // Printed order and the answer key come from the same file.
     const sequence = toReaderSequence(record);
