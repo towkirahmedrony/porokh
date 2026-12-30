@@ -119,6 +119,8 @@ const loadPaperLinks = async (
     });
   }
   return links;
+};
+
 /**
  * Why a payload cannot be stored as a downloaded paper.
  *
