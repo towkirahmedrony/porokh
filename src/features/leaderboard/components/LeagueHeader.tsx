@@ -17,6 +17,7 @@ interface Props {
   onPrev: () => void;
   onNext: () => void;
   onDragEnd: (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => void;
+  rootRef?: React.Ref<HTMLDivElement>;
 }
 
 // ১০টি লেভেলের জন্য নতুন কালার গ্রেডিয়েন্ট লজিক
@@ -46,13 +47,14 @@ const getLeagueGradientColors = (index: number) => {
 export const LeagueHeader: React.FC<Props> = ({
   selectedLeagueIndex, prevLeague, selectedLeague, nextLeague,
   isLocked, direction, progressPercentage, pointsNeeded, isCurrentLeague,
-  onPrev, onNext, onDragEnd
+  onPrev, onNext, onDragEnd, rootRef
 }) => {
   const { language, t } = useLanguage();
   const gradientColors = getLeagueGradientColors(selectedLeagueIndex);
 
   return (
     <div
+      ref={rootRef}
       className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md border-b shadow-xl transition-all duration-300 bg-surface-elevated border-border-color"
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PanInfo } from 'framer-motion';
 import { getLeagueInfo } from '../utils/leagueConstants';
 import { UserRow } from '../components/UserRow';
@@ -23,6 +23,20 @@ const Leaderboard: React.FC = () => {
   const [hasManuallySwiped, setHasManuallySwiped] = useState<boolean>(false);
   const [selectedLeagueIndex, setSelectedLeagueIndex] = useState<number>(0);
   const [direction, setDirection] = useState<number>(0);
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  const headerObserverRef = useRef<ResizeObserver | null>(null);
+
+  // The header is fixed and its height changes with the league name wrap, the
+  // progress line and the device safe area, so read it instead of guessing.
+  const attachHeader = useCallback((node: HTMLDivElement | null) => {
+    headerObserverRef.current?.disconnect();
+    if (!node) return;
+    const measure = () => setHeaderHeight(node.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    headerObserverRef.current = observer;
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -131,7 +145,7 @@ const Leaderboard: React.FC = () => {
       className={`w-full min-h-screen font-bengali bg-app text-text-primary ${
         !isLocked && currentUser ? 'pb-40' : 'pb-24'
       }`}
-      style={{ paddingTop: 'calc(135px + env(safe-area-inset-top, 0px))' }}
+      style={{ paddingTop: headerHeight ?? 'calc(146px + env(safe-area-inset-top, 0px))' }}
     >
       <LeagueHeader
         selectedLeagueIndex={selectedLeagueIndex}
@@ -146,6 +160,7 @@ const Leaderboard: React.FC = () => {
         onPrev={handlePrev}
         onNext={handleNext}
         onDragEnd={handleDragEnd}
+        rootRef={attachHeader}
       />
 
       <div className="px-3 mt-3">

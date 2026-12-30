@@ -1,40 +1,30 @@
 import React from 'react';
-import { useLanguage } from '@/shared/i18n/LanguageProvider';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const SkeletonBlock: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div className={`animate-pulse rounded-full bg-surface-elevated ${className}`} />
 );
 
-const SkeletonCircle: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`animate-pulse rounded-full bg-surface-elevated ${className}`} />
-);
-
-const SkeletonUserRow: React.FC<{
-  active?: boolean;
-  footer?: boolean;
-}> = ({ active = false, footer = false }) => (
+// Matches the height of a real UserRow (py-2.5 + two text lines) so the list
+// does not shift when the data arrives.
+const SkeletonUserRow: React.FC<{ active?: boolean }> = ({ active = false }) => (
   <div
-    className={`relative flex items-center gap-3 rounded-[1.4rem] border px-4 ${
-      footer ? 'py-2.5' : 'py-3'
-    } ${
+    className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 ${
       active
-        ? 'border-primary/40 bg-primary/[0.04] shadow-[0_10px_28px_rgba(0,0,0,0.18)]'
-        : 'border-primary/10 bg-surface/70'
+        ? 'bg-primary/10 ring-1 ring-primary/30'
+        : 'border border-border-color bg-card-bg'
     }`}
   >
-    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-surface">
-      <SkeletonCircle className="h-8 w-8 bg-primary/10" />
+    <div className="flex min-w-0 items-center gap-3">
+      <div className="h-9 w-9 shrink-0 rounded-full bg-secondary" />
+      <div className="flex min-w-0 flex-col gap-2">
+        <SkeletonBlock className="h-4 w-28" />
+        <SkeletonBlock className="h-3 w-20" />
+      </div>
     </div>
 
-    <div className="min-w-0 flex-1 space-y-2">
-      <SkeletonBlock className={`h-3.5 ${active ? 'w-32 bg-primary/15' : 'w-28'}`} />
-      <SkeletonBlock className="h-3 w-40" />
-    </div>
-
-    <div className="flex flex-col items-end gap-2">
-      <SkeletonCircle className={`h-7 w-7 ${active ? 'bg-primary/15' : ''}`} />
-      <SkeletonBlock className={`h-2.5 w-12 ${active ? 'bg-primary/15' : ''}`} />
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <SkeletonBlock className="h-4 w-5" />
+      <SkeletonBlock className="h-3 w-12" />
     </div>
   </div>
 );
@@ -44,7 +34,6 @@ type LeaderboardSkeletonProps = {
 };
 
 const LeaderboardSkeleton: React.FC<LeaderboardSkeletonProps> = ({ rowsOnly = false }) => {
-  const { t } = useLanguage();
   if (rowsOnly) {
     return (
       <div className="space-y-2.5">
@@ -60,64 +49,33 @@ const LeaderboardSkeleton: React.FC<LeaderboardSkeletonProps> = ({ rowsOnly = fa
   return (
     <div
       className="w-full min-h-screen font-bengali pb-40 bg-app text-text-primary"
-      style={{ paddingTop: 'calc(135px + env(safe-area-inset-top, 0px))' }}
+      style={{ paddingTop: 'calc(146px + env(safe-area-inset-top, 0px))' }}
     >
-      <section className="relative overflow-hidden border-b border-primary/10 bg-surface/60 px-4 pb-7 pt-5">
-        <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+      {/* Mirrors LeagueHeader so the switch to the real header does not shift the list. */}
+      <div
+        className="fixed top-0 left-0 right-0 z-50 border-b border-border-color bg-surface-elevated"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
+        <div className="flex h-[110px] items-center justify-between px-4 pb-2 pt-3">
+          <div className="h-14 w-14" />
 
-        <div className="relative mx-auto flex max-w-md items-center justify-between">
-          <button
-            type="button"
-            aria-label={t('leaderboard.previousLeague')}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-text-secondary/50"
-            disabled
-          >
-            <ChevronLeft className="h-7 w-7" />
-          </button>
-
-          <div className="flex flex-1 flex-col items-center">
-            <div className="relative mb-3 flex h-[88px] w-[88px] items-center justify-center">
-              <div className="absolute inset-0 rounded-full bg-primary/10 blur-xl" />
-
-              <div
-                className="h-[72px] w-[72px] animate-pulse bg-primary/35 shadow-[0_14px_40px_rgba(0,0,0,0.25)]"
-                style={{
-                  clipPath: 'polygon(50% 0%, 95% 35%, 78% 100%, 22% 100%, 5% 35%)',
-                }}
-              />
-
-              <div
-                className="absolute h-[58px] w-[58px] bg-primary/25"
-                style={{
-                  clipPath: 'polygon(50% 0%, 95% 35%, 78% 100%, 22% 100%, 5% 35%)',
-                }}
-              />
-            </div>
-
-            <SkeletonBlock className="h-6 w-32 bg-surface-elevated" />
-
-            <div className="mt-5 h-2 w-full max-w-[340px] overflow-hidden rounded-full bg-surface-elevated">
-              <div className="h-full w-1/4 animate-pulse rounded-full bg-primary/60" />
-            </div>
-
-            <div className="mt-3 flex items-center gap-1.5">
-              <SkeletonBlock className="h-3 w-24" />
-              <SkeletonBlock className="h-3 w-12 bg-primary/15" />
-            </div>
+          <div className="relative -mt-1 flex flex-1 flex-col items-center justify-center">
+            <div className="h-16 w-16 animate-pulse rounded-full bg-secondary" />
+            <SkeletonBlock className="mt-1 h-7 w-24" />
           </div>
 
-          <button
-            type="button"
-            aria-label={t('leaderboard.nextLeague')}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-text-secondary/70"
-            disabled
-          >
-            <ChevronRight className="h-7 w-7" />
-          </button>
+          <div className="h-14 w-14" />
         </div>
-      </section>
 
-      <div className="px-3 mt-7 space-y-2.5">
+        <div className="-mt-1 px-8 pb-3">
+          <div className="h-2 w-full overflow-hidden rounded-full border border-border-color bg-secondary">
+            <div className="h-full w-1/4 animate-pulse rounded-full bg-primary/50" />
+          </div>
+          <SkeletonBlock className="mx-auto mt-1 h-4 w-40" />
+        </div>
+      </div>
+
+      <div className="mt-3 space-y-2.5 px-3">
         <SkeletonUserRow active />
         <SkeletonUserRow />
         <SkeletonUserRow />
@@ -125,9 +83,9 @@ const LeaderboardSkeleton: React.FC<LeaderboardSkeletonProps> = ({ rowsOnly = fa
         <SkeletonUserRow />
       </div>
 
-      <div className="fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-40 px-3 pointer-events-none">
-        <div className="max-w-md mx-auto rounded-2xl border border-primary/15 bg-surface-elevated/95 p-1 shadow-xl backdrop-blur-md">
-          <SkeletonUserRow active footer />
+      <div className="pointer-events-none fixed bottom-[calc(80px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 px-3 md:bottom-4">
+        <div className="pointer-events-auto mx-auto max-w-md rounded-xl border border-border-color bg-surface-elevated p-1 shadow-lg">
+          <SkeletonUserRow active />
         </div>
       </div>
     </div>
