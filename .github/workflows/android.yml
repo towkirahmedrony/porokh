@@ -16,8 +16,6 @@ on:
   push:
     branches:
       - main
-      # Branch-only while the offline-download QA APK is being tested.
-      - feat/offline-download
     tags:
       - 'android-v*'
     paths-ignore:
