@@ -6,6 +6,7 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import SupportStatusBadge from '../components/SupportStatusBadge';
 import SupportMessageBubble from '../components/SupportMessageBubble';
+import ImageViewer from '@/shared/components/media/ImageViewer';
 import {
   useReopenSupportTicket,
   useReplyToSupportTicket,
@@ -23,6 +24,12 @@ const SupportTicketDetail: React.FC = () => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const [reply, setReply] = useState('');
+  // Attachment shown in the in-app preview; null closes it. The reply draft and
+  // the conversation stay exactly as they are underneath.
+  const [previewImage, setPreviewImage] = useState<{
+    url: string;
+    name: string;
+  } | null>(null);
 
   const { data, isLoading, isError, refetch } = useSupportTicket(ticketId);
   const replyMutation = useReplyToSupportTicket(ticketId ?? '');
@@ -191,11 +198,21 @@ const SupportTicketDetail: React.FC = () => {
           </h2>
           <ul className="space-y-4">
             {messages.map((message) => (
-              <SupportMessageBubble key={message.id} message={message} />
+              <SupportMessageBubble
+                key={message.id}
+                message={message}
+                onOpenImage={setPreviewImage}
+              />
             ))}
           </ul>
         </section>
       </div>
+
+      <ImageViewer
+        src={previewImage?.url ?? null}
+        alt={previewImage?.name ?? ''}
+        onClose={() => setPreviewImage(null)}
+      />
 
       {replyAllowed && (
         <form

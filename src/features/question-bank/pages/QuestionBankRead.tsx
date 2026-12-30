@@ -13,6 +13,7 @@ import ReportModal, {
   type ReportPayload,
 } from '@/shared/components/feedback/ReportModal';
 import { apiClient } from '@/shared/lib/apiClient';
+import { useContentProtection } from '@/shared/hooks/useContentProtection';
 import { useStage } from '@/features/stage/hooks/useStage';
 import { buildQuestionReportData } from '@/features/exam/utils/questionReport';
 import {
@@ -186,6 +187,11 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
   const facetsQuery = useQuestionBankFacets(filters, {
     enabled: mode === 'subject' && readEnabled,
   });
+
+  // Questions and revealed answers are the product: they are not selectable or
+  // copyable while they are on screen. Form fields in the filter sheet stay
+  // usable (see src/shared/lib/contentProtection.ts).
+  useContentProtection(readEnabled);
 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [revealState, dispatchReveal] = useReducer(revealReducer, INITIAL_REVEAL_STATE);

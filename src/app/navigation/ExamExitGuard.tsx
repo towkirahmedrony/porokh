@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom';
 
 import ConfirmModal from '@/shared/components/feedback/ConfirmModal';
+import { acquireContentProtection } from '@/shared/lib/contentProtection';
 import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { useBackInterceptor } from './useBackInterceptor';
 import { decideBackNavigation } from './backNavigation';
@@ -30,18 +31,6 @@ import {
   withExamGuardMarkerCleared,
 } from './examProtection';
 
-const EXAM_PROTECTED_CLASS = 'pk-exam-protected';
-
-/** Events that can produce a selection or a copy/paste menu on web and WebView. */
-const BLOCKED_EVENTS = [
-  'selectstart',
-  'copy',
-  'cut',
-  'contextmenu',
-  'dragstart',
-] as const;
-
-let contentProtectCount = 0;
 let confirmationRequester: (() => void) | null = null;
 
 /** Used by exam page back buttons so the in-app arrow cannot bypass protection. */
@@ -49,29 +38,6 @@ export const requestExamExitConfirmation = (): boolean => {
   if (!confirmationRequester || getActiveExamSnapshot().length === 0) return false;
   confirmationRequester();
   return true;
-};
-
-const blockDefault = (event: Event): void => event.preventDefault();
-
-/** Enabled only for the lifetime of an active exam session. */
-const protectExamContent = (): void => {
-  contentProtectCount += 1;
-  if (contentProtectCount > 1) return;
-
-  document.documentElement.classList.add(EXAM_PROTECTED_CLASS);
-  for (const type of BLOCKED_EVENTS) {
-    document.addEventListener(type, blockDefault, { capture: true, passive: false });
-  }
-};
-
-const releaseExamContent = (): void => {
-  contentProtectCount = Math.max(0, contentProtectCount - 1);
-  if (contentProtectCount > 0) return;
-
-  document.documentElement.classList.remove(EXAM_PROTECTED_CLASS);
-  for (const type of BLOCKED_EVENTS) {
-    document.removeEventListener(type, blockDefault, true);
-  }
 };
 
 /** Merge an existing location.state with the sentinel marker safely. */
@@ -204,7 +170,9 @@ export const useExamProtection = (active: boolean, sessionId: string): void => {
     if (!active) return undefined;
 
     const release = registerExamSession(sessionId);
-    protectExamContent();
+    // Exam questions and options must not be selectable or copyable for the
+    // whole attempt, in the browser and in the Android WebView.
+    const releaseContent = acquireContentProtection();
     const path =
       locationRef.current.pathname +
       locationRef.current.search +
@@ -221,7 +189,7 @@ export const useExamProtection = (active: boolean, sessionId: string): void => {
 
     return () => {
       release();
-      releaseExamContent();
+      releaseContent();
       if (getExamActivationPath() === path) clearExamActivationContext();
     };
   }, [active, sessionId]);
@@ -266,6 +234,10 @@ const ExamExitGuard: React.FC = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const confirmOpenRef = useRef(false);
   const navigateRef = useRef(navigate);
+  // One accepted exit at a time: a second tap on "হ্যাঁ" before the page
+  // changes must not navigate twice or reopen the dialog.
+  const leavingRef = useRef(false);
+  const leavingTimerRef = useRef<number | null>(null);
 
   navigateRef.current = navigate;
 
@@ -275,7 +247,8 @@ const ExamExitGuard: React.FC = () => {
   }, []);
 
   const openConfirmation = useCallback(() => {
-    if (confirmOpenRef.current || getActiveExamSnapshot().length === 0) return;
+    if (leavingRef.current || confirmOpenRef.current) return;
+    if (getActiveExamSnapshot().length === 0) return;
     confirmOpenRef.current = true;
     setConfirmOpen(true);
   }, []);
@@ -289,8 +262,20 @@ const ExamExitGuard: React.FC = () => {
 
   // Auto-submit or completion can end the exam while the dialog is open.
   useEffect(() => {
-    if (!examActive) closeConfirmation();
+    if (!examActive) {
+      closeConfirmation();
+      leavingRef.current = false;
+    }
   }, [examActive, closeConfirmation]);
+
+  useEffect(
+    () => () => {
+      if (leavingTimerRef.current !== null) {
+        window.clearTimeout(leavingTimerRef.current);
+      }
+    },
+    []
+  );
 
   // Android hardware/gesture Back while an exam is active.
   useBackInterceptor(() => {
@@ -303,8 +288,20 @@ const ExamExitGuard: React.FC = () => {
   }, [closeConfirmation]);
 
   const handleConfirm = useCallback(() => {
+    if (leavingRef.current) return;
     closeConfirmation();
     if (getActiveExamSnapshot().length === 0) return;
+
+    // Hold the exit for the length of the transition. The exam unmounts and
+    // releases its session, which clears the flag as well.
+    leavingRef.current = true;
+    if (leavingTimerRef.current !== null) {
+      window.clearTimeout(leavingTimerRef.current);
+    }
+    leavingTimerRef.current = window.setTimeout(() => {
+      leavingTimerRef.current = null;
+      leavingRef.current = false;
+    }, 1500);
 
     const currentIdx = readExamHistoryIdx();
     const steps = examExitBackSteps(currentIdx, getExamBaseIdx());

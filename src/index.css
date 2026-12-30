@@ -150,6 +150,24 @@
   body {
     @apply bg-app text-text-primary font-sans;
   }
+
+  /* A control is never underlined by the browser's own link style, and a
+     control that happens to be an anchor still needs an explicit no-underline
+     in the WebView. Deliberate `.underline` utilities keep working: they sit
+     in the utilities layer and outrank this rule. */
+  a,
+  a:visited,
+  a:hover,
+  a:focus {
+    text-decoration: none;
+  }
+
+  /* Long-press on an image must not start a native drag on desktop or show the
+     WebView's image callout. */
+  img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 /*
@@ -279,17 +297,36 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
-/* Active-exam content protection: applied only while an exam session is running.
-   Prevents text selection and the long-press copy/callout menu in browsers and
-   the Android WebView without affecting text selection anywhere else in the app. */
-html.pk-exam-protected,
-html.pk-exam-protected *,
-html.pk-exam-protected *::before,
-html.pk-exam-protected *::after {
+/* Content protection: applied only while a protected screen is on (an active
+   exam, the question-bank reader). Prevents text selection and the long-press
+   copy/callout menu in browsers and the Android WebView without affecting text
+   selection anywhere else in the app. The lock itself is held by
+   src/shared/lib/contentProtection.ts. */
+html.pk-content-protected,
+html.pk-content-protected *,
+html.pk-content-protected *::before,
+html.pk-content-protected *::after {
   -webkit-user-select: none !important;
   user-select: none !important;
   -webkit-touch-callout: none !important;
   -webkit-user-drag: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A selection can exist before the lock is taken; keep its highlight invisible
+   so the copy that follows it is not obvious. */
+html.pk-content-protected ::selection {
+  background: transparent;
+  color: inherit;
+}
+
+/* Fields stay fully usable: a student must still type and paste an answer. */
+html.pk-content-protected input,
+html.pk-content-protected textarea,
+html.pk-content-protected [contenteditable="true"] {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
 }
 
 /* Utilities */

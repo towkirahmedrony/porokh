@@ -4,7 +4,16 @@ import { useLanguage } from '@/shared/i18n/LanguageProvider';
 import { formatSupportDate } from '../utils/supportTickets';
 import type { SupportMessage } from '../types/supportTypes';
 
-const SupportMessageBubble: React.FC<{ message: SupportMessage }> = ({ message }) => {
+interface SupportMessageBubbleProps {
+  message: SupportMessage;
+  /** Open one attachment in the in-app preview instead of leaving the app. */
+  onOpenImage: (attachment: { url: string; name: string }) => void;
+}
+
+const SupportMessageBubble: React.FC<SupportMessageBubbleProps> = ({
+  message,
+  onOpenImage,
+}) => {
   const { t, language } = useLanguage();
   const isStaff = message.author_role === 'staff';
   const authorName = isStaff
@@ -49,19 +58,22 @@ const SupportMessageBubble: React.FC<{ message: SupportMessage }> = ({ message }
             <ul className="mt-3 grid grid-cols-2 gap-2">
               {message.attachments.map((attachment) => (
                 <li key={`${message.id}-${attachment.url}`}>
-                  <a
-                    href={attachment.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block overflow-hidden rounded-xl border border-border-color"
+                  {/* A button, not a link: the attachment opens the in-app
+                      preview and never the original image URL. */}
+                  <button
+                    type="button"
+                    onClick={() => onOpenImage(attachment)}
+                    aria-label={attachment.name}
+                    className="block w-full overflow-hidden rounded-xl border border-border-color"
                   >
                     <img
                       src={attachment.url}
                       alt={attachment.name}
                       loading="lazy"
+                      draggable={false}
                       className="h-24 w-full bg-surface object-cover"
                     />
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>
