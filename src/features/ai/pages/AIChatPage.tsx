@@ -273,6 +273,9 @@ const AIChatPage = () => {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Set the moment a send starts: two taps in the same frame would otherwise
+  // both see isPending false and post the same question twice.
+  const sendingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Session whose server messages have already been put on screen, so a
   // refetch of the same session never overwrites optimistic local messages.
@@ -334,6 +337,7 @@ const AIChatPage = () => {
         ...(variables.images && variables.images.length > 0 ? { images: variables.images } : {}),
       }),
     onSuccess: async (data, variables) => {
+      sendingRef.current = false;
       setMessages(prev =>
         prev.map(message =>
           message.id === variables.localMessageId
@@ -370,6 +374,7 @@ const AIChatPage = () => {
       }
     },
     onError: (error, variables) => {
+      sendingRef.current = false;
       setMessages(prev =>
         prev.map(message =>
           message.id === variables.localMessageId
@@ -434,6 +439,7 @@ const AIChatPage = () => {
     setSelectedSubject(null);
     setAttachments([]);
     setImageError(null);
+    sendingRef.current = false;
     hydratedSessionRef.current = null;
     queryClient.removeQueries({ queryKey: ['aiChatSessions', chatCacheUserId] });
     queryClient.removeQueries({ queryKey: ['aiChatMessages', chatCacheUserId] });
@@ -540,8 +546,10 @@ const AIChatPage = () => {
 
       // A photo with no caption is a valid question.
       if ((!trimmedMessage && sentImages.length === 0) || chatMutation.isPending) return;
+      if (sendingRef.current) return;
       if (trimmedMessage.length > MAX_MESSAGE_LENGTH) return;
 
+      sendingRef.current = true;
       const localMessageId = retryMessageId || createId();
 
       if (retryMessageId) {
@@ -1164,16 +1172,23 @@ const AIChatPage = () => {
           )}
 
           {chatMutation.isPending && (
-            <div className="flex gap-3 sm:gap-5" aria-label={t('ai.generatingAria')}>
+            <div
+              className="flex gap-3 sm:gap-5"
+              role="status"
+              aria-live="polite"
+              aria-label={t('ai.generatingAria')}
+            >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-color bg-surface text-text-secondary">
                 <Bot className="h-5 w-5" aria-hidden="true" />
               </div>
 
-              <div className="w-full max-w-sm rounded-2xl border border-border-color bg-surface p-4">
-                <div className="space-y-3">
-                  <div className="h-2.5 w-3/4 animate-pulse rounded-full bg-secondary" />
-                  <div className="h-2.5 w-1/2 animate-pulse rounded-full bg-secondary" />
-                </div>
+              <div className="flex items-center gap-2 rounded-2xl rounded-tl-none border border-border-color bg-surface px-4 py-3 text-sm text-text-secondary">
+                <span>{t('ai.thinking')}</span>
+                <span className="flex items-center gap-1" aria-hidden="true">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-secondary [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-secondary [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-secondary" />
+                </span>
               </div>
             </div>
           )}
@@ -1230,7 +1245,8 @@ const AIChatPage = () => {
               onClick={() => fileInputRef.current?.click()}
               disabled={chatMutation.isPending}
               aria-label={t('ai.attachImage')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+              title={t('ai.attachImage')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-color bg-secondary text-text-primary transition hover:bg-app active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ImagePlus className="h-5 w-5" aria-hidden="true" />
             </button>
