@@ -165,7 +165,7 @@ export class SqliteContentStore implements OfflineContentStore {
               'no-encryption',
               DB_VERSION,
               false
-            )) as unknown as SQLiteConnectionLike;
+            )) as unknown as SqliteConnectionLike;
 
       const open = await this.db.isDBOpen();
       if (!open.result) await this.db.open();
