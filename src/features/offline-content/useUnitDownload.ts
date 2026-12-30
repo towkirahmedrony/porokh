@@ -4,11 +4,13 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
 import { getOfflineContentStore } from './store';
 import {
+  OfflineDownloadError,
   deleteUnitDownload,
   downloadUnit,
   isUpdateAvailable,
   selectDownloadablePapers,
   type DownloadablePaper,
+  type DownloadFailure,
 } from './unitDownload';
 import type {
   OfflineContentKind,
@@ -32,6 +34,8 @@ export interface UseUnitDownloadResult {
   progress: UnitDownloadProgress | null;
   busy: boolean;
   error: string | null;
+  /** TEMPORARY diagnostics: step, paper id and the real error message. */
+  failure: DownloadFailure | null;
   updateAvailable: boolean;
   downloadableCount: number;
   download: () => Promise<void>;
@@ -53,6 +57,7 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
   const [progress, setProgress] = useState<UnitDownloadProgress | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DownloadFailure | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   const available = Capacitor.isNativePlatform();
@@ -90,6 +95,7 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
 
       setBusy(true);
       setError(null);
+      setFailure(null);
       setProgress({ phase: 'manifest', done: 0, total: 1, ratio: 0 });
 
       try {
@@ -109,6 +115,20 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
         // device; the button shows the one plain sentence for it.
         console.error('[offline-download] download failed:', message, caught);
         setError(message === 'NO_DOWNLOADABLE_PAPERS' ? 'no_papers' : 'failed');
+        if (caught instanceof OfflineDownloadError) {
+          setFailure({
+            step: caught.step,
+            code: caught.code,
+            detail: caught.detail,
+            paperId: caught.paperId,
+          });
+        } else {
+          setFailure({
+            step: 'fetch',
+            code: message,
+            detail: caught instanceof Error ? caught.stack ?? '' : String(caught),
+          });
+        }
       } finally {
         setBusy(false);
         setProgress(null);
@@ -134,6 +154,7 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
   const remove = useCallback(async () => {
     setBusy(true);
     setError(null);
+    setFailure(null);
     try {
       await deleteUnitDownload(input.unitId, input.kind);
       await refresh();
@@ -151,6 +172,7 @@ export function useUnitDownload(input: UseUnitDownloadInput): UseUnitDownloadRes
     progress,
     busy,
     error,
+    failure,
     updateAvailable,
     downloadableCount,
     download,

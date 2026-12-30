@@ -213,6 +213,25 @@ const QuestionCard: React.FC<QuestionCardProps> = React.memo(function QuestionCa
       </header>
 
       <div className="px-4 pb-4">
+        {question.comprehension && (question.comprehension.body || question.comprehension.image_url) ? (
+          <div className="mb-3 rounded-xl border border-border-color bg-surface px-3 py-3">
+            {question.comprehension.image_url ? (
+              <img
+                src={optimizeQuestionImage(question.comprehension.image_url)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="mb-2 max-h-56 w-auto max-w-full rounded-lg border border-border-color bg-surface-elevated object-contain"
+              />
+            ) : null}
+            {question.comprehension.body ? (
+              <div className="font-bengali text-[13.5px] leading-relaxed text-text-secondary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
+                <QuestionText text={question.comprehension.body} />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="min-w-0 font-bengali text-[14px] font-medium leading-6 text-text-primary [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden">
           {questionText ? (
             <QuestionText text={questionText} />

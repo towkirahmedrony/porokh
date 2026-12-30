@@ -1,5 +1,27 @@
-import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite';
+import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import type { OfflineContentStore } from './store';
+
+/**
+ * The connection surface this store uses.
+ *
+ * `execute()` and `run()` take a `transaction` flag that is **true** by
+ * default, which makes the plugin open and commit its own transaction around
+ * the call. A hand-written `BEGIN TRANSACTION;` inside that call ends the
+ * plugin's transaction early, and its own `endTransaction()` then throws
+ * "Cannot perform this operation because there is no current transaction".
+ * Every write inside a manual transaction therefore passes `transaction=false`,
+ * and no statement of ours is a raw BEGIN/COMMIT.
+ */
+export interface SqliteConnectionLike {
+  query(sql: string, values?: any[]): Promise<{ values?: any[] }>;
+  run(sql: string, values?: any[], transaction?: boolean): Promise<unknown>;
+  execute(sql: string, transaction?: boolean): Promise<unknown>;
+  beginTransaction(): Promise<unknown>;
+  commitTransaction(): Promise<unknown>;
+  rollbackTransaction(): Promise<unknown>;
+  isDBOpen(): Promise<{ result: boolean }>;
+  open(): Promise<void>;
+}
 import type {
   OfflineAttemptRecord,
   OfflineContentKind,
@@ -70,6 +92,8 @@ CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts (user_id);
  * they are carried over as `models`.
  */
 const MIGRATION_V2 = `
+DROP TABLE IF EXISTS downloads_v2;
+DROP TABLE IF EXISTS papers_v2;
 CREATE TABLE downloads_v2 (
   unit_id TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -119,21 +143,60 @@ const MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
  */
 export class SqliteContentStore implements OfflineContentStore {
   private sqlite = new SQLiteConnection(CapacitorSQLite);
-  private db: SQLiteDBConnection | null = null;
+  private db: SqliteConnectionLike | null = null;
+
+  /** Test seam: a connection that is already open. */
+  constructor(connection?: SqliteConnectionLike) {
+    if (connection) this.db = connection;
+  }
 
   async init(): Promise<void> {
-    const consistent = await this.sqlite.checkConnectionsConsistency().catch(() => ({
-      result: false,
-    }));
-    const isConn = (await this.sqlite.isConnection(DB_NAME, false)).result;
-    this.db =
-      consistent.result && isConn
-        ? await this.sqlite.retrieveConnection(DB_NAME, false)
-        : await this.sqlite.createConnection(DB_NAME, false, 'no-encryption', DB_VERSION, false);
+    if (!this.db) {
+      const consistent = await this.sqlite.checkConnectionsConsistency().catch(() => ({
+        result: false,
+      }));
+      const isConn = (await this.sqlite.isConnection(DB_NAME, false)).result;
+      const connection = (
+        consistent.result && isConn
+          ? await this.sqlite.retrieveConnection(DB_NAME, false)
+          : await this.sqlite.createConnection(
+              DB_NAME,
+              false,
+              'no-encryption',
+              DB_VERSION,
+              false
+            )
+      ) as unknown as SqliteConnectionLike;
+      this.db = connection;
 
-    const open = await this.db.isDBOpen();
-    if (!open.result) await this.db.open();
+      const open = await connection.isDBOpen();
+      if (!open.result) await connection.open();
+    }
+
     await this.runMigrations();
+  }
+
+  /**
+   * Runs `work` as one transaction with the plugin's own transaction methods.
+   *
+   * A rollback that itself fails is logged and swallowed: the error the caller
+   * sees must be the one that caused the rollback.
+   */
+  private async withTransaction<T>(work: (db: SqliteConnectionLike) => Promise<T>): Promise<T> {
+    const db = this.connection();
+    await db.beginTransaction();
+    try {
+      const result = await work(db);
+      await db.commitTransaction();
+      return result;
+    } catch (error) {
+      try {
+        await db.rollbackTransaction();
+      } catch (rollbackError) {
+        console.error('[offline-store] rollback failed', rollbackError);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -157,12 +220,35 @@ export class SqliteContentStore implements OfflineContentStore {
 
     for (const migration of MIGRATIONS) {
       if (migration.version <= current) continue;
-      await db.execute(migration.sql);
-      await db.execute(`PRAGMA user_version = ${migration.version};`);
+
+      // A previous run may have applied the upgrade and died before the
+      // version was recorded. The `kind` column is the marker for version 2:
+      // when it is already there the tables are migrated, so only the record
+      // is missing.
+      if (migration.version === 2 && (await this.columnExists('downloads', 'kind'))) {
+        await db.execute(`PRAGMA user_version = ${migration.version};`, false);
+        continue;
+      }
+
+      // One transaction per step: the tables and the version move together, so
+      // an app killed mid-upgrade never leaves a half-migrated file.
+      await this.withTransaction(async (tx) => {
+        await tx.execute(migration.sql, false);
+        await tx.execute(`PRAGMA user_version = ${migration.version};`, false);
+      });
     }
   }
 
-  private connection(): SQLiteDBConnection {
+  private async columnExists(table: string, column: string): Promise<boolean> {
+    try {
+      const result = await this.connection().query(`PRAGMA table_info(${table});`);
+      return ((result.values ?? []) as any[]).some((row) => row.name === column);
+    } catch {
+      return false;
+    }
+  }
+
+  private connection(): SqliteConnectionLike {
     if (!this.db) throw new Error('offline store is not open');
     return this.db;
   }
@@ -203,9 +289,7 @@ export class SqliteContentStore implements OfflineContentStore {
     record: UnitDownloadRecord,
     papers: OfflinePaperRecord[]
   ): Promise<void> {
-    const db = this.connection();
-    await db.execute('BEGIN TRANSACTION;');
-    try {
+    await this.withTransaction(async (db) => {
       await db.run(
         `INSERT OR REPLACE INTO downloads
          (unit_id, kind, user_id, unit_name, university_name, manifest_version, downloaded_at, paper_count, question_count)
@@ -220,31 +304,35 @@ export class SqliteContentStore implements OfflineContentStore {
           record.downloadedAt,
           record.paperCount,
           record.questionCount,
-        ]
+        ],
+        false
       );
-      await db.run('DELETE FROM papers WHERE unit_id = ? AND kind = ?', [
-        record.unitId,
-        record.kind,
-      ]);
+      await db.run(
+        'DELETE FROM papers WHERE unit_id = ? AND kind = ?',
+        [record.unitId, record.kind],
+        false
+      );
       for (const paper of papers) {
-        await db.run(
-          `INSERT OR REPLACE INTO papers (paper_id, unit_id, kind, revision, downloaded_at, payload)
-           VALUES (?,?,?,?,?,?)`,
-          [
-            paper.paperId,
-            paper.unitId,
-            paper.kind,
-            paper.revision,
-            paper.downloadedAt,
-            JSON.stringify(paper.payload),
-          ]
-        );
+        try {
+          await db.run(
+            `INSERT OR REPLACE INTO papers (paper_id, unit_id, kind, revision, downloaded_at, payload)
+             VALUES (?,?,?,?,?,?)`,
+            [
+              paper.paperId,
+              paper.unitId,
+              paper.kind,
+              paper.revision,
+              paper.downloadedAt,
+              JSON.stringify(paper.payload),
+            ],
+            false
+          );
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          throw new Error(`paper ${paper.paperId}: ${reason}`);
+        }
       }
-      await db.execute('COMMIT TRANSACTION;');
-    } catch (error) {
-      await db.execute('ROLLBACK TRANSACTION;').catch(() => undefined);
-      throw error;
-    }
+    });
   }
 
   async listPapers(
@@ -280,9 +368,10 @@ export class SqliteContentStore implements OfflineContentStore {
   }
 
   async deleteUnit(unitId: string, kind: OfflineContentKind): Promise<void> {
-    const db = this.connection();
-    await db.run('DELETE FROM papers WHERE unit_id = ? AND kind = ?', [unitId, kind]);
-    await db.run('DELETE FROM downloads WHERE unit_id = ? AND kind = ?', [unitId, kind]);
+    await this.withTransaction(async (db) => {
+      await db.run('DELETE FROM papers WHERE unit_id = ? AND kind = ?', [unitId, kind], false);
+      await db.run('DELETE FROM downloads WHERE unit_id = ? AND kind = ?', [unitId, kind], false);
+    });
   }
 
   async putAttempt(attempt: OfflineAttemptRecord): Promise<void> {

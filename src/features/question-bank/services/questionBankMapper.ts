@@ -2,6 +2,7 @@ import type {
   QuestionAnswerKey,
   QuestionBankFilterState,
   QuestionBankQuestion,
+  QuestionComprehension,
   QuestionBankRpcRow,
   QuestionBankStats,
   QuestionBody,
@@ -220,6 +221,23 @@ export function getExamBadge(
   return null;
 }
 
+/**
+ * The shared passage a question belongs to, when the schema sent one.
+ * A passage without text and without an image is nothing to show, so it is
+ * dropped instead of leaving an empty block above the question.
+ */
+export function parseComprehension(value: unknown): QuestionComprehension | null {
+  const record = asRecord(value);
+  if (!record) return null;
+
+  const id = asTrimmedString(record.id) ?? '';
+  const body = asTrimmedString(record.body) ?? asTrimmedString(record.body_text) ?? '';
+  const imageUrl = asTrimmedString(record.image_url);
+  if (!body && !imageUrl) return null;
+
+  return { id, body, image_url: imageUrl };
+}
+
 export function parseExplanation(value: unknown): QuestionExplanation | null {
   const record = asRecord(value);
   if (record) {
@@ -327,6 +345,7 @@ export function mapQuestion(
     difficultyLevel: row.difficulty_level,
     sourceType: row.source_type,
     explanation: parseExplanation(row.explanation),
+    comprehension: parseComprehension(row.comprehension),
     tags: asArray(row.tags).filter((tag): tag is string => typeof tag === 'string'),
     examReferences: pickExamReferences(row.exam_references),
     body,

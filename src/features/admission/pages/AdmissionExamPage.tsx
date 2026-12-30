@@ -18,6 +18,7 @@ import {
 import { useAdmissionExamPaper } from '../hooks/useAdmissionCatalog';
 import { useAdmissionExamSession } from '../hooks/useAdmissionExamSession';
 import { useOfflineExam } from '@/features/exam/offline/useOfflineExam';
+import { useNetworkStatus } from '@/shared/hooks/useNetworkStatus';
 import { AdmissionExamSkeleton } from '../components/AdmissionSkeleton';
 import AdmissionExamQuestionCard from '../components/AdmissionExamQuestionCard';
 import { AdmissionQuestionNavigator } from '../components/AdmissionQuestionNavigator';
@@ -90,6 +91,7 @@ const AdmissionExamPage: React.FC = () => {
   const paperQuery = useAdmissionExamPaper(examId);
   const session = useAdmissionExamSession(examId);
   const offline = useOfflineExam();
+  const { isOffline } = useNetworkStatus();
   const { attempt, questions, submit, saveDraft, isSubmitting, isOfflineMode } =
     session;
 
@@ -486,6 +488,24 @@ const AdmissionExamPage: React.FC = () => {
           message={t('admission.examNotFound')}
           actionLabel={t('admission.backToAdmission')}
           onAction={() => navigate('/admission')}
+        />
+      </div>
+    );
+  }
+
+  // An attempt, its questions, its deadline and its score all come from the
+  // server, so there is no offline exam. Downloaded papers are for reading.
+  if (isOffline) {
+    return (
+      <div className="mx-auto min-h-screen w-full max-w-4xl bg-app px-4 py-10">
+        <AdmissionState
+          variant="empty"
+          title={t('admission.exam.needsInternetTitle')}
+          message={t('admission.exam.needsInternetBody')}
+          actionLabel={t('admission.backToAdmission')}
+          onAction={() => navigate('/admission')}
+          secondaryLabel={t('admission.back')}
+          onSecondary={() => navigate(-1)}
         />
       </div>
     );

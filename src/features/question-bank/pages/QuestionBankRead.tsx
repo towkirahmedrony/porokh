@@ -15,6 +15,11 @@ import ReportModal, {
 import { apiClient } from '@/shared/lib/apiClient';
 import { useStage } from '@/features/stage/hooks/useStage';
 import { buildQuestionReportData } from '@/features/exam/utils/questionReport';
+import {
+  useDownloadedPaper,
+  useDownloadedPaperReader,
+} from '@/features/offline-content/downloadedPaper';
+import OfflineFailureLog from '@/features/offline-content/components/OfflineFailureLog';
 
 import QuestionCard from '../components/QuestionCard';
 import { BankReadFilters } from '../components/BankReadFilters';
@@ -98,8 +103,15 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
   const paperEntry = mode === 'paper' ? findPastPaper(catalog, paperId) : null;
   const paper = paperEntry?.paper ?? null;
 
+  // A downloaded paper is read from the device, with no request at all — the
+  // same screen, the same cards, the same reveal.
+  const downloaded = useDownloadedPaper(mode === 'paper' ? paperId : undefined);
+  const localPending = mode === 'paper' && downloaded.isLoading;
+  const localPaper = mode === 'paper' && Boolean(downloaded.record);
+  const isLocalPaper = localPaper || localPending;
+
   const { subjects, chapters, topics, institutions, isLoading: taxonomyLoading } =
-    useBankTaxonomy();
+    useBankTaxonomy(!isLocalPaper);
 
   // One cached read of the taxonomy supplies every card's compact label, so no
   // card performs its own institution lookup.
@@ -146,9 +158,14 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
     [mode, paperId, level, subjectId, effectiveChapterId, topicId, searchParams]
   );
 
-  const reader = useBankReader(scope, readEnabled, {
+  const networkReader = useBankReader(scope, readEnabled && !isLocalPaper, {
     fetchAll: mode === 'paper',
   });
+  const localReader = useDownloadedPaperReader(
+    downloaded.record,
+    localPending
+  );
+  const reader = isLocalPaper ? localReader : networkReader;
 
   const filters = useMemo<QuestionBankFilterState>(
     () => ({
@@ -350,6 +367,44 @@ export default function QuestionBankRead({ mode }: { mode: ReadMode }) {
     mode === 'paper'
       ? !reader.isLoading && catalog.length > 0 && !paper
       : bankMode.mode === 'neutral';
+
+  // A downloaded paper that cannot be opened says why — the real step and
+  // error on screen, with the same lines one tap away for a report.
+  const downloadedError = mode === 'paper' ? downloaded.error : null;
+  const downloadedEmpty =
+    mode === 'paper' &&
+    Boolean(downloaded.record) &&
+    (downloaded.record?.payload.questions?.length ?? 0) === 0;
+
+  if (downloadedError || downloadedEmpty) {
+    return (
+      <div className="min-h-full bg-app px-4 pb-24 pt-6">
+        <div
+          role="alert"
+          className="mx-auto max-w-3xl rounded-2xl border border-border-color bg-card-bg px-4 py-6 text-center"
+        >
+          <p className="text-[13px] font-semibold text-text-primary">
+            {t('offline.openFailed')}
+          </p>
+          <div className="mx-auto max-w-md text-left">
+            <OfflineFailureLog
+              step={downloadedError ? 'open' : 'validate'}
+              paperId={paperId}
+              error={downloadedError ?? 'EMPTY_PAYLOAD'}
+              testId="open-failure"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleBack}
+            className="mt-4 min-h-11 rounded-xl bg-primary px-6 text-[13px] font-bold text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            {t('questionBank.hub.back')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (isBlocked) {
     return (
