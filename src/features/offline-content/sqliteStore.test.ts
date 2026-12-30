@@ -37,6 +37,8 @@ class FakeNativeDb implements SqliteConnectionLike {
   };
   userVersion = 1;
   inTransaction = false;
+  /** Rows as they were when the transaction opened, restored on rollback. */
+  private snapshot: Record<string, Array<Record<string, any>>> | null = null;
   failNextInsert: string | null = null;
   rollbackThrows = false;
   calls: string[] = [];
@@ -49,6 +51,7 @@ class FakeNativeDb implements SqliteConnectionLike {
   async beginTransaction() {
     if (this.inTransaction) throw new Error('cannot start a transaction within a transaction');
     this.inTransaction = true;
+    this.snapshot = JSON.parse(JSON.stringify(this.tables));
     this.calls.push('begin');
   }
 
@@ -57,6 +60,7 @@ class FakeNativeDb implements SqliteConnectionLike {
       throw new Error('Cannot perform this operation because there is no current transaction.');
     }
     this.inTransaction = false;
+    this.snapshot = null;
     this.calls.push('commit');
   }
 
@@ -65,6 +69,8 @@ class FakeNativeDb implements SqliteConnectionLike {
       throw new Error('Cannot perform this operation because there is no current transaction.');
     }
     this.inTransaction = false;
+    if (this.snapshot) this.tables = this.snapshot;
+    this.snapshot = null;
     this.calls.push('rollback');
     if (this.rollbackThrows) throw new Error('rollback exploded');
   }
