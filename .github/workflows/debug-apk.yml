@@ -86,7 +86,11 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        # gradlew is committed as 100644 in this repo, so the checkout has no
+        # exec bit (exit 126). Set it here rather than change the file mode.
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
