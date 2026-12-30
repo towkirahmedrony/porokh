@@ -3,6 +3,11 @@ import { initConnectivity } from '@/shared/lib/connectivityBootstrap';
 initConnectivity();
 import { installInteractionGuard } from '@/shared/lib/interactionGuard';
 installInteractionGuard();
+import { acquireContentProtection } from '@/shared/lib/contentProtection';
+// The app's content is protected on every screen, not only inside an exam:
+// nothing in the UI can be selected, copied or long-pressed into a menu.
+// Form fields (inputs, textareas, selects, contenteditable) stay usable.
+acquireContentProtection();
 window.addEventListener('vite:preloadError', () => {
   if (!sessionStorage.getItem('chunk-reloaded')) {
     sessionStorage.setItem('chunk-reloaded', '1');
