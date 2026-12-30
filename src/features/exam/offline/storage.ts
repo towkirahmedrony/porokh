@@ -9,9 +9,10 @@ import type {
 /**
  * Counts of locally stored work that a WebView reload would strand.
  *
- * Counted across every user, not just the signed-in one: a queued submission
- * belongs to the user who created it, and signing out must not make the OTA
- * gate blind to it.
+ * Submissions and unfinished attempts are counted across every user: a queued
+ * submission belongs to the user who created it, and signing out must not make
+ * the OTA gate blind to it. Pending answers are counted for the signed-in user
+ * only, because nobody else may upload or delete them.
  */
 export type PendingOfflineWork = {
   inProgressAttempts: number;
@@ -24,6 +25,13 @@ export const EMPTY_PENDING_WORK: PendingOfflineWork = {
   pendingSubmissions: 0,
   pendingAnswers: 0,
 };
+
+/**
+ * Only an undelivered submission blocks: a terminally `failed` one can never be
+ * retried, so counting it would block every future update forever.
+ */
+const isPendingSubmission = (submission: SubmissionRecord): boolean =>
+  submission.status === 'pending' || submission.status === 'submitting';
 
 /**
  * The offline exam store boundary.
@@ -42,8 +50,11 @@ export interface OfflineExamStorage {
   putAttempt(attempt: ExamAttemptRecord): Promise<void>;
   getAttempt(attemptId: string): Promise<ExamAttemptRecord | null>;
   listAttemptsForUser(userId: string): Promise<ExamAttemptRecord[]>;
-  /** Every user's unfinished work, so activation is not auth-dependent. */
-  listPendingWork(): Promise<PendingOfflineWork>;
+  /**
+   * Unfinished work the activation gate must block on. `userId` scopes only
+   * the pending-answer count; submissions and attempts stay global.
+   */
+  listPendingWork(userId?: string | null): Promise<PendingOfflineWork>;
   removeAttempt(attemptId: string): Promise<void>;
 
   putSubmission(submission: SubmissionRecord): Promise<void>;
@@ -54,6 +65,12 @@ export interface OfflineExamStorage {
 
   putAnswerIfNewer(answer: AnswerRecord): Promise<void>;
   getAnswers(attemptId: string): Promise<AnswerRecord[]>;
+  /**
+   * Drops stored answers for one attempt, scoped to their owner. Used only
+   * when the server has proven the attempt can no longer accept a draft write,
+   * so the answers can never be delivered and must stop blocking activation.
+   */
+  discardAnswers(attemptId: string, userId: string): Promise<void>;
 
   putPreparedExam(exam: PreparedExamRecord): Promise<void>;
   getPreparedExam(key: string): Promise<PreparedExamRecord | null>;
@@ -96,17 +113,20 @@ export class MemoryOfflineExamStorage implements OfflineExamStorage {
       .map((attempt) => clone(attempt));
   }
 
-  async listPendingWork(): Promise<PendingOfflineWork> {
+  async listPendingWork(userId?: string | null): Promise<PendingOfflineWork> {
     return {
       inProgressAttempts: [...this.attempts.values()].filter(
         (attempt) => attempt.status === 'in_progress'
       ).length,
       pendingSubmissions: [...this.submissions.values()].filter(
-        (submission) => submission.status !== 'confirmed'
+        (submission) => isPendingSubmission(submission)
       ).length,
       pendingAnswers: [...this.answers.values()]
         .flat()
-        .filter((answer) => answer.status !== 'synced').length,
+        .filter(
+          (answer) =>
+            answer.status !== 'synced' && Boolean(userId) && answer.userId === userId
+        ).length,
     };
   }
 
@@ -160,6 +180,14 @@ export class MemoryOfflineExamStorage implements OfflineExamStorage {
 
   async getAnswers(attemptId: string): Promise<AnswerRecord[]> {
     return (this.answers.get(attemptId) ?? []).map((answer) => clone(answer));
+  }
+
+  async discardAnswers(attemptId: string, userId: string): Promise<void> {
+    const remaining = (this.answers.get(attemptId) ?? []).filter(
+      (answer) => answer.userId !== userId
+    );
+    if (remaining.length > 0) this.answers.set(attemptId, remaining);
+    else this.answers.delete(attemptId);
   }
 
   async putPreparedExam(exam: PreparedExamRecord): Promise<void> {
@@ -296,7 +324,7 @@ export class IndexedDbOfflineExamStorage implements OfflineExamStorage {
    * submission that has not been confirmed yet. Counting globally means the
    * gate still sees that work when the device is signed out.
    */
-  async listPendingWork(): Promise<PendingOfflineWork> {
+  async listPendingWork(userId?: string | null): Promise<PendingOfflineWork> {
     const attempts = (await requestResult(
       this.store(STORE_ATTEMPTS, 'readonly').getAll()
     )) as ExamAttemptRecord[];
@@ -311,11 +339,13 @@ export class IndexedDbOfflineExamStorage implements OfflineExamStorage {
       inProgressAttempts: attempts.filter(
         (attempt) => attempt.status === 'in_progress'
       ).length,
-      pendingSubmissions: submissions.filter(
-        (submission) => submission.status !== 'confirmed'
+      pendingSubmissions: submissions.filter((submission) =>
+        isPendingSubmission(submission)
       ).length,
-      pendingAnswers: answers.filter((answer) => answer.status !== 'synced')
-        .length,
+      pendingAnswers: answers.filter(
+        (answer) =>
+          answer.status !== 'synced' && Boolean(userId) && answer.userId === userId
+      ).length,
     };
   }
 
@@ -416,6 +446,32 @@ export class IndexedDbOfflineExamStorage implements OfflineExamStorage {
     const request = index.getAll(attemptId);
     const records = await requestResult(request);
     return (records as AnswerRecord[]).map((record) => clone(record));
+  }
+
+  async discardAnswers(attemptId: string, userId: string): Promise<void> {
+    const db = this.requireDb();
+
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE_ANSWERS, 'readwrite');
+      const index = transaction.objectStore(STORE_ANSWERS).index('attemptId');
+      const cursorRequest = index.openCursor(IDBKeyRange.only(attemptId));
+
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        // Another user's answers are never this device's to delete.
+        if ((cursor.value as AnswerRecord).userId === userId) cursor.delete();
+        cursor.continue();
+      };
+      cursorRequest.onerror = () =>
+        reject(cursorRequest.error ?? new Error('IndexedDB request failed'));
+
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('IndexedDB transaction failed'));
+    });
   }
 
   async putPreparedExam(exam: PreparedExamRecord): Promise<void> {

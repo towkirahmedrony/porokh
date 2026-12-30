@@ -74,27 +74,34 @@ const answer = (overrides: Partial<AnswerRecord> = {}): AnswerRecord => ({
 
 test('an empty store has nothing pending', async () => {
   const storage = new MemoryOfflineExamStorage();
-  assert.deepEqual(await storage.listPendingWork(), {
+  assert.deepEqual(await storage.listPendingWork('u1'), {
     inProgressAttempts: 0,
     pendingSubmissions: 0,
     pendingAnswers: 0,
   });
 });
 
-test('unfinished work is counted regardless of which user owns it', async () => {
+test('attempts and submissions are counted for every user, answers only for the owner', async () => {
   const storage = new MemoryOfflineExamStorage();
   await storage.putAttempt(attempt({ attemptId: 'a1', userId: 'u1' }));
   await storage.putAttempt(
     attempt({ attemptId: 'a2', userId: 'u2', key: 'practice:e2' })
   );
   await storage.putSubmission(submission({ attemptId: 'a1', userId: 'u1' }));
-  await storage.putAnswerIfNewer(answer({ id: 'u2:q1', attemptId: 'a2', userId: 'u2' }));
+  await storage.putAnswerIfNewer(answer({ id: 'a1:q1', attemptId: 'a1', userId: 'u1' }));
+  await storage.putAnswerIfNewer(answer({ id: 'a2:q1', attemptId: 'a2', userId: 'u2' }));
 
-  assert.deepEqual(await storage.listPendingWork(), {
+  assert.deepEqual(await storage.listPendingWork('u1'), {
     inProgressAttempts: 2,
     pendingSubmissions: 1,
     pendingAnswers: 1,
   });
+  assert.equal((await storage.listPendingWork('u2')).pendingAnswers, 1);
+  assert.equal(
+    (await storage.listPendingWork(null)).pendingAnswers,
+    0,
+    'nobody is signed in, so nobody owns the answers'
+  );
 });
 
 test('finished work is not counted', async () => {
@@ -103,17 +110,17 @@ test('finished work is not counted', async () => {
   await storage.putSubmission(submission({ status: 'confirmed' }));
   await storage.putAnswerIfNewer(answer({ status: 'synced' }));
 
-  assert.deepEqual(await storage.listPendingWork(), {
+  assert.deepEqual(await storage.listPendingWork('u1'), {
     inProgressAttempts: 0,
     pendingSubmissions: 0,
     pendingAnswers: 0,
   });
 });
 
-test('a failed submission still counts: it has not been delivered', async () => {
+test('a terminally failed submission does not count: it can never be delivered', async () => {
   const storage = new MemoryOfflineExamStorage();
   await storage.putSubmission(submission({ status: 'failed' }));
 
-  const pending = await storage.listPendingWork();
-  assert.equal(pending.pendingSubmissions, 1);
+  const pending = await storage.listPendingWork('u1');
+  assert.equal(pending.pendingSubmissions, 0);
 });
