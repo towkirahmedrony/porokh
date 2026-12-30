@@ -11,11 +11,18 @@ import type { AppLanguage } from '@/shared/i18n/messages';
  */
 const CHAT_TIMEOUT_MS = 35_000;
 
+export interface ChatImagePayload {
+  mime_type: 'image/jpeg' | 'image/png' | 'image/webp';
+  data_url: string;
+}
+
 export const sendChatMessage = async (payload: {
   message: string;
   subjectId?: string | null;
   sessionId?: string | null;
   lang?: AppLanguage;
+  /** Question photos and screenshots; the backend validates them before Kado.**/
+  images?: ChatImagePayload[];
 }) => {
   const response = await apiClient.post('/ai/chat', payload, { timeout: CHAT_TIMEOUT_MS });
   return response.data.data;

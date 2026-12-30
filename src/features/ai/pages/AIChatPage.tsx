@@ -1,4 +1,5 @@
 import {
+  ChangeEvent,
   FormEvent,
   KeyboardEvent,
   useCallback,
@@ -15,6 +16,7 @@ import {
   Bot,
   ChevronDown,
   History,
+  ImagePlus,
   Info,
   Loader2,
   MessageCircle,
@@ -26,7 +28,15 @@ import {
   X,
 } from 'lucide-react';
 
-import { sendChatMessage } from '../services/aiService';
+import { sendChatMessage, type ChatImagePayload } from '../services/aiService';
+import {
+  CHAT_IMAGE_ACCEPT,
+  ChatImageTooLargeError,
+  createChatImageDraft,
+  toChatImagePayload,
+  validateChatImageFile,
+  type ChatImageDraft,
+} from '../utils/chatImages';
 import { useSubjects } from '@/features/exam/hooks/useSubjects';
 import type { Subject } from '../types/ai';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -44,6 +54,8 @@ interface ChatMessage {
   content: string;
   status: ChatMessageStatus;
   createdAt: number;
+  /** Images shown with this message. History keeps text only. */
+  images?: ChatImagePayload[];
 }
 
 interface ChatSession {
@@ -59,6 +71,7 @@ interface SendMessageVariables {
   message: string;
   subjectId: string | null;
   sessionId: string | null;
+  images?: ChatImagePayload[];
 }
 
 interface AiSessionRow {
@@ -255,8 +268,11 @@ const AIChatPage = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState<string>('');
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<ChatImageDraft[]>([]);
+  const [imageError, setImageError] = useState<AppMessageKey | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Session whose server messages have already been put on screen, so a
   // refetch of the same session never overwrites optimistic local messages.
@@ -315,6 +331,7 @@ const AIChatPage = () => {
         subjectId: variables.subjectId,
         sessionId: variables.sessionId,
         lang: language,
+        ...(variables.images && variables.images.length > 0 ? { images: variables.images } : {}),
       }),
     onSuccess: async (data, variables) => {
       setMessages(prev =>
@@ -397,7 +414,7 @@ const AIChatPage = () => {
   });
 
   const canSendMessage =
-    Boolean(input.trim()) &&
+    (Boolean(input.trim()) || attachments.length > 0) &&
     !chatMutation.isPending &&
     input.trim().length <= MAX_MESSAGE_LENGTH;
 
@@ -415,6 +432,8 @@ const AIChatPage = () => {
     setActiveSessionId(null);
     setSessionId(null);
     setSelectedSubject(null);
+    setAttachments([]);
+    setImageError(null);
     hydratedSessionRef.current = null;
     queryClient.removeQueries({ queryKey: ['aiChatSessions', chatCacheUserId] });
     queryClient.removeQueries({ queryKey: ['aiChatMessages', chatCacheUserId] });
@@ -508,15 +527,19 @@ const AIChatPage = () => {
     setSessionId(null);
     setMessages([]);
     setInput('');
+    setAttachments([]);
+    setImageError(null);
     setIsHistoryOpen(false);
     setIsSubjectModalOpen(true);
   }, []);
 
   const submitMessage = useCallback(
-    (messageText: string, retryMessageId?: string) => {
+    (messageText: string, retryMessageId?: string, images?: ChatImagePayload[]) => {
       const trimmedMessage = messageText.trim();
+      const sentImages = images ?? [];
 
-      if (!trimmedMessage || chatMutation.isPending) return;
+      // A photo with no caption is a valid question.
+      if ((!trimmedMessage && sentImages.length === 0) || chatMutation.isPending) return;
       if (trimmedMessage.length > MAX_MESSAGE_LENGTH) return;
 
       const localMessageId = retryMessageId || createId();
@@ -542,9 +565,12 @@ const AIChatPage = () => {
             content: trimmedMessage,
             status: 'sending',
             createdAt: Date.now(),
+            ...(sentImages.length > 0 ? { images: sentImages } : {}),
           },
         ]);
         setInput('');
+        setAttachments([]);
+        setImageError(null);
       }
 
       chatMutation.mutate({
@@ -552,6 +578,7 @@ const AIChatPage = () => {
         message: trimmedMessage,
         subjectId: selectedSubject?.id ?? null,
         sessionId,
+        ...(sentImages.length > 0 ? { images: sentImages } : {}),
       });
     },
     [chatMutation, selectedSubject, sessionId]
@@ -560,18 +587,53 @@ const AIChatPage = () => {
   const handleSendMessage = useCallback(
     (event?: FormEvent<HTMLFormElement>) => {
       event?.preventDefault();
-      submitMessage(input);
+      submitMessage(input, undefined, attachments.map(toChatImagePayload));
     },
-    [input, submitMessage]
+    [attachments, input, submitMessage]
   );
 
   const handleRetryMessage = useCallback(
     (message: ChatMessage) => {
       if (message.role !== 'user' || message.status !== 'failed') return;
-      submitMessage(message.content, message.id);
+      submitMessage(message.content, message.id, message.images);
     },
     [submitMessage]
   );
+
+  const handlePickImages = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(event.target.files ?? []);
+      event.target.value = '';
+      if (files.length === 0) return;
+
+      setImageError(null);
+      const drafts = [...attachments];
+
+      for (const file of files) {
+        const problem = validateChatImageFile(file, drafts.length);
+        if (problem) {
+          setImageError(problem);
+          break;
+        }
+        try {
+          drafts.push(await createChatImageDraft(file));
+        } catch (error) {
+          setImageError(
+            error instanceof ChatImageTooLargeError ? 'ai.imageTooLarge' : 'ai.imageUnsupported'
+          );
+          break;
+        }
+      }
+
+      setAttachments(drafts);
+    },
+    [attachments]
+  );
+
+  const handleRemoveImage = useCallback((imageId: string) => {
+    setAttachments(prev => prev.filter(image => image.id !== imageId));
+    setImageError(null);
+  }, []);
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -1051,7 +1113,23 @@ const AIChatPage = () => {
                           </ReactMarkdown>
                         </div>
                       ) : (
-                        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                        <div className="flex flex-col items-end gap-2">
+                          {message.images && message.images.length > 0 && (
+                            <div className="flex flex-wrap justify-end gap-2">
+                              {message.images.map((image, index) => (
+                                <img
+                                  key={`${message.id}-image-${index}`}
+                                  src={image.data_url}
+                                  alt={t('ai.imageAlt')}
+                                  className="h-24 w-24 rounded-xl border border-border-color object-cover"
+                                />
+                              ))}
+                            </div>
+                          )}
+                          {message.content ? (
+                            <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                          ) : null}
+                        </div>
                       )}
                     </div>
 
@@ -1106,10 +1184,57 @@ const AIChatPage = () => {
 
       <footer className="fixed inset-x-0 bottom-0 z-30 bg-app/90 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 backdrop-blur-md sm:px-6 sm:pb-6">
         <div className="mx-auto max-w-4xl">
+          {attachments.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
+              {attachments.map(image => (
+                <div key={image.id} className="relative">
+                  <img
+                    src={image.dataUrl}
+                    alt={t('ai.imageAlt')}
+                    className="h-16 w-16 rounded-xl border border-border-color object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveImage(image.id)}
+                    aria-label={t('ai.removeImage')}
+                    className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition active:scale-95"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {imageError && (
+            <p role="alert" className="mb-2 px-1 text-[11px] text-accent">
+              {t(imageError)}
+            </p>
+          )}
+
           <form
             onSubmit={handleSendMessage}
             className="flex items-center gap-2 rounded-[1.75rem] border border-border-color bg-surface-elevated px-4 py-2 shadow-lg transition focus-within:ring-2 focus-within:ring-focus-ring"
           >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={CHAT_IMAGE_ACCEPT}
+              multiple
+              onChange={handlePickImages}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={chatMutation.isPending}
+              aria-label={t('ai.attachImage')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary transition hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            </button>
+
             <input
               ref={inputRef}
               type="text"
