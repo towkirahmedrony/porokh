@@ -151,19 +151,26 @@
     @apply bg-app text-text-primary font-sans;
   }
 
-  /* Clickable controls are never underlined by the browser's own link or
-     button style in the WebView (Android WebView underlines button text and
-     propagates it to descendants). Deliberate `.underline` utilities keep
-     working: they sit in the utilities layer and outrank this rule. */
-  a,
-  a:visited,
-  a:hover,
-  a:focus,
-  button,
-  button:focus,
-  [role="button"],
-  [role="button"]:focus {
-    text-decoration: none;
+  /* Android WebView forces link and button underlines with !important and
+     propagates them to descendants, so a plain author rule cannot remove
+     them. Suppress the decoration on every clickable control, then restore
+     explicit underline styles below. Both rules land in Tailwind's base
+     layer, so specificity and source order decide their precedence. */
+  :root a,
+  :root button,
+  :root [role="button"] {
+    text-decoration: none !important;
+  }
+
+  /* Deliberate link underlines keep working: explicit utility classes and
+     prose links outrank the WebView override above. Attribute selectors
+     keep Tailwind's JIT from re-emitting these rules as utilities. */
+  :root [class~="underline"],
+  :root [class~="hover:underline"]:hover,
+  :root .prose :where(a):not(:where([class~="not-prose"],[class~="not-prose"] *)):not([class~="prose-a:no-underline"] *),
+  :root [class~="hover:prose-a:underline"] :is(:where(a):not(:where([class~="not-prose"],[class~="not-prose"] *))):hover,
+  :root [class~="[&>a]:underline"] > a {
+    text-decoration-line: underline !important;
   }
 
   /* Long-press on an image must not start a native drag on desktop or show the
