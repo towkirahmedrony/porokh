@@ -1,5 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M9 18.5h6"/>
-  <path d="M10 22h4"/>
-  <path d="M15.09 14.5c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8.5a6 6 0 0 0-12 0c0 1 .23 2.23 1.5 3.5a4.61 4.61 0 0 1 1.41 2.5z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Expert (বিশারদ) - 50000 to 74999 XP">
+  <defs>
+    <!-- Single accent color palette: Fuchsia / Magenta (#D946EF) -->
+    <linearGradient id="gem-top-l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAE8FF"/>
+      <stop offset="100%" stop-color="#F0ABFC"/>
+    </linearGradient>
+    <linearGradient id="gem-top-m" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDF4FF"/>
+      <stop offset="100%" stop-color="#E879F9"/>
+    </linearGradient>
+    <linearGradient id="gem-top-r" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E879F9"/>
+      <stop offset="100%" stop-color="#C026D3"/>
+    </linearGradient>
+    <linearGradient id="gem-bot-l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E879F9"/>
+      <stop offset="100%" stop-color="#A21CAF"/>
+    </linearGradient>
+    <linearGradient id="gem-bot-m" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#F0ABFC"/>
+      <stop offset="55%" stop-color="#D946EF"/>
+      <stop offset="100%" stop-color="#86198F"/>
+    </linearGradient>
+    <linearGradient id="gem-bot-r" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C026D3"/>
+      <stop offset="100%" stop-color="#701A75"/>
+    </linearGradient>
+    <filter id="gem-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.15" flood-color="#4A044E" flood-opacity="0.24"/>
+    </filter>
+  </defs>
+
+  <!-- Subtle sparkles -->
+  <path d="M12.5 11 L13.4 13.4 L15.8 14.3 L13.4 15.2 L12.5 17.6 L11.6 15.2 L9.2 14.3 L11.6 13.4 Z"
+        fill="#FDF4FF" stroke="#701A75" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M53.5 13 L54.2 14.8 L56 15.5 L54.2 16.2 L53.5 18 L52.8 16.2 L51 15.5 L52.8 14.8 Z"
+        fill="#FAE8FF" stroke="#701A75" stroke-width="1.2" stroke-linejoin="round"/>
+
+  <!-- Main faceted diamond with layered facets -->
+  <g filter="url(#gem-shadow)" stroke="#4A044E" stroke-width="2" stroke-linejoin="round">
+    <!-- Upper crown facets -->
+    <polygon points="18,16 32,16 22,27 7,27" fill="url(#gem-top-l)"/>
+    <polygon points="22,27 32,16 42,27" fill="url(#gem-top-m)"/>
+    <polygon points="32,16 46,16 57,27 42,27" fill="url(#gem-top-r)"/>
+
+    <!-- Lower pavilion facets -->
+    <polygon points="7,27 22,27 32,54" fill="url(#gem-bot-l)"/>
+    <polygon points="22,27 42,27 32,54" fill="url(#gem-bot-m)"/>
+    <polygon points="42,27 57,27 32,54" fill="url(#gem-bot-r)"/>
+  </g>
+
+  <!-- Gloss highlight glint -->
+  <polygon points="19.5,18.2 26.8,18.2 20.6,24.8 13.2,24.8" fill="#FFFFFF" opacity="0.55"/>
+
+  <!-- Outer bold Kubai outline reinforcement -->
+  <polygon points="18,16 46,16 57,27 32,54 7,27" fill="none" stroke="#4A044E" stroke-width="2.3" stroke-linejoin="round"/>
 </svg>

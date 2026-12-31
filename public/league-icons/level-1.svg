@@ -1,6 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M12 21v-9"/>
-  <path d="M12 12c0-3.2-2.2-5.4-5.5-5.4 0 3.2 2.2 5.4 5.5 5.4z"/>
-  <path d="M12 12c0-3.2 2.2-5.4 5.5-5.4 0 3.2-2.2 5.4-5.5 5.4z"/>
-  <path d="M9.5 21h5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Beginner (শিক্ষানবিশ) - 0 to 200 XP">
+  <defs>
+    <!-- Single accent color palette: Emerald Green (#10B981) -->
+    <linearGradient id="bg-leaf-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A7F3D0"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="fg-leaf-l" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#D1FAE5"/>
+      <stop offset="55%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="fg-leaf-r" x1="1" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#D1FAE5"/>
+      <stop offset="55%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="stem-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="soil-back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#065F46"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+    <linearGradient id="soil-front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#14532D"/>
+    </linearGradient>
+    <filter id="layer-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#064E3B" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <!-- Back layered leaves (Kubai folder-like depth) -->
+  <g stroke="#064E3B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 34 C29 22, 18 16, 9 18 C10 27, 17 34, 30 34 Z" fill="url(#bg-leaf-grad)" opacity="0.9"/>
+    <path d="M32 34 C35 20, 46 14, 55 16 C54 26, 47 33, 34 34 Z" fill="url(#bg-leaf-grad)" opacity="0.9"/>
+  </g>
+
+  <!-- Center tiny bud -->
+  <path d="M32 27 C29.5 30, 29.5 34, 32 37 C34.5 34, 34.5 30, 32 27 Z"
+        fill="#D1FAE5" stroke="#064E3B" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Stem -->
+  <path d="M29.8 46 C29.8 39, 30.2 35, 32 33 C33.8 35, 34.2 39, 34.2 46 Z"
+        fill="url(#stem-grad)" stroke="#064E3B" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Front overlapping leaves with subtle depth shadow -->
+  <g filter="url(#layer-shadow)" stroke="#064E3B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left front leaf -->
+    <path d="M31 35 C27 25, 17 20, 8.5 23 C10.5 32, 18.5 37.5, 31 35 Z" fill="url(#fg-leaf-l)"/>
+    <path d="M12.5 25.5 C17.5 27, 23 29.5, 28 33.2" fill="none" stroke="#ECFDF5" stroke-width="1.6" opacity="0.85"/>
+
+    <!-- Right front leaf -->
+    <path d="M33 35 C37 23.5, 47 18.5, 55.5 21.5 C53.5 31, 45.5 36.8, 33 35 Z" fill="url(#fg-leaf-r)"/>
+    <path d="M51.5 24 C46.5 25.8, 41 28.5, 36 32.8" fill="none" stroke="#ECFDF5" stroke-width="1.6" opacity="0.85"/>
+  </g>
+
+  <!-- Soil base (two layered mounds) -->
+  <g stroke="#064E3B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M16 53 C17 45.5, 24.5 41.5, 32 41.5 C39.5 41.5, 47 45.5, 48 53 Z" fill="url(#soil-back)"/>
+    <path d="M15 53 C19 47.5, 27 47, 34 49.5 C39 45.5, 46 46.5, 49 53 C49.5 54.4, 48.4 55.5, 47 55.5 L17 55.5 C15.6 55.5, 14.5 54.4, 15 53 Z"
+          fill="url(#soil-front)"/>
+  </g>
 </svg>

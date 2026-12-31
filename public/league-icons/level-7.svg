@@ -1,4 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="12" cy="8.5" r="6"/>
-  <path d="M15.5 12.9 17 22l-5-3-5 3 1.5-9.1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Adept (পারদর্শী) - 30000 to 49999 XP">
+  <defs>
+    <!-- Single accent color palette: Azure Sky Blue (#0EA5E9) -->
+    <linearGradient id="medal-ribbon-l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="medal-ribbon-r" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="medal-rim" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="55%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="medal-face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <filter id="medal-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="1.1" flood-color="#0C4A6E" flood-opacity="0.24"/>
+    </filter>
+  </defs>
+
+  <!-- Longer layered hanging ribbons clearly visible below badge -->
+  <g stroke="#0C4A6E" stroke-width="2.1" stroke-linejoin="round">
+    <path d="M23.5 34 L16 56.5 L24.5 52 L29.5 57.5 L32 37 Z" fill="url(#medal-ribbon-l)"/>
+    <path d="M40.5 34 L48 56.5 L39.5 52 L34.5 57.5 L32 37 Z" fill="url(#medal-ribbon-r)"/>
+  </g>
+
+  <!-- Outer scalloped rosette badge shifted slightly up so ribbons shine -->
+  <g filter="url(#medal-shadow)" transform="translate(0, -4) scale(0.86) translate(5.2, 3.8)">
+    <path d="M32 7 C35.2 7, 37.5 9.2, 40.4 10.1 C43.3 11, 46.5 10.6, 48.6 12.8 C50.7 15, 50.4 18.2, 51.3 21.1 C52.2 24, 54.4 26.3, 54.4 29.4 C54.4 32.6, 52.2 34.9, 51.3 37.8 C50.4 40.7, 50.7 43.9, 48.6 46.1 C46.5 48.3, 43.3 47.9, 40.4 48.8 C37.5 49.7, 35.2 51.9, 32 51.9 C28.8 51.9, 26.5 49.7, 23.6 48.8 C20.7 47.9, 17.5 48.3, 15.4 46.1 C13.3 43.9, 13.6 40.7, 12.7 37.8 C11.8 34.9, 9.6 32.6, 9.6 29.4 C9.6 26.3, 11.8 24, 12.7 21.1 C13.6 18.2, 13.3 15, 15.4 12.8 C17.5 10.6, 20.7 11, 23.6 10.1 C26.5 9.2, 28.8 7, 32 7 Z"
+          fill="url(#medal-rim)" stroke="#0C4A6E" stroke-width="2.4" stroke-linejoin="round"/>
+    <!-- Inner layered circle -->
+    <circle cx="32" cy="29.4" r="15.8" fill="url(#medal-face)" stroke="#075985" stroke-width="2.2"/>
+    <path d="M20.5 23.5 A13 13 0 0 1 36.5 17.5" fill="none" stroke="#F0F9FF" stroke-width="2.2" stroke-linecap="round" opacity="0.82"/>
+    <!-- Center crisp emblem star -->
+    <path d="M32 20.8 L34.7 26.2 L40.7 27 L36.3 31.2 L37.4 37.1 L32 34.2 L26.6 37.1 L27.7 31.2 L23.3 27 L29.3 26.2 Z"
+          fill="#F0F9FF" stroke="#0C4A6E" stroke-width="2" stroke-linejoin="round"/>
+  </g>
 </svg>
