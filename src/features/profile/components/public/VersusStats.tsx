@@ -60,7 +60,7 @@ const VersusStats: React.FC<VersusStatsProps> = ({ stats, opponentName }) => {
     >
       <div className="flex justify-between items-center mb-4 px-4">
         <span className="text-xs font-bold font-['Inter'] text-text-secondary">
-          {t('leaderboard.you')}
+          {t('profile.you')}
         </span>
         <span className="text-xs font-bold px-3 py-1 rounded-full border bg-badge-bg text-badge-text border-border-color">
           {t('common.vs')}

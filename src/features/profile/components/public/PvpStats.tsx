@@ -106,7 +106,7 @@ const PvpStats: React.FC<PvpStatsProps> = ({ myStats, theirStats, opponentName, 
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      className="mx-4 mb-4 rounded-2xl shadow-xl border p-5 relative z-20 bg-card-bg border-card-border"
+      className="mx-4 mt-4 mb-4 rounded-2xl shadow-xl border p-5 relative z-20 bg-card-bg border-card-border"
     >
       <div className="flex justify-between items-center mb-4 px-4">
         <span className="text-xs font-bold font-['Inter'] text-text-secondary">{t('profile.you')}</span>
