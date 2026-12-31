@@ -49,18 +49,18 @@ const LeaderboardSkeleton: React.FC<LeaderboardSkeletonProps> = ({ rowsOnly = fa
   return (
     <div
       className="w-full min-h-screen font-bengali pb-40 bg-app text-text-primary"
-      style={{ paddingTop: 'calc(146px + env(safe-area-inset-top, 0px))' }}
+      style={{ paddingTop: 'calc(160px + env(safe-area-inset-top, 0px))' }}
     >
       {/* Mirrors LeagueHeader so the switch to the real header does not shift the list. */}
       <div
         className="fixed top-0 left-0 right-0 z-50 border-b border-border-color bg-surface-elevated"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
-        <div className="flex h-[110px] items-center justify-between px-4 pb-2 pt-3">
+        <div className="flex h-[124px] items-center justify-between px-4 pb-2 pt-3">
           <div className="h-14 w-14" />
 
           <div className="relative -mt-1 flex flex-1 flex-col items-center justify-center">
-            <div className="h-16 w-16 animate-pulse rounded-full bg-secondary" />
+            <div className="h-20 w-20 animate-pulse rounded-full bg-secondary" />
             <SkeletonBlock className="mt-1 h-7 w-24" />
           </div>
 

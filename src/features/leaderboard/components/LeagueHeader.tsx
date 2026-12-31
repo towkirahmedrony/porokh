@@ -62,7 +62,7 @@ export const LeagueHeader: React.FC<Props> = ({
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
       {/* Carousel Row */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-2 h-[110px]">
+      <div className="flex items-center justify-between px-4 pt-3 pb-2 h-[124px]">
           
           <button 
             onClick={onPrev}
@@ -74,16 +74,7 @@ export const LeagueHeader: React.FC<Props> = ({
             `}
           >
             {prevLeague && (
-                <>
-                  <div className="relative z-10 flex flex-col items-center">
-                      <img
-                          src={leagueBadgeSrc(prevLeague)}
-                          className="w-10 h-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] filter brightness-110 object-contain"
-                          alt={t('leaderboard.previousLeague')}
-                      />
-                      <ChevronLeft className="w-6 h-6 -mt-1 drop-shadow-md stroke-[3] text-text-primary" />
-                  </div>
-                </>
+                <ChevronLeft className="w-7 h-7 drop-shadow-md stroke-[3] text-text-primary" aria-hidden="true" />
             )}
           </button>
 
@@ -98,7 +89,7 @@ export const LeagueHeader: React.FC<Props> = ({
                 transition={{ type: "spring", stiffness: 300, damping: 25 }}
                 className="flex flex-col items-center"
               >
-                <div className="relative w-16 h-16 flex items-center justify-center drop-shadow-[0_8px_10px_rgba(0,0,0,0.6)]">
+                <div className="relative w-20 h-20 flex items-center justify-center drop-shadow-[0_8px_10px_rgba(0,0,0,0.6)]">
                     <Pentagon 
                       className={`w-full h-full drop-shadow-lg ${isLocked ? 'text-border-color' : 'text-transparent'}`}
                       style={{ 
@@ -108,11 +99,11 @@ export const LeagueHeader: React.FC<Props> = ({
                           fillOpacity: isLocked ? 0.5 : 1
                       }}
                     />
-                    <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="absolute inset-0 flex items-center justify-center pt-1">
                       {isLocked ? (
-                          <Lock className="w-6 h-6 text-text-secondary" />
+                          <Lock className="w-8 h-8 text-text-secondary" />
                       ) : (
-                          <img src={leagueBadgeSrc(selectedLeague)} className="w-8 h-8 drop-shadow-md object-contain" alt="" />
+                          <img src={leagueBadgeSrc(selectedLeague)} className="w-[46px] h-[46px] drop-shadow-md object-contain" alt="" />
                       )}
                     </div>
 
@@ -141,16 +132,7 @@ export const LeagueHeader: React.FC<Props> = ({
             `}
           >
             {nextLeague && (
-                <>
-                  <div className="relative z-10 flex flex-col items-center">
-                      <img
-                          src={leagueBadgeSrc(nextLeague)}
-                          className="w-10 h-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] filter brightness-110 object-contain"
-                          alt={t('leaderboard.nextLeague')}
-                      />
-                      <ChevronRight className="w-6 h-6 -mt-1 drop-shadow-md stroke-[3] text-text-primary" />
-                  </div>
-                </>
+                <ChevronRight className="w-7 h-7 drop-shadow-md stroke-[3] text-text-primary" aria-hidden="true" />
             )}
           </button>
       </div>

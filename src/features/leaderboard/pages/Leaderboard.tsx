@@ -101,7 +101,7 @@ const Leaderboard: React.FC = () => {
     return <LeaderboardSkeleton />;
   }
 
-  const isLocked = selectedLeague.min_xp > resolvedXP;
+  const isLocked = selectedLeagueIndex > myLeagueIndex || selectedLeague.min_xp > resolvedXP;
   let progressPercentage = 100;
   let pointsNeeded = 0;
 
@@ -161,7 +161,7 @@ const Leaderboard: React.FC = () => {
       className={`w-full min-h-screen font-bengali bg-app text-text-primary ${
         !isLocked && currentUser ? 'pb-40' : 'pb-24'
       }`}
-      style={{ paddingTop: headerHeight ?? 'calc(146px + env(safe-area-inset-top, 0px))' }}
+      style={{ paddingTop: headerHeight ?? 'calc(160px + env(safe-area-inset-top, 0px))' }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={() => { swipeStartRef.current = null; }}
