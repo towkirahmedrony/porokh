@@ -34,12 +34,16 @@ export const loadDownloadedPaper = async (
 /**
  * The downloaded copy of one paper. A store read, not a request: the query has
  * no network path, so `record === null` means "not downloaded", never "failed".
+ *
+ * `networkMode: 'always'` is required so React Query does not pause this local
+ * SQLite/IndexedDB read when the device is offline.
  */
 export const useDownloadedPaper = (paperId: string | undefined) => {
   const query = useQuery({
     queryKey: ['offline-content', 'paper', paperId],
     queryFn: () => loadDownloadedPaper(paperId ?? ''),
     enabled: Boolean(paperId),
+    networkMode: 'always',
     staleTime: 30 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
